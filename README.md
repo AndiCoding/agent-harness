@@ -8,8 +8,11 @@ One root `AGENTS.md` for every client, everything else under `.agents/`, determi
 ```sh
 .agents/bin/harness-install /path/to/repo --dry-run   # see what changes
 .agents/bin/harness-install /path/to/repo             # copy; existing project files get a .new beside them
-cd /path/to/repo && .agents/setup                     # git hooks, symlinks, dependency check, selftest
 ```
+
+`harness-install` runs `.agents/setup --quick` in the target (git hooks, `.claude` links). After that nothing is manual:
+a fresh clone or worktree heals itself when Claude Code starts (the session-context hook runs setup if it is missing).
+Run `.agents/setup` by hand only to see the dependency check and selftest, or when using only Gemini/Antigravity.
 
 Then fill in `## This project` in `AGENTS.md`, the checks in `.agents/harness.json`, and the board in `.agents/board.md`. Restart Claude Code from the repo so the hooks load.
 Re-running `harness-install` later updates the harness files and never overwrites `AGENTS.md`, `CLAUDE.md`, settings, `harness.json`, `board.md` or workflows.

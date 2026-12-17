@@ -3,6 +3,14 @@
 # output: at most ~40 lines: where you are (branch, worktree, dirty files, issue) + the task handoff (capped at 30 lines).
 # verify: .agents/tests/test_session_context.sh
 . "$(dirname "$0")/lib.sh"
+# Fresh clone or worktree without setup: run it (idempotent, local only) and say so.
+if [ "$(git -C "$ROOT" config core.hooksPath 2>/dev/null)" != ".agents/githooks" ] || [ ! -e "$ROOT/.claude/skills" ] || [ ! -e "$ROOT/.claude/agents" ]; then
+  if [ -x "$ROOT/.agents/setup" ] && "$ROOT/.agents/setup" --quick >/dev/null 2>&1; then
+    echo "[harness] Setup was missing and has just run (.agents/setup --quick: git hooks, .claude links). Tell the user in one line."
+  else
+    echo "[harness] Setup is missing and failed to run: ask the user to run .agents/setup."
+  fi
+fi
 branch=$(git -C "$ROOT" branch --show-current 2>/dev/null)
 dirty=$(git -C "$ROOT" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
 id=$(issue_id)

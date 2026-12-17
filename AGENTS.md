@@ -9,6 +9,9 @@ Keep this file under 150 lines (pre-commit enforces it). Board status never goes
 - Layout: <modules / apps>
 - Most used: `.agents/bin/check <target>`, `.agents/bin/lint`, `.agents/bin/help`
 
+## Setup
+Fresh clone or worktree: if `git config core.hooksPath` is not `.agents/githooks`, run `.agents/setup` first (Claude Code does this itself at session start).
+
 ## Hard rules
 1. **No ad hoc commands.** Use a `.agents/bin/` script when one exists; never retype its command by hand (`.agents/bin/help` lists them).
    No script yet? Draft it in `.agents/bin/playground/`, make its output deterministic, verify it, promote it, then use it.

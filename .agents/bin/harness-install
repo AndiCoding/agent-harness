@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# usage: harness-install <target-repo> [--dry-run]
+# usage: harness-install <target-repo> [--dry-run | --no-setup]
 # output: one line per file (new / updated / kept -> .new), then STATUS: OK_INSTALLED <n> | OK_WITH_NEW <n .new files> | NOT_A_REPO | USAGE. Never overwrites project-owned files.
 # verify: .agents/tests/test_harness_install.sh
 SRC="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -33,5 +33,8 @@ while IFS= read -r line; do
   echo "append  .gitignore: $line"; [ $dry = no ] && printf '%s\n' "$line" >> "$T/.gitignore"
 done < "$SRC/.gitignore"
 [ $dry = yes ] && { echo "STATUS: OK_DRY_RUN $n"; exit 0; }
-[ $newc -gt 0 ] && { echo "STATUS: OK_WITH_NEW $newc (merge each .new by hand, then run .agents/setup in the target)"; exit 0; }
-echo "STATUS: OK_INSTALLED $n (next: run .agents/setup in the target)"
+if [ "$2" != "--no-setup" ]; then
+  (cd "$T" && .agents/setup --quick) | sed 's/^/setup   /'
+fi
+[ $newc -gt 0 ] && { echo "STATUS: OK_WITH_NEW $newc (merge each .new by hand)"; exit 0; }
+echo "STATUS: OK_INSTALLED $n"

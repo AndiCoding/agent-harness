@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# usage: .agents/setup [--direnv]
+# usage: .agents/setup [--direnv] [--quick]   (--quick: skip the selftest; used by harness-install and the session-context hook)
 # output: one line per step (ok/fixed/missing), then the selftest summary. Safe to re-run.
 # verify: .agents/tests/test_setup.sh
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -19,8 +19,9 @@ chmod +x .agents/bin/* .agents/hooks/*.sh .agents/githooks/* .agents/statusline.
 echo "ok      scripts executable"
 for t in git jq; do command -v $t >/dev/null 2>&1 && echo "ok      $t" || echo "missing $t (required; macOS: brew install $t)"; done
 for t in gitleaks shellcheck; do command -v $t >/dev/null 2>&1 && echo "ok      $t" || echo "missing $t (optional; brew install $t)"; done
-if [ "$1" = "--direnv" ]; then
+if [ "$1" = "--direnv" ] || [ "$2" = "--direnv" ]; then
   grep -qs 'PATH_add .agents/bin' .envrc || echo 'PATH_add .agents/bin' >> .envrc
   echo "ok      .envrc adds .agents/bin to PATH (run: direnv allow)"
 fi
+case " $* " in *" --quick "*) exit 0 ;; esac
 [ "$HARNESS_SETUP_NO_SELFTEST" = "1" ] || .agents/bin/selftest | tail -n 2
