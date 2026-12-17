@@ -8,6 +8,10 @@ Most of what an agent does in a day needs no judgment: run the tests, open the P
 
 So each repeated action is a script, verified once with a test and then reused. Every script ends with one line, `STATUS: <CODE>`, and a short table in a skill maps each code to the next step: `CONFLICT` means show the files and ask, `FLAKY` means file an issue, never count it as green. The agent looks the answer up instead of thinking it through again, which saves tokens and removes a whole class of creative mistakes. Because CI and every agent call the same scripts, "green on my machine" and "green in CI" mean the same thing, and when something fails you can rerun the exact command and get the exact failure. When the agent runs the same kind of command a third time, a hook suggests turning it into a script.
 
+## Right model for the right job
+
+Every subagent in `.agents/agents/` names its model. `scout` and `board-scout` run on Haiku: they search, list and collate, and return file:line findings. `coder` runs on Sonnet and implements one planned task test-first. `architect`, `grader` and `ui-critic` run on Opus and only judge: options, findings, finished work. A general subagent without a model is refused by the agent guard, so nothing silently falls back to the most expensive model. Work that needs no judgment at all is a script, which costs no tokens.
+
 ## Agents
 
 All of them read the root `AGENTS.md` and share the skills in `.agents/skills/`, the scripts, the git hooks and CI. The differences are in what runs live:
