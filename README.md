@@ -1,8 +1,8 @@
 # agent-harness
 
-**Take your AI coding from ad hoc prompting to an engineered, multi-agent harness: faster workflow, fewer tokens, better results.**
+**Take your AI coding from ad hoc prompting to an engineered, multi-agent harness: faster workflow, fewer tokens, better results. Guards keep it deterministic; scripts, skills, hooks and agents make it easy to extend.**
 
-Coding agents are good at writing code and bad at remembering how you like it done. Every session starts from zero, so you end up repeating the same instructions, watching the agent improvise the same shell pipelines, and re-explaining decisions after a compaction. This harness puts those rules into the repo instead: one `AGENTS.md` that every agent reads, a small set of verified scripts, and hooks that hold the line when a prompt doesn't.
+Coding agents are good at writing code and bad at remembering how you like it done. Every session starts from zero, so you end up repeating the same instructions, watching the agent improvise the same shell pipelines, and re-explaining decisions after a compaction. This harness puts those rules into the repo instead: one `AGENTS.md` that every agent reads, a small set of verified scripts, and hooks and a command guard that hold the line when a prompt doesn't, so the same request gets the same behavior every time. Growing it is just as plain: add a script, a skill, a hook or an agent as a file, give it a test, and every agent picks it up.
 
 It is project-agnostic: it works with any project, new or already under way, in any language, and with Claude Code, Codex, Gemini CLI and Antigravity.
 
