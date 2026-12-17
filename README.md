@@ -6,13 +6,16 @@ It is project-agnostic: it works with any project, new or already under way, in 
 
 ## Quick start
 
+Go to your project's folder and run init. It works for a brand-new repo or one you've worked on for years:
+
 ```sh
-cd your-repo
-npx github:AndiCoding/agent-harness init claude codex
-claude
+cd path/to/your-project
+npx github:AndiCoding/agent-harness init
 ```
 
-List the agents you use after `init` (`claude`, `codex`, `gemini`, `antigravity`), and only their files are installed. A bare `npx agent-harness init` asks you instead: which install mode, which agents. You can also ask any AI chat to run the command for you; everything is a terminal command, so there is no setup that only works inside a chat.
+That's it. Then start your agent there as usual (`claude`, `codex`, `gemini`, or open the folder in Antigravity).
+
+A bare `init` asks two questions: which install mode, and which agents you use. To skip the questions, name the agents: `npx github:AndiCoding/agent-harness init claude codex` installs only their files. You can also ask any AI chat to run the command for you; everything is a terminal command, so there is no setup that only works inside a chat.
 
 You need `git`, `jq` and `bash` (macOS 15+ ships all three; otherwise `brew install jq`), plus Node 18 for `npx`. Without Node, clone this repo and run `.agents/bin/harness-install your-repo --agents=claude,codex`.
 
