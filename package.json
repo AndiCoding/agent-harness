@@ -17,7 +17,7 @@
     ".gemini/",
     ".codex/",
     ".github/",
-    "docs/",
+    "docs/decisions/",
     "LICENSE"
   ],
   "engines": {

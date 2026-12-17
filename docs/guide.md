@@ -1,0 +1,59 @@
+# Guide
+
+The details behind the [README](../README.md).
+
+## Why deterministic scripts
+
+Most of what an agent does in a day needs no judgment: run the tests, open the PR, check whether the board cache is stale. Doing those with a model means paying for reasoning that comes out a little different each time. Doing them with a script means the same input gives the same result.
+
+So each repeated action is a script, verified once with a test and then reused. Every script ends with one line, `STATUS: <CODE>`, and a short table in a skill maps each code to the next step: `CONFLICT` means show the files and ask, `FLAKY` means file an issue, never count it as green. The agent looks the answer up instead of thinking it through again, which saves tokens and removes a whole class of creative mistakes. Because CI and every agent call the same scripts, "green on my machine" and "green in CI" mean the same thing, and when something fails you can rerun the exact command and get the exact failure. When the agent runs the same kind of command a third time, a hook suggests turning it into a script.
+
+## Agents
+
+All of them read the root `AGENTS.md` and share the skills in `.agents/skills/`, the scripts, the git hooks and CI. The differences are in what runs live:
+
+**Claude Code** (`claude`). Reads `CLAUDE.md`, which imports `AGENTS.md`. Skills and subagents come through `.claude/skills` and `.claude/agents`. Gets every hook (command policy, secret guard, model guard, session context, handoff reminder, formatter, repeat detector), the permissions in `.claude/settings.json` and the context ring in the status line.
+
+**Codex** (`codex`). Reads `AGENTS.md` natively and finds skills in `.agents/skills/`. `.codex/hooks.json` wires the same command policy, secret guard (on `apply_patch`), session context, handoff reminder and repeat detector. Codex asks you to trust project hooks once: open `/hooks` in the CLI and approve them.
+
+**Gemini CLI** (`gemini`). Reads `AGENTS.md` through `.gemini/settings.json` and finds skills in `.agents/skills/`. No live hooks: the rules arrive as text, and the git hooks and CI catch what slips through.
+
+**Antigravity** (the app: open the folder; the CLI: `agy`). Reads `AGENTS.md` and `.agents/skills/` natively, nothing extra installed. Same backstops as Gemini.
+
+Gemini in Android Studio also reads `AGENTS.md` at the project root.
+
+## Day to day
+
+Say "start ABC-12". The agent pulls the issue, asks a few questions one at a time, and writes a brief. From there it proposes options, sketches, plans, builds in its own worktree with `git-task start`, and proves the result with `check`, `gate-check` and a grader that returns PASS, FIX or BLOCK. Shipping is `git-task pr`, then `git-task merge` (which asks you first), then `git-task finish`. Nothing is written to your tracker without a yes.
+
+In Claude Code the status line shows how full the context is (`◑ 52% · Opus · feat/ABC-12-x · /handoff?`). To get it in every project, run `.agents/bin/install-statusline --apply`. Every script also runs through npx from anywhere in the repo: `npx agent-harness test`, `npx agent-harness check android`, `npx agent-harness git-task status`; `npx agent-harness help` lists them. In this template repo they are npm scripts too: `npm test`, `npm run lint`, `npm run setup`, `npm run check -- <name>`.
+
+## Install modes
+
+**committed** (the default) puts everything in `.agents/`, with two small links in `.claude/` if you use Claude, all committed, so every clone and teammate gets the same harness. **ignore** is for repos you share but don't want to change, like a work repo: the same files go in but are listed in `.git/info/exclude`, Claude's hooks go in `.claude/settings.local.json`, and no CI files are added, so `git status` stays clean. Worktrees made with `git-task start` get their own copy. **standard** is committed with real copies in `.claude/skills` and `.claude/agents` instead of links, for Windows or tools that don't follow symlinks; setup keeps the copies in sync and lint complains if they drift. You always edit the originals in `.agents/`.
+
+Switch later with `npx agent-harness migrate --mode=ignore`, or change agents with `npx agent-harness migrate --agents=claude,codex,gemini`. Adding an agent installs its files; dropping one lists the files you no longer need and leaves deleting them to you. Moving from committed to ignore leaves already-tracked files tracked; the output gives the `git rm --cached` line if you want them out.
+
+## Existing repos
+
+Installing into a repo with its own setup is safe. Anything that exists and differs (your `AGENTS.md`, `CLAUDE.md`, `.claude/settings.json`, workflows) is left alone, and the harness version is written beside it as `<file>.new` for you to merge and delete. If husky, lefthook, pre-commit or custom `.git/hooks` own your git hooks, setup leaves them and tells you to call `.agents/githooks/*` from your tool (or pass `--force-hooks`). A real `.claude/skills` folder is never replaced. `--dry-run` shows every change first.
+
+## Upgrade and uninstall
+
+Run `init` again. With the same version it does nothing; with an older one it waits for `--upgrade`, then updates the harness files and writes `.new` for the ones that are yours. It refuses to downgrade.
+
+To remove it: `git config --unset core.hooksPath`, delete `.agents/`, `.claude/skills` and `.claude/agents`, and take the harness parts out of `AGENTS.md`, `CLAUDE.md`, `.claude/settings.json`, `.gemini/settings.json`, `.codex/hooks.json` and `.github/workflows/`.
+
+## Configuration and your own scripts
+
+`.agents/harness.json` is the one config file. `checks` maps names to commands and CI stages (`lint`, `commit`, `platform`, `acceptance`, `release`), so `check android` locally and the CI job run the same thing. `policy` decides which commands pass, which are denied because a script covers them, which only warn (infra), and whether everything else asks or is denied. It also holds formatters per file type and a few thresholds.
+
+To add a command, draft it in `.agents/bin/playground/`, give it the three header lines (`# usage:`, `# output:`, `# verify:`), end it with a `STATUS:` line, add its codes to a skill table, write a test in `.agents/tests/`, and move it to `.agents/bin/`. CI runs `selftest` on every PR, so a script can't quietly break.
+
+## Troubleshooting
+
+**Hooks don't fire.** Start the agent from the repo or worktree root and check that `git config core.hooksPath` says `.agents/githooks`. In Codex, approve the project hooks in `/hooks`. The first Claude or Codex session in a new clone or worktree runs setup by itself.
+**Skills or agents are missing in Claude.** `.claude/skills` and `.claude/agents` are symlinks: run `npx agent-harness setup`. On Windows, use `--mode=standard`, enable Developer Mode, or use WSL.
+**A command is denied.** The message names the script to use. If that script is broken, fix it and run `selftest`; don't work around it.
+**Nothing happens.** The hooks fail open without `jq`, so install it.
+**Something feels off.** `npx agent-harness test` (or `npm test` here) checks the whole harness in a few seconds.
