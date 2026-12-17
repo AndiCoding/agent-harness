@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# usage: detect [dir] | detect --apply [dir] | detect --dependabot [dir]
-# output: "stack <name> <marker>" per stack, or "added <check>" with --apply (missing checks only); STATUS: OK <stacks> | NONE | USAGE. --dependabot prints a grouped .github/dependabot.yml instead
+# usage: detect [dir] | detect --apply [dir] | detect --dependabot [dir] | detect --mcp [dir]
+# output: "stack <name> <marker>" per stack, or "added <check>" with --apply (missing checks only); STATUS: OK <stacks> | NONE | USAGE. --dependabot prints a grouped .github/dependabot.yml instead; --mcp prints recommended MCP servers with add commands per agent
 # verify: .agents/tests/test_detect.sh
 act=list
-case "$1" in --apply|--dependabot) act="${1#--}"; shift ;; -*) echo "STATUS: USAGE detect [--apply|--dependabot] [dir]"; exit 2 ;; esac
+case "$1" in --apply|--dependabot|--mcp) act="${1#--}"; shift ;; -*) echo "STATUS: USAGE detect [--apply|--dependabot|--mcp] [dir]"; exit 2 ;; esac
+HERE="$(cd "$(dirname "$0")/.." && pwd)"
 D="${1:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
 [ -d "$D" ] || { echo "STATUS: USAGE no such dir $D"; exit 2; }
 cd "$D" || exit 2
@@ -65,5 +66,36 @@ case $act in
     for s in $stacks; do
       case $s in gradle) eco gradle build ;; npm) eco npm build ;; python) eco pip build ;; cargo) eco cargo build ;; go) eco gomod build ;; swiftpm) eco swift build ;; esac
     done ;;
+  mcp)
+    CAT="$HERE/mcp.json"
+    command -v jq >/dev/null 2>&1 || { echo "STATUS: USAGE jq is required"; exit 2; }
+    [ -f .agents/mcp.json ] && CAT=.agents/mcp.json
+    sig="any $stacks"
+    git remote get-url origin 2>/dev/null | grep -q 'github\.com' && sig="$sig github"
+    has package.json && grep -Eq '"(react|vue|next|svelte|@angular/core|vite|astro)"' package.json && sig="$sig web"
+    grep -rqsE 'io\.sentry|sentry-cocoa|getsentry/sentry|"@sentry/|sentry-sdk|sentry_sdk' --include='*.gradle' --include='*.kts' --include='*.toml' --include=Package.swift --include=Podfile --include=package.json --include=requirements.txt --include=pyproject.toml --include=Cargo.toml --include=go.mod . 2>/dev/null && sig="$sig sentry"
+    bp=$(sed -n 's/^provider:[[:space:]]*\([a-z]*\).*/\1/p' .agents/board.md 2>/dev/null | head -n1); [ -n "$bp" ] && sig="$sig board:$bp"
+    clients=$(cat .agents/CLIENTS 2>/dev/null | tr ',' ' '); [ -n "$clients" ] || clients="claude codex gemini antigravity"
+    found=""
+    for name in $(jq -r '.servers | keys[]' "$CAT"); do
+      hit=""; for w in $(jq -r --arg n "$name" '.servers[$n].when[]' "$CAT"); do case " $sig " in *" $w "*) hit="$w"; break ;; esac; done
+      [ -n "$hit" ] || continue
+      get() { jq -r --arg n "$name" --arg f "$1" '.servers[$n][$f] // empty' "$CAT"; }
+      url=$(get url); cmd=$(get cmd); tok=$(get token); os=$(get os); sc=""; gs="-s project"; [ "$(get global)" = true ] && { sc=" --scope user"; gs="-s user"; }; [ -n "$tok" ] && gs="-s user"  # a token never lands in the committed .gemini/settings.json
+      found="$found $name"; echo "mcp $name ($hit${os:+, $os only}${sc:+, global}): $(get why)"
+      for c in $clients; do
+        case "$c:${url:+http}" in
+          claude:http) echo "  claude  claude mcp add$sc --transport http $name $url${tok:+ --header \"Authorization: Bearer \$$tok\"}" ;;
+          claude:) echo "  claude  claude mcp add$sc $name -- $cmd" ;;
+          codex:http) echo "  codex   codex mcp add $name --url $url${tok:+ --bearer-token-env-var $tok}" ;;
+          codex:) echo "  codex   codex mcp add $name -- $cmd" ;;
+          gemini:http) echo "  gemini  gemini mcp add $gs -t http${tok:+ -H \"Authorization: Bearer \$$tok\"} $name $url" ;;
+          gemini:) echo "  gemini  gemini mcp add $gs $name $cmd" ;;
+          antigravity:*) echo "  antigravity  add it in Antigravity's MCP server settings: ${url:-$cmd}" ;;
+        esac
+      done
+    done
+    echo "note: global ones are added once for your user, the rest per project (claude: local scope, gemini: .gemini/settings.json); codex keeps all in ~/.codex/config.toml. Nothing is committed with a token; tokens stay in env vars. Remote servers without a token sign in on first use (claude: /mcp, codex: codex mcp login <name>)."
+    [ -n "$found" ] && echo "STATUS: OK${found}" || echo "STATUS: NONE" ;;
 esac
 exit 0

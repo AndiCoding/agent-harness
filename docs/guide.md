@@ -58,6 +58,14 @@ It also writes `.github/dependabot.yml`: one grouped pull request per ecosystem 
 
 To add a command, draft it in `.agents/bin/playground/`, give it the three header lines (`# usage:`, `# output:`, `# verify:`), end it with a `STATUS:` line, add its codes to a skill table, write a test in `.agents/tests/`, and move it to `.agents/bin/`. CI runs `selftest` on every PR, so a script can't quietly break.
 
+## MCP servers
+
+`.agents/bin/detect --mcp` recommends MCP servers for this project and prints the add command for each agent you picked:
+context7 (library docs) for every project, GitHub when the remote is on GitHub, Linear or Atlassian from the board provider in `.agents/board.md`, Xcode (26.3+, `xcrun mcpbridge`) for Swift and Xcode projects, Chrome DevTools and Playwright for web front ends, and Sentry when a Sentry SDK is in the build files (Android, iOS, KMP, web or backend). All are free to use; Sentry needs a Sentry account (the free plan works). Android Studio has no MCP server for outside agents yet, so Gradle projects get none of their own.
+Nothing is installed for you. Servers are added per user, so nothing is committed, and tokens are referenced by env var name only. The list lives in `.agents/mcp.json`: add your own servers there and they show up in the recommendations.
+Claude Code loads MCP tool definitions on demand (tool search), so a server you don't use costs almost no context; add project-specific ones (Sentry, Xcode) per project and general ones (context7, Chrome DevTools) once with `--scope user`.
+Keep the lead session lean: MCP lookups that return a lot go to the `scout` or `board-scout`, which return a short summary.
+
 ## Troubleshooting
 
 **Hooks don't fire.** Start the agent from the repo or worktree root and check that `git config core.hooksPath` says `.agents/githooks`. In Codex, approve the project hooks in `/hooks`. The first Claude or Codex session in a new clone or worktree runs setup by itself.

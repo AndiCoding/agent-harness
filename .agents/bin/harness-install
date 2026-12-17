@@ -41,7 +41,7 @@ fi
 # No VERSION in the target = first install or a foreign setup: every existing file that differs is kept (.new beside it).
 foreign=no; [ -z "$old_v" ] && foreign=yes
 # Project-owned once installed: never overwritten; a .new is written beside them for a manual merge.
-OWNED=" AGENTS.md CLAUDE.md .claude/settings.json .claude/settings.local.json .gemini/settings.json .codex/hooks.json .agents/harness.json .agents/board.md .github/workflows/ci.yml .github/workflows/release.yml "
+OWNED=" AGENTS.md CLAUDE.md .claude/settings.json .claude/settings.local.json .gemini/settings.json .codex/hooks.json .agents/harness.json .agents/board.md .agents/mcp.json .github/workflows/ci.yml .github/workflows/release.yml "
 EXC="$(git -C "$T" rev-parse --git-common-dir)"; case "$EXC" in /*) ;; *) EXC="$T/$EXC" ;; esac; EXC="$EXC/info/exclude"
 BEGIN_M="# >>> agent-harness (ignore mode)"; END_M="# <<< agent-harness"
 do_() { [ $dry = no ] && "$@"; return 0; }
@@ -107,6 +107,8 @@ if [ -z "$old_v" ]; then
     if [ ! -f "$dep" ]; then echo "new     .github/dependabot.yml"; n=$((n + 1)); do_ mkdir -p "$T/.github"; [ $dry = no ] && printf '%s\n' "$gen" > "$dep"
     elif [ "$(cat "$dep")" != "$gen" ]; then echo "kept    .github/dependabot.yml -> .github/dependabot.yml.new"; newc=$((newc + 1)); [ $dry = no ] && printf '%s\n' "$gen" > "$dep.new"; fi
   fi
+  [ $dry = no ] && (cd "$T" && .agents/bin/detect --mcp) | sed -n 's/^mcp \([^:]*\):.*/mcp     recommended: \1/p'
+  [ $dry = no ] && echo "mcp     add commands per agent: .agents/bin/detect --mcp"
 fi
 [ "$old_mode" = "$mode" ] || echo "mode    $mode"
 [ "$old_agents" = "$agents" ] || { echo "agents  $agents"; [ -n "$old_agents" ] && migrated="${migrated:-$old_mode $mode}"; }

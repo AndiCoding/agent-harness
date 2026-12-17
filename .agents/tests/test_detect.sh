@@ -29,4 +29,25 @@ check "dependabot groups" "4" "$(printf '%s\n' "$dep" | grep -c 'patterns: \["\*
 if command -v python3 >/dev/null 2>&1 && python3 -c 'import yaml' 2>/dev/null; then
   check "dependabot yaml" "ok" "$(printf '%s\n' "$dep" | python3 -c 'import sys,yaml; d=yaml.safe_load(sys.stdin); print("ok" if d["version"]==2 and len(d["updates"])==4 else "bad")')"
 fi
+# --mcp: signals from stack, git remote, web deps and board provider; commands only for the selected agents
+mk m; git -C "$T/m" init -q; git -C "$T/m" remote add origin https://github.com/o/r.git
+mkdir -p "$T/m/App.xcodeproj"; echo '{"dependencies":{"react":"19"}}' > "$T/m/package.json"
+printf 'provider: linear   # one of\n' > "$T/m/.agents/board.md"; echo claude,codex > "$T/m/.agents/CLIENTS"
+out=$("$D" --mcp "$T/m")
+check "mcp status" "STATUS: OK chrome-devtools context7 github linear playwright xcode" "$(printf '%s\n' "$out" | tail -n1)"
+contains "github token by env name" 'Bearer $GITHUB_PAT_TOKEN' "$out"
+contains "codex env var" "--bearer-token-env-var GITHUB_PAT_TOKEN" "$out"
+contains "stdio claude" "claude mcp add xcode -- xcrun mcpbridge" "$out"
+contains "relative call works" "STATUS: OK" "$(cd "$SRC" && .agents/bin/detect --mcp "$T/m" | tail -n1)"
+contains "global context7" "claude mcp add --scope user --transport http context7" "$out"
+echo claude,gemini > "$T/m/.agents/CLIENTS"
+contains "gemini token user scope" "gemini mcp add -s user -t http -H" "$("$D" --mcp "$T/m")"
+echo claude,codex > "$T/m/.agents/CLIENTS"
+check "no gemini lines" "0" "$(printf '%s\n' "$out" | grep -c '^  gemini')"
+mkdir -p "$T/m/gradle"; echo 'sentry = { id = "io.sentry.android.gradle" }' > "$T/m/gradle/libs.versions.toml"
+contains "sentry from gradle catalog" "mcp sentry (sentry)" "$("$D" --mcp "$T/m")"
+mk m2; check "mcp default only docs" "STATUS: OK context7" "$("$D" --mcp "$T/m2" | tail -n1)"
+contains "gemini user scope" "gemini mcp add -s user -t http context7" "$("$D" --mcp "$T/m2")"
+check "catalog valid" "ok" "$(jq -e '.servers | to_entries | all(.value.when and .value.why and (.value.url or .value.cmd))' "$SRC/.agents/mcp.json" >/dev/null && echo ok)"
+check "no secret values in catalog" "0" "$(grep -cE 'ghp_|github_pat_|Bearer [A-Za-z0-9_-]{12,}' "$SRC/.agents/mcp.json")"
 done_

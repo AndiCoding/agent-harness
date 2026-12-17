@@ -50,6 +50,7 @@ Superpowers skills fit the gates: brainstorming (0–1), writing-plans (3), suba
 ## Orchestration
 - The lead session orchestrates and talks to the user. Self-contained work goes to an agent from `.agents/agents/` with a full brief: goal, files it owns, files it may only read, constraints, verify command, what to report.
 - Models: `scout` / `board-scout` = haiku (lookups, collation), `coder` = sonnet (implementation, tests), `architect` / `grader` / `ui-critic` = opus (judgment). A general subagent must name a model (agent-guard enforces).
+- MCP: recommended servers per project come from `.agents/bin/detect --mcp` (catalog `.agents/mcp.json`); added per user, tokens only in env vars. Big MCP lookups go to `scout` / `board-scout`, which return a summary, not raw results.
 - Scan cheap, reason expensive: tools + haiku collect findings with file:line into `.agents/work/scratch/<issue>/`; opus judges; the lead gets a summary.
 - Every agent ends with the fixed report in `.agents/templates/report.md`: a `VERDICT:` from its enum (grader/ui-critic: PASS | FIX | BLOCK), ≤ 200 words, details in a file. The lead does not read files over ~200 lines itself.
 - Nesting depth 2 at most (lead → workstream lead → workers). Workers have no Agent tool. A workstream lead restarts fresh at each gate from its plan file.
@@ -78,6 +79,6 @@ Local cache `.agents/work/board.md` (≤ 20 lines, related issues only, refreshe
 
 ## Harness map
 - Commands: `.agents/bin/help` (check, lint, selftest, detect, triage, gate-check, git-task, board-cache, repeats, work-gc, package); drafts in `.agents/bin/playground/`
-- Config read by hooks and scripts: `.agents/harness.json` (checks, command policy, formatters)
+- Config read by hooks and scripts: `.agents/harness.json` (checks, command policy, formatters) · MCP catalog: `.agents/mcp.json`
 - Skills: `.agents/skills/` · Agents: `.agents/agents/` · Claude hooks: `.agents/hooks/` · Git hooks: `.agents/githooks/`
 - Templates (handoff, PR body, agent report): `.agents/templates/` · Board: `.agents/board.md` · Task state: `.agents/work/` · Decisions: `docs/decisions/`
