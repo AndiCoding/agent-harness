@@ -1,0 +1,37 @@
+{
+  "_comment": "MCP servers that .agents/bin/detect --mcp recommends. when: signals (any, github, web, board:<provider>, or a stack name from detect). url = remote HTTP server, cmd = local stdio server. token: env var holding a bearer token (never the value). Nothing is installed for you; add your own entries freely.",
+  "servers": {
+    "github": {
+      "when": ["github"],
+      "why": "PRs, issues and Actions logs as tools",
+      "url": "https://api.githubcopilot.com/mcp/",
+      "token": "GITHUB_PAT_TOKEN"
+    },
+    "linear": {
+      "when": ["board:linear"],
+      "why": "the board-scout reads issues and drafts updates",
+      "url": "https://mcp.linear.app/mcp"
+    },
+    "atlassian": {
+      "when": ["board:jira"],
+      "why": "the board-scout reads Jira issues and drafts updates",
+      "url": "https://mcp.atlassian.com/v2/mcp"
+    },
+    "xcode": {
+      "when": ["xcode", "swiftpm"],
+      "why": "build, test and previews through Xcode 26.3+ (turn on MCP in Xcode > Settings > Intelligence)",
+      "cmd": "xcrun mcpbridge",
+      "os": "macos"
+    },
+    "playwright": {
+      "when": ["web"],
+      "why": "drive and screenshot the web UI for verify and ui-critic",
+      "cmd": "npx @playwright/mcp@latest"
+    },
+    "context7": {
+      "when": ["any"],
+      "why": "current library docs instead of stale training data (a free API key raises the rate limit)",
+      "url": "https://mcp.context7.com/mcp"
+    }
+  }
+}
