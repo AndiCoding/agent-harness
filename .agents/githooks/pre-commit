@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# usage: git pre-commit hook (via core.hooksPath).
+# output: nothing on success; one line per failed check (exit 1): secrets (gitleaks), AGENTS.md size budget, shell syntax.
+# verify: .agents/tests/test_pre_commit.sh
+root=$(git rev-parse --show-toplevel)
+fail=0
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks git --staged --no-banner --redact -v >/dev/null 2>&1 || gitleaks protect --staged --no-banner --redact >/dev/null 2>&1 || { echo "pre-commit: gitleaks found a secret in the staged changes (run: gitleaks git --staged -v)" >&2; fail=1; }
+else
+  echo "pre-commit: gitleaks not installed, secret scan skipped (brew install gitleaks)" >&2
+fi
+max=$(jq -r '.agentsMdMaxLines // 150' "$root/.agents/harness.json" 2>/dev/null || echo 150)
+lines=$(wc -l < "$root/AGENTS.md" 2>/dev/null | tr -d ' ')
+if [ "${lines:-0}" -gt "$max" ]; then echo "pre-commit: AGENTS.md has $lines lines, budget is $max. Move detail into a skill or .agents/ file." >&2; fail=1; fi
+for f in $(git diff --cached --name-only --diff-filter=ACM); do
+  case "$f" in
+    *.sh|.agents/bin/*|.agents/githooks/*|.agents/setup)
+      [ -f "$root/$f" ] && head -n1 "$root/$f" | grep -q 'bash' && { bash -n "$root/$f" 2>/dev/null || { echo "pre-commit: shell syntax error in $f" >&2; fail=1; }; } ;;
+    *.json) jq -e . "$root/$f" >/dev/null 2>&1 || { echo "pre-commit: invalid JSON in $f" >&2; fail=1; } ;;
+  esac
+done
+exit $fail

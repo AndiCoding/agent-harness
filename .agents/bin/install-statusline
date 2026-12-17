@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# usage: install-statusline [--apply]
+# output: what it would change in your user-level Claude Code settings (dry run), or what it changed (--apply, keeps a .bak).
+# verify: .agents/tests/test_install_statusline.sh
+SRC="$(cd "$(dirname "$0")/.." && pwd)/statusline.sh"
+CD="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
+S="$CD/settings.json"; DEST="$CD/statusline.sh"
+command -v jq >/dev/null 2>&1 || { echo "install-statusline: jq is required" >&2; exit 2; }
+cur=$( [ -f "$S" ] && jq -c '.statusLine // null' "$S" 2>/dev/null || echo null)
+echo "copy   $SRC -> $DEST"
+echo "set    $S: statusLine = {type: command, command: $DEST}  (now: $cur)"
+[ "$1" = "--apply" ] || { echo "dry run: re-run with --apply to make these changes"; exit 0; }
+mkdir -p "$CD"
+cp "$SRC" "$DEST" && chmod +x "$DEST"
+[ -f "$S" ] && cp "$S" "$S.bak" || echo '{}' > "$S"
+jq --arg c "$DEST" '.statusLine = {type: "command", command: $c, padding: 0}' "$S" > "$S.tmp" && mv "$S.tmp" "$S"
+echo "done: restart Claude Code to see the ring under the prompt (backup: $S.bak)"

@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# usage: repeats [min-count]
+# output: "<count> <normalized command>" for ad hoc commands run at least min-count (default: harness.json repeatAfter, 3) times, most first; then STATUS: OK_NONE | CANDIDATES <n>.
+# verify: .agents/tests/test_repeat_check.sh
+ROOT="${HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
+min="${1:-$(jq -r '.repeatAfter // 3' "$ROOT/.agents/harness.json" 2>/dev/null)}"
+log="$ROOT/.agents/work/repeats.log"
+[ -f "$log" ] || { echo "STATUS: OK_NONE"; exit 0; }
+out=$(awk -F'\t' -v m="${min:-3}" '$1>=m{printf "%s %s\n",$1,$2}' "$log" | sort -k1,1nr -k2)
+[ -n "$out" ] || { echo "STATUS: OK_NONE"; exit 0; }
+printf '%s\n' "$out"; echo "STATUS: CANDIDATES $(printf '%s\n' "$out" | wc -l | tr -d ' ')"

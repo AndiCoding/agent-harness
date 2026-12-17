@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# usage: check [--list] | check <name> | check --stage <lint|commit|platform|acceptance|release> [--os macos|linux|windows]
+# output: PASS/FAIL/SKIP <name> per check (FAIL adds up to 15 error lines, full log in .agents/work/logs/<name>.log), last line STATUS: OK | FAILED <names> | NO_CHECKS | UNKNOWN_CHECK
+# verify: .agents/tests/test_check.sh
+ROOT="${HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
+CFG="$ROOT/.agents/harness.json"
+LOGS="$ROOT/.agents/work/logs"
+export NO_COLOR=1 TERM=dumb
+command -v jq >/dev/null 2>&1 || { echo "check: jq is required" >&2; exit 2; }
+[ -f "$CFG" ] || { echo "check: missing $CFG" >&2; exit 2; }
+names() { jq -r '.checks | to_entries[] | select(.key | startswith("_") | not) | .key' "$CFG" | sort; }
+field() { jq -r --arg n "$1" --arg f "$2" '.checks[$n][$f] // empty' "$CFG"; }
+host_os() { case "$(uname -s)" in Darwin) echo macos ;; Linux) echo linux ;; MINGW*|MSYS*|CYGWIN*) echo windows ;; *) echo unknown ;; esac; }
+
+run_one() {
+  n="$1"; cmd=$(field "$n" cmd)
+  [ -n "$cmd" ] || { echo "STATUS: UNKNOWN_CHECK $n (see: check --list)"; return 2; }
+  mkdir -p "$LOGS"; log="$LOGS/$n.log"
+  (cd "$ROOT" && bash -c "$cmd") > "$log" 2>&1; rc=$?
+  if [ $rc -eq 0 ]; then echo "PASS $n"; return 0; fi
+  echo "FAIL $n (exit $rc, log: .agents/work/logs/$n.log)"
+  errs=$(grep -Ein 'error|fail|exception|fatal' "$log" | head -n 15)
+  [ -n "$errs" ] || errs=$(tail -n 15 "$log")
+  printf '%s\n' "$errs" | sed 's/^/  /'
+  return 1
+}
+
+case "$1" in
+  ""|--list)
+    names | while read -r n; do printf '%-14s %-10s %-8s %s\n' "$n" "$(field "$n" stage)" "$(field "$n" os)" "$(field "$n" cmd)"; done ;;
+  --stage)
+    stage="$2"; [ -n "$stage" ] || { echo "usage: check --stage <stage> [--os <os>]" >&2; exit 2; }
+    os="$(host_os)"; [ "$3" = "--os" ] && os="$4"
+    fail=0; ran=0; failed=""
+    for n in $(names); do
+      [ "$(field "$n" stage)" = "$stage" ] || continue
+      o=$(field "$n" os); o=${o:-any}
+      if [ "$o" != "any" ] && [ "$o" != "$os" ]; then echo "SKIP $n (needs $o)"; continue; fi
+      ran=$((ran + 1)); run_one "$n" || { fail=1; failed="$failed $n"; }
+    done
+    [ $ran -eq 0 ] && { echo "STATUS: NO_CHECKS stage $stage on $os"; exit 0; }
+    [ $fail -eq 0 ] && echo "STATUS: OK" || echo "STATUS: FAILED$failed"
+    exit $fail ;;
+  -*) echo "usage: check [--list] | check <name> | check --stage <stage> [--os <os>]" >&2; exit 2 ;;
+  *) run_one "$1"; rc=$?
+     case $rc in 0) echo "STATUS: OK" ;; 1) echo "STATUS: FAILED $1" ;; esac
+     exit $rc ;;
+esac

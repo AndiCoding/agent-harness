@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# usage: git commit-msg hook (via core.hooksPath), or: .agents/githooks/commit-msg <file with message>
+# output: nothing on success; one error line + example on a non-Conventional-Commit header (exit 1).
+# verify: .agents/tests/test_commit_msg.sh
+header=$(sed -n '/^[^#]/{p;q;}' "$1")
+case "$header" in Merge\ *|Revert\ *|fixup!\ *|squash!\ *|amend!\ *) exit 0 ;; esac
+re='^(feat|fix|refactor|perf|test|docs|build|ci|chore|style|revert)(\([a-z0-9._/-]+\))?!?: [^ ].*$'
+if ! printf '%s' "$header" | grep -Eq "$re"; then
+  echo "commit-msg: not a Conventional Commit: \"$header\"" >&2
+  echo "  use <type>(<scope>)?: <summary>, type = feat fix refactor perf test docs build ci chore style revert; ! for breaking" >&2
+  echo "  e.g. feat(auth): add token refresh" >&2
+  exit 1
+fi
+if [ "${#header}" -gt 100 ]; then echo "commit-msg: header is ${#header} chars, max 100" >&2; exit 1; fi
+exit 0

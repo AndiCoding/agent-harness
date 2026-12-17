@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# usage: triage <check-name> [--rerun]
+# output: matched evidence lines, then STATUS: BUILD | ENV | REAL_FAIL | FLAKY | UNKNOWN | OK_PASSING; classifies .agents/work/logs/<name>.log by fixed patterns.
+# verify: .agents/tests/test_triage.sh
+ROOT="${HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
+n="$1"; [ -n "$n" ] || { echo "STATUS: USAGE triage <check-name> [--rerun]"; exit 2; }
+log="$ROOT/.agents/work/logs/$n.log"
+[ -f "$log" ] || { echo "STATUS: USAGE no log for '$n' (run .agents/bin/check $n first)"; exit 2; }
+# Order matters: environment beats build beats test failure.
+ENV='command not found|No such file or directory|SDK location not found|ANDROID_HOME|JAVA_HOME|xcode-select|Could not resolve host|Connection refused|Permission denied|No space left|OutOfMemoryError|Unable to boot|license.*not accepted'
+BUILD='Compilation (failed|error)|Unresolved reference|cannot find symbol|error: cannot find|Type mismatch|Build input file cannot be found|BUILD FAILED|Could not resolve [a-z0-9.]+:|Execution failed for task .*:compile'
+TEST='[0-9]+ tests? (completed, [0-9]+ )?failed|AssertionError|AssertionFailedError|expected:? .* (but was|actual)|XCTAssert|Test Case .* failed|FAILED$|^FAIL([^A-Za-z]|$)|not ok '
+cls=UNKNOWN
+for c in ENV BUILD TEST; do
+  eval pat=\$$c
+  hits=$(grep -Ein -- "$pat" "$log" | head -n 5)
+  if [ -n "$hits" ]; then printf '%s\n' "$hits" | sed 's/^/  /'; cls=$c; break; fi
+done
+[ "$cls" = TEST ] && cls=REAL_FAIL
+if [ "$2" = "--rerun" ] && [ "$cls" = REAL_FAIL -o "$cls" = UNKNOWN ]; then
+  if "$ROOT/.agents/bin/check" "$n" >/dev/null 2>&1; then echo "STATUS: FLAKY $n failed, then passed on rerun"; exit 1; fi
+fi
+if [ "$cls" = UNKNOWN ] && ! grep -Eiq 'error|fail' "$log"; then echo "STATUS: OK_PASSING"; exit 0; fi
+echo "STATUS: $cls $n"; exit 1

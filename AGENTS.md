@@ -1,0 +1,80 @@
+# AGENTS.md
+
+Shared instructions for every coding agent in this repo (Claude Code via CLAUDE.md, Antigravity, Gemini CLI, Gemini in Android Studio).
+Keep this file under 150 lines (pre-commit enforces it). Board status never goes here.
+
+## This project
+<!-- Fill in: one paragraph on what it is, the modules, and the 3-5 most used commands. -->
+- What: <PROJECT ONE-LINER>
+- Layout: <modules / apps>
+- Most used: `.agents/bin/check <target>`, `.agents/bin/lint`, `.agents/bin/help`
+
+## Hard rules
+1. **No ad hoc commands.** Use a `.agents/bin/` script when one exists; never retype its command by hand (`.agents/bin/help` lists them).
+   No script yet? Draft it in `.agents/bin/playground/`, make its output deterministic, verify it, promote it, then use it.
+2. **Broken script or hook = fix the script.** Re-verify with `.agents/bin/selftest`, commit as `fix(bin): …`. Never work around it with a one-off command.
+3. **New task = hand off, then clear.** When a prompt starts a new task or a gate passes, run `/handoff` first (status, plan, memories to `.agents/work/<issue>.md`, shown in chat), then suggest `/clear` in one line.
+4. **Done means proven.** Show command output, screenshots or test results. No "should work".
+5. **Ask before one-way doors:** force push, push to main, deleting data, publishing a release, writing to the board, anything that leaves the repo. Two-way doors (branches, PRs, local edits) just go.
+6. **No secrets in files.** Reference env vars or the secret manager by name.
+7. After changing a script or hook, run `.agents/bin/selftest` and show its output.
+8. **Scripts have a fixed output contract.** Last line `STATUS: <CODE> [detail]`; exit 0 = OK_*, 1 = needs action, 2 = usage. The matching skill (`git`, `checks`) maps each CODE to the next step: act on it, do not re-reason it.
+9. **Recurring actions become scripts.** When the same kind of command or step comes up a third time (the repeat-check hook says so, `/handoff` lists `.agents/bin/repeats`), suggest a script in one line: playground, verify, promote. Anything that needs no judgment is a script, not an agent call.
+
+## Working rules
+- Converge step by step. For real choices give 2–3 options with trade-offs and one recommendation; mark what stays open for exploration.
+- Ask one question at a time, multiple choice where possible.
+- Every correction from the user becomes a test or a check, so it cannot recur.
+- Keep replies short; detail goes in files, the chat gets the path.
+- Plain Bash descriptions ("Run Android tests"), not pipelines.
+
+## Workflow gates
+Each gate ends with a file, the user's OK, `/handoff` and `/clear`. Skills: `intake-qa`, `gate-review`, `handoff`.
+
+| Gate | Output | Exit |
+|---|---|---|
+| 0 Intake | brief (≤ 1 page) | user confirms |
+| 1 Options | 2–3 options + pick | user picks |
+| 2 Cheap artifact | ASCII wireframe / interface stubs | user accepts the shape |
+| 3 Plan | tasks with files, verify command, agent | `gate-check 3` OK + user approves |
+| 4 Build | code in a worktree (`.agents/bin/git-task start <branch>`) | `gate-check 4` OK |
+| 5 Verify | evidence; `grader` (+ `ui-critic` for UI) | `gate-check 5` OK |
+| 6 Ship | PR + board update proposal | merged |
+
+Fast lane: one file or a small reversible change with no UI or interface change skips gates 1–2. Say you take it and why.
+Superpowers skills fit the gates: brainstorming (0–1), writing-plans (3), subagent-driven-development and TDD (4), verification-before-completion (5), systematic-debugging for bugs.
+
+## Orchestration
+- The lead session orchestrates and talks to the user. Self-contained work goes to an agent from `.agents/agents/` with a full brief: goal, files it owns, files it may only read, constraints, verify command, what to report.
+- Models: `scout` / `board-scout` = haiku (lookups, collation), `coder` = sonnet (implementation, tests), `architect` / `grader` / `ui-critic` = opus (judgment). A general subagent must name a model (agent-guard enforces).
+- Scan cheap, reason expensive: tools + haiku collect findings with file:line into `.agents/work/scratch/<issue>/`; opus judges; the lead gets a summary.
+- Every agent ends with the fixed report in `.agents/templates/report.md`: a `VERDICT:` from its enum (grader/ui-critic: PASS | FIX | BLOCK), ≤ 200 words, details in a file. The lead does not read files over ~200 lines itself.
+- Nesting depth 2 at most (lead → workstream lead → workers). Workers have no Agent tool. A workstream lead restarts fresh at each gate from its plan file.
+
+## Lean code
+Before writing code, stop at the first yes: does it need to exist? already in the codebase (adapt it)? platform or standard library? installed dependency? one line?
+Never cut validation, error handling, security or accessibility. Interfaces only at real boundaries (vendor, platform, I/O) or once a second implementation exists. New boundary = short ADR in `docs/decisions/`.
+
+## Commits, branches, CI
+- Git steps go through `.agents/bin/git-task` (skill: `git`): start, status, sync, pr, merge, finish.
+- Conventional Commits: `feat|fix|refactor|perf|test|docs|build|ci|chore|style|revert(scope)?!?: summary` (commit-msg hook + CI PR-title check). Squash merge uses the PR title.
+- Branches: `<type>/<ISSUE-ID>-<slug>`, short-lived, small PRs. Main is always releasable; no direct pushes.
+- CI calls `.agents/bin/*` only; no logic in workflow YAML beyond setup and caching. Commit stage stays under ~10 min.
+- Build once, promote the same artifact. A failing or flaky test is fixed or filed, never skipped or retried to green.
+- Previews deploy automatically; publishing a release needs the user's approval.
+
+## Board
+The board (issue tracker) is the long-term record; provider and adapter in `.agents/board.md`. Only the `board-scout` agent talks to it (skill: `board`):
+`related(work)`, `get(id)`, `propose(update)`, `pr-impact`. Nothing is written to the board without the user's yes.
+Local cache `.agents/work/board.md` (≤ 20 lines, related issues only, refreshed when older than 24 h).
+
+## Task state
+- `.agents/work/` is gitignored and short-lived. Only the current task's handoff (≤ 30 lines) auto-loads at session start.
+- One handoff file per active task, overwritten, never a log. Findings go in `.agents/work/scratch/<issue>/` and are deleted once their conclusions move to the handoff or plan.
+- After the PR merges: closing comment on the board issue (after a yes), then delete the task's files (`.agents/bin/work-gc`).
+
+## Harness map
+- Commands: `.agents/bin/help` (check, lint, selftest, triage, gate-check, git-task, board-cache, repeats, work-gc, package); drafts in `.agents/bin/playground/`
+- Config read by hooks and scripts: `.agents/harness.json` (checks, command policy, formatters)
+- Skills: `.agents/skills/` · Agents: `.agents/agents/` · Claude hooks: `.agents/hooks/` · Git hooks: `.agents/githooks/`
+- Templates (handoff, PR body, agent report): `.agents/templates/` · Board: `.agents/board.md` · Task state: `.agents/work/` · Decisions: `docs/decisions/`

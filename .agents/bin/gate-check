@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# usage: gate-check <3|4|5> [issue]
+# output: PASS/FAIL <item> per deterministic exit item of the gate, then STATUS: OK | FAILED <n>. Judgment items stay with the user and the grader.
+# verify: .agents/tests/test_gate_check.sh
+ROOT="${HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
+cd "$ROOT" || exit 2
+g="$1"; case "$g" in 3|4|5) ;; *) echo "STATUS: USAGE gate-check <3|4|5> [issue]"; exit 2 ;; esac
+b=$(git branch --show-current 2>/dev/null)
+id="$2"; [ -n "$id" ] || id=$(printf '%s' "$b" | sed -n 's#^[a-z]*/\([A-Za-z][A-Za-z0-9]*-[0-9][0-9]*\).*#\1#p')
+[ -n "$id" ] || { [ -f .agents/work/current ] && id=$(head -n1 .agents/work/current); }
+h=".agents/work/${id:-none}.md"
+f=0
+item() { if eval "$2" >/dev/null 2>&1; then echo "PASS $1"; else echo "FAIL $1"; f=$((f + 1)); fi; }
+item "handoff file $h exists"            "[ -f '$h' ]"
+item "handoff is at most 30 lines"       "[ \$(wc -l < '$h') -le 30 ]"
+item "plan has steps with a verify:"     "grep -Eq '^[0-9]+\..*verify:' '$h'"
+if [ "$g" -ge 4 ]; then
+  item "branch name <type>/<ISSUE>-<slug>" "printf '%s' '$b' | grep -Eq '^(feat|fix|refactor|perf|test|docs|build|ci|chore|style|revert)/([A-Za-z][A-Za-z0-9]*-[0-9]+-)?[a-z0-9][a-z0-9-]*$'"
+  item "no uncommitted changes"            "[ -z \"\$(git status --porcelain --untracked-files=no)\" ]"
+  item "commit-stage checks pass"          ".agents/bin/check --stage commit"
+  item "lint passes"                       ".agents/bin/lint"
+fi
+if [ "$g" -ge 5 ]; then
+  item "grader review says VERDICT: PASS"  "grep -q '^VERDICT: PASS' '.agents/work/scratch/$id/review.md'"
+  if ls ".agents/work/scratch/$id/ui-review.md" >/dev/null 2>&1; then
+    item "ui review says VERDICT: PASS"    "grep -q '^VERDICT: PASS' '.agents/work/scratch/$id/ui-review.md'"
+  fi
+fi
+[ $f -eq 0 ] && { echo "STATUS: OK"; exit 0; }
+echo "STATUS: FAILED $f"; exit 1

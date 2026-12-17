@@ -1,0 +1,111 @@
+{
+  "_comment": "The one place for project values. Hooks and .agents/bin scripts read it with jq. Edit freely; run .agents/bin/selftest after.",
+  "project": "<PROJECT NAME>",
+  "checks": {
+    "_comment": "name -> {stage, os, cmd}. stage: lint | commit | platform | acceptance | release. os: any | macos | linux | windows. cmd runs from the repo root. Run: .agents/bin/check <name> or --stage <stage>.",
+    "harness": {
+      "stage": "commit",
+      "os": "any",
+      "cmd": ".agents/bin/selftest"
+    }
+  },
+  "policy": {
+    "_comment": "command-policy.sh. covered: raw commands a script already wraps (denied, with the script to use). allow: command prefixes that pass silently (read-only + everyday git). warn: infra/deploy, one-line warning, never blocks. adhoc: ask | deny | allow for anything else. askScripts: harness scripts that are one-way doors (ask even though scripts normally pass).",
+    "covered": [
+      {
+        "pattern": "^(\\./)?gradlew( |$)",
+        "use": ".agents/bin/check <target>"
+      },
+      {
+        "pattern": "^xcodebuild( |$)",
+        "use": ".agents/bin/check <target>"
+      },
+      {
+        "pattern": "^git worktree add( |$)",
+        "use": ".agents/bin/git-task start <branch>"
+      },
+      {
+        "pattern": "^gh pr create( |$)",
+        "use": ".agents/bin/git-task pr \"<title>\""
+      },
+      {
+        "pattern": "^gh pr merge( |$)",
+        "use": ".agents/bin/git-task merge"
+      }
+    ],
+    "allow": [
+      "ls",
+      "pwd",
+      "cat",
+      "head",
+      "tail",
+      "wc",
+      "rg",
+      "grep",
+      "jq",
+      "echo",
+      "which",
+      "file",
+      "diff",
+      "sort",
+      "uniq",
+      "cut",
+      "tr",
+      "git status",
+      "git diff",
+      "git log",
+      "git show",
+      "git branch",
+      "git rev-parse",
+      "git remote -v",
+      "git ls-files",
+      "git blame",
+      "git worktree list",
+      "gh api",
+      "cd",
+      "git add",
+      "git commit",
+      "git switch",
+      "git checkout",
+      "git fetch",
+      "git pull",
+      "git push",
+      "git stash",
+      "git restore",
+      "git merge",
+      "git rebase",
+      "gh pr view",
+      "gh pr list",
+      "gh pr checks"
+    ],
+    "warn": [
+      "terraform",
+      "kubectl",
+      "helm",
+      "argocd",
+      "az",
+      "aws",
+      "gcloud",
+      "gh run rerun",
+      "gh run cancel",
+      "gh workflow run",
+      "fly deploy",
+      "vercel"
+    ],
+    "adhoc": "ask",
+    "askScripts": [
+      "git-task merge",
+      "git-task finish"
+    ]
+  },
+  "nudgeAfter": 8,
+  "repeatAfter": 3,
+  "agentsMdMaxLines": 150,
+  "workMaxFiles": 6,
+  "formatters": {
+    "_comment": "file extension -> formatter command (file path appended). Skipped if the tool is not installed.",
+    "kt": "ktlint -F",
+    "kts": "ktlint -F",
+    "swift": "swift-format -i"
+  }
+}

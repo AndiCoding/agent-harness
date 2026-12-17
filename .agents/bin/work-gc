@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# usage: work-gc [--apply]
+# output: one line per leftover entry whose issue has no local branch, then STATUS: OK_NOTHING | OK_DRY_RUN <n> | OK_REMOVED <n>; dry run by default.
+# verify: .agents/tests/test_work_gc.sh
+ROOT="${HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
+W="$ROOT/.agents/work"; [ -d "$W" ] || { echo "STATUS: OK_NOTHING"; exit 0; }
+n=0
+branches=$(git -C "$ROOT" for-each-ref --format='%(refname:short)' refs/heads 2>/dev/null)
+verb="would remove"; [ "$1" = "--apply" ] && verb="removed"
+for p in "$W"/*.md "$W"/scratch/*; do
+  [ -e "$p" ] || continue
+  id=$(basename "$p" .md)
+  case "$id" in board|no-issue) continue ;; esac
+  printf '%s\n' "$branches" | grep -q -- "$id" && continue
+  [ "$1" = "--apply" ] && rm -rf -- "$p"
+  echo "$verb ${p#$ROOT/}"; n=$((n + 1))
+done
+if [ $n -eq 0 ]; then echo "STATUS: OK_NOTHING"; elif [ "$1" = "--apply" ]; then echo "STATUS: OK_REMOVED $n"; else echo "STATUS: OK_DRY_RUN $n"; fi

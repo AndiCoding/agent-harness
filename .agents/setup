@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# usage: .agents/setup [--direnv]
+# output: one line per step (ok/fixed/missing), then the selftest summary. Safe to re-run.
+# verify: .agents/tests/test_setup.sh
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT" || exit 2
+git rev-parse --git-dir >/dev/null 2>&1 || { echo "setup: run inside a git repo (git init first)"; exit 2; }
+git config core.hooksPath .agents/githooks && echo "ok      git hooks: core.hooksPath = .agents/githooks"
+mkdir -p .agents/work/logs .agents/work/scratch .claude && echo "ok      .agents/work/ (gitignored)"
+for d in skills agents; do
+  # A plain file here is a checkout without symlink support (Windows) or a leftover: replace it.
+  if [ -f ".claude/$d" ] && [ ! -L ".claude/$d" ]; then
+    c=$(cat ".claude/$d" 2>/dev/null); case "$c" in ""|"../.agents/$d") rm -f ".claude/$d" ;; esac
+  fi
+  if [ -L ".claude/$d" ] || [ -d ".claude/$d" ]; then echo "ok      .claude/$d"
+  else ln -s "../.agents/$d" ".claude/$d" && echo "fixed   .claude/$d -> ../.agents/$d"; fi
+done
+chmod +x .agents/bin/* .agents/hooks/*.sh .agents/githooks/* .agents/statusline.sh .agents/tests/*.sh .agents/setup 2>/dev/null
+echo "ok      scripts executable"
+for t in git jq; do command -v $t >/dev/null 2>&1 && echo "ok      $t" || echo "missing $t (required; macOS: brew install $t)"; done
+for t in gitleaks shellcheck; do command -v $t >/dev/null 2>&1 && echo "ok      $t" || echo "missing $t (optional; brew install $t)"; done
+if [ "$1" = "--direnv" ]; then
+  grep -qs 'PATH_add .agents/bin' .envrc || echo 'PATH_add .agents/bin' >> .envrc
+  echo "ok      .envrc adds .agents/bin to PATH (run: direnv allow)"
+fi
+[ "$HARNESS_SETUP_NO_SELFTEST" = "1" ] || .agents/bin/selftest | tail -n 2

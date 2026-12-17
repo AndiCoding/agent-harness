@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# usage: harness-install <target-repo> [--dry-run]
+# output: one line per file (new / updated / kept -> .new), then STATUS: OK_INSTALLED <n> | OK_WITH_NEW <n .new files> | NOT_A_REPO | USAGE. Never overwrites project-owned files.
+# verify: .agents/tests/test_harness_install.sh
+SRC="$(cd "$(dirname "$0")/../.." && pwd)"
+T="$1"; [ -n "$T" ] && [ -d "$T" ] || { echo "STATUS: USAGE harness-install <target-repo> [--dry-run]"; exit 2; }
+T="$(cd "$T" && pwd)"
+git -C "$T" rev-parse --git-dir >/dev/null 2>&1 || { echo "STATUS: NOT_A_REPO $T (git init first)"; exit 1; }
+[ "$T" = "$SRC" ] && { echo "STATUS: USAGE target is the template itself"; exit 2; }
+dry=no; [ "$2" = "--dry-run" ] && dry=yes
+# Project-owned once installed: never overwritten, a .new is written beside them for a manual merge.
+OWNED=" AGENTS.md CLAUDE.md .claude/settings.json .gemini/settings.json .agents/harness.json .agents/board.md .github/workflows/ci.yml .github/workflows/release.yml .github/dependabot.yml "
+n=0; newc=0
+files=$(cd "$SRC" && { ls AGENTS.md CLAUDE.md .claude/settings.json .gemini/settings.json; find .agents .github docs -type f ! -path '.agents/work/*' ! -name '.DS_Store'; } | sort -u)
+for f in $files; do
+  dst="$T/$f"
+  if [ -f "$dst" ] && cmp -s "$SRC/$f" "$dst"; then continue; fi
+  if [ -f "$dst" ] && case "$OWNED" in *" $f "*) true ;; *) false ;; esac; then
+    echo "kept    $f -> $f.new"; newc=$((newc + 1))
+    [ $dry = no ] && cp "$SRC/$f" "$dst.new"
+  else
+    [ -f "$dst" ] && echo "updated $f" || echo "new     $f"
+    [ $dry = no ] && { mkdir -p "$(dirname "$dst")"; cp -p "$SRC/$f" "$dst"; }
+  fi
+  n=$((n + 1))
+done
+for l in skills agents; do
+  [ -e "$T/.claude/$l" ] || { echo "new     .claude/$l -> ../.agents/$l"; [ $dry = no ] && { mkdir -p "$T/.claude"; ln -s "../.agents/$l" "$T/.claude/$l"; }; }
+done
+while IFS= read -r line; do
+  [ -n "$line" ] || continue
+  grep -qxF -- "$line" "$T/.gitignore" 2>/dev/null && continue
+  echo "append  .gitignore: $line"; [ $dry = no ] && printf '%s\n' "$line" >> "$T/.gitignore"
+done < "$SRC/.gitignore"
+[ $dry = yes ] && { echo "STATUS: OK_DRY_RUN $n"; exit 0; }
+[ $newc -gt 0 ] && { echo "STATUS: OK_WITH_NEW $newc (merge each .new by hand, then run .agents/setup in the target)"; exit 0; }
+echo "STATUS: OK_INSTALLED $n (next: run .agents/setup in the target)"

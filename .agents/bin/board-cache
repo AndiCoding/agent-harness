@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# usage: board-cache
+# output: the cached lines of .agents/work/board.md when fresh, then STATUS: FRESH | STALE <hours>h | MISSING | TOO_LONG <lines>. No board call: decide whether board-scout is needed.
+# verify: .agents/tests/test_board_cache.sh
+ROOT="${HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
+f="$ROOT/.agents/work/board.md"
+[ -f "$f" ] || { echo "STATUS: MISSING"; exit 1; }
+now=$(date +%s); m=$(stat -c %Y "$f" 2>/dev/null || stat -f %m "$f")
+h=$(( (now - m) / 3600 ))
+l=$(wc -l < "$f" | tr -d ' ')
+[ "$l" -gt 20 ] && { echo "STATUS: TOO_LONG $l"; exit 1; }
+[ "$h" -ge 24 ] && { echo "STATUS: STALE ${h}h"; exit 1; }
+cat "$f"; echo "STATUS: FRESH"

@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# usage: git pre-push hook (via core.hooksPath). Reads "<local ref> <sha> <remote ref> <sha>" lines on stdin.
+# output: nothing on success; blocks pushes to main/master and runs the commit-stage checks (exit 1 on failure).
+# verify: .agents/tests/test_pre_push.sh
+root=$(git rev-parse --show-toplevel)
+while read -r lref lsha rref rsha; do
+  case "$rref" in
+    refs/heads/main|refs/heads/master)
+      if [ "$HARNESS_ALLOW_MAIN_PUSH" != "1" ]; then
+        echo "pre-push: no direct pushes to ${rref#refs/heads/}. Push a branch and open a PR." >&2
+        echo "  (first push of a new repo only: HARNESS_ALLOW_MAIN_PUSH=1 git push)" >&2
+        exit 1
+      fi ;;
+  esac
+done
+[ "$HARNESS_SKIP_PREPUSH_CHECKS" = "1" ] && exit 0
+"$root/.agents/bin/check" --stage commit >&2

@@ -1,0 +1,46 @@
+---
+name: git
+description: Branch, worktree, sync, PR, merge and cleanup through .agents/bin/git-task. Use for any git workflow step instead of raw git/gh commands. Each call ends with one STATUS code; this table says what to do next, so do not reason it out again.
+---
+# Git workflow (`.agents/bin/git-task`)
+
+Read only the last line, `STATUS: <CODE> [detail]`, then do the matching action. Exit 0 = OK_*, 1 = needs action, 2 = usage.
+
+| Step | Command |
+|---|---|
+| New task | `git-task start <type>/<ISSUE>-<slug>` (worktree in `../<repo>-worktrees/`) |
+| Where am I | `git-task status` |
+| Catch up with main | `git-task sync` (rebase; aborts cleanly on conflict) |
+| Open PR | `git-task pr "<type>(scope): summary" [body-file]` (body from `.agents/templates/pr.md`) |
+| Merge | `git-task merge` (asks the user first: one-way door) |
+| After merge | `git-task finish <branch>`, then the handoff skill's Close |
+
+| CODE | Means | Next step |
+|---|---|---|
+| OK_CREATED / OK_EXISTS | worktree ready (path in detail) | work in that path |
+| BAD_NAME | branch breaks `<type>/<ISSUE>-<slug>` | fix the name, rerun |
+| NO_BASE | base branch not found | `git-task list`; ask which base |
+| OK_CLEAN | nothing to push | continue |
+| DIRTY | uncommitted changes | commit (Conventional Commit) or ask the user; never stash silently |
+| AHEAD | commits not pushed | `git-task pr` or push the branch |
+| BEHIND | main moved | `git-task sync` |
+| DIVERGED | both moved | `git-task sync` |
+| NO_UPSTREAM | branch never pushed | `git-task pr` |
+| OK_UP_TO_DATE / OK_REBASED | on top of main | rerun `.agents/bin/check --stage commit` after OK_REBASED |
+| CONFLICT | files in detail; rebase aborted, tree unchanged | show the files to the user; resolve only with their OK |
+| NO_REMOTE | no `origin` | ask the user for the remote; do not create one |
+| FETCH_FAILED | network or auth | tell the user; stop |
+| ON_MAIN | on the main branch | `git-task start` first |
+| BAD_TITLE | PR title not a Conventional Commit | fix the title, rerun |
+| PUSH_REJECTED | pre-push checks failed or remote ahead (lines above) | if checks: fix and rerun; if remote ahead: `git-task sync` |
+| OK_PR_CREATED / OK_PR_EXISTS | PR url in detail | give the url; the board pr-impact runs next |
+| NO_GH | gh missing or not signed in | ask the user to install / `gh auth login` |
+| GH_FAILED | gh call failed | show the command; ask the user |
+| NO_PR | no open PR for this branch | `git-task pr` |
+| NOT_MERGEABLE | conflicts with main | `git-task sync`, push, rerun |
+| CHECKS_FAILING | CI red | `.agents/bin/triage <check>` locally; fix; push |
+| OK_AUTO_MERGE | merges when checks pass | wait; tell the user |
+| OK_MERGED / OK_ALREADY_MERGED | done | `git-task finish <branch>` |
+| NOT_MERGED | finish refused | merge first |
+| OK_CLEANED | worktree and local branch removed, main pulled | handoff Close |
+| USAGE / NOT_A_REPO | wrong call | read `.agents/bin/help` |

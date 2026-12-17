@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# usage: selftest [name-filter]
+# output: "ok <test>" or "FAIL <test>" plus its output, a summary, then STATUS: OK | FAILED <tests>; exit 1 on any failure.
+# verify: runs itself in CI; every hook, git hook and bin script has a test in .agents/tests/
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+export NO_COLOR=1 HARNESS_SRC="$ROOT"
+pass=0; fail=0; failed=""
+for t in "$ROOT"/.agents/tests/test_*.sh; do
+  name=$(basename "$t" .sh); name=${name#test_}
+  [ -n "$1" ] && case "$name" in *"$1"*) ;; *) continue ;; esac
+  out=$(bash "$t" 2>&1); rc=$?
+  if [ $rc -eq 0 ]; then echo "ok   $name"; pass=$((pass + 1))
+  else echo "FAIL $name"; printf '%s\n' "$out" | sed 's/^/     /'; fail=$((fail + 1)); failed="$failed $name"; fi
+done
+max=$(jq -r '.workMaxFiles // 6' "$ROOT/.agents/harness.json" 2>/dev/null)
+if [ -d "$ROOT/.agents/work" ]; then
+  c=$(find "$ROOT/.agents/work" -maxdepth 1 -type f -name '*.md' ! -name board.md | wc -l | tr -d ' ')
+  [ "$c" -gt "${max:-6}" ] && echo "warn .agents/work holds $c handoff files (max ${max:-6}): run .agents/bin/work-gc"
+fi
+echo "selftest: $pass passed, $fail failed"
+[ $fail -eq 0 ] && { echo "STATUS: OK"; exit 0; }
+echo "STATUS: FAILED$failed"; exit 1

@@ -1,0 +1,15 @@
+# Stage 4: build once, release the same artifact. Needs approval via the protected "release" environment
+# (repo Settings > Environments > release > Required reviewers).
+name: release
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest       # use a matrix (macos/windows) when the release checks need it
+    environment: release
+    steps:
+      - uses: actions/checkout@v4
+      - run: .agents/bin/package
+      # Then publish what package built, e.g. with release-please or gh release create.

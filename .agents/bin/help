@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# usage: help
+# output: every .agents/bin script with its usage line, sorted; generated from the script headers.
+# verify: .agents/tests/test_help.sh
+dir="$(cd "$(dirname "$0")" && pwd)"
+echo "Commands (.agents/bin/<name>). Draft new ones in .agents/bin/playground/, verify, then promote."
+for f in "$dir"/*; do
+  [ -f "$f" ] || continue
+  u=$(sed -n 's/^# usage: //p' "$f" | head -n1)
+  printf '  %-18s %s\n' "$(basename "$f")" "$u"
+done | sort

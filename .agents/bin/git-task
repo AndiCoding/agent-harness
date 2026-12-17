@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# usage: git-task start <type>/<ISSUE>-<slug> [base] | status | sync | pr "<conventional title>" [body-file] | merge | finish <branch> | list
+# output: progress lines, then exactly one last line "STATUS: <CODE> [detail]"; the git skill maps each CODE to the next step.
+# verify: .agents/tests/test_git_task.sh
+# exit: 0 = OK_* codes, 1 = an expected outcome that needs action, 2 = usage error.
+export NO_COLOR=1 GIT_TERMINAL_PROMPT=0
+out() { echo "STATUS: $*"; case "$1" in OK*) exit 0 ;; USAGE) exit 2 ;; *) exit 1 ;; esac; }
+ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || out NOT_A_REPO
+MAIN_WT=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
+WT_BASE="$(dirname "$MAIN_WT")/$(basename "$MAIN_WT")-worktrees"
+TYPES='feat|fix|refactor|perf|test|docs|build|ci|chore|style|revert'
+has_remote() { git remote get-url origin >/dev/null 2>&1; }
+main_branch() {
+  b=$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null); b=${b#origin/}
+  [ -n "$b" ] || { git show-ref --verify --quiet refs/heads/main && b=main || b=master; }
+  echo "$b"
+}
+dirty() { [ -n "$(git status --porcelain --untracked-files=no)" ]; }
+cur() { git branch --show-current; }
+wt_dir() { printf '%s/%s' "$WT_BASE" "$(printf '%s' "$1" | tr '/' '-')"; }
+need_gh() { command -v gh >/dev/null 2>&1 || out NO_GH "install gh and run gh auth login"; }
+
+case "$1" in
+  start)
+    br="$2"; [ -n "$br" ] || out USAGE "git-task start <type>/<ISSUE>-<slug> [base]"
+    printf '%s' "$br" | grep -Eq "^($TYPES)/([A-Za-z][A-Za-z0-9]*-[0-9]+-)?[a-z0-9][a-z0-9-]*$" || out BAD_NAME "$br (want <type>/<ISSUE>-<slug>)"
+    d=$(wt_dir "$br")
+    [ -d "$d" ] && out OK_EXISTS "$d"
+    base="${3:-$(main_branch)}"
+    has_remote && git fetch -q origin "$base" 2>/dev/null && git show-ref --verify --quiet "refs/remotes/origin/$base" && base="origin/$base"
+    git rev-parse --verify -q "$base^{commit}" >/dev/null || out NO_BASE "$base"
+    mkdir -p "$WT_BASE"
+    if git show-ref --verify --quiet "refs/heads/$br"; then git worktree add -q "$d" "$br" 2>/dev/null || out FAILED "worktree add $d"
+    else git worktree add -q --no-track -b "$br" "$d" "$base" 2>/dev/null || out FAILED "worktree add $d"; fi
+    mkdir -p "$d/.agents/work"
+    out OK_CREATED "$d" ;;
+  list)
+    git worktree list
+    out OK ;;
+  status)
+    b=$(cur); dirty && out DIRTY "$b: $(git status --porcelain --untracked-files=no | wc -l | tr -d ' ') changed files"
+    up=$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null) || out NO_UPSTREAM "$b"
+    git fetch -q 2>/dev/null
+    a=$(git rev-list --count "$up..HEAD"); z=$(git rev-list --count "HEAD..$up")
+    [ "$a" -gt 0 ] && [ "$z" -gt 0 ] && out DIVERGED "$b: $a ahead, $z behind $up"
+    [ "$a" -gt 0 ] && out AHEAD "$b: $a commits not pushed"
+    [ "$z" -gt 0 ] && out BEHIND "$b: $z commits behind $up"
+    out OK_CLEAN "$b" ;;
+  sync)
+    has_remote || out NO_REMOTE
+    dirty && out DIRTY "commit or stash first"
+    m=$(main_branch)
+    git fetch -q origin "$m" 2>/dev/null || out FETCH_FAILED "origin/$m"
+    [ "$(git rev-list --count "HEAD..origin/$m")" -eq 0 ] && out OK_UP_TO_DATE "on top of origin/$m"
+    if git rebase -q "origin/$m" >/dev/null 2>&1; then out OK_REBASED "onto origin/$m"; fi
+    files=$(git diff --name-only --diff-filter=U | sort | tr '\n' ' ')
+    git rebase --abort >/dev/null 2>&1
+    out CONFLICT "$files" ;;
+  pr)
+    title="$2"; [ -n "$title" ] || out USAGE 'git-task pr "<type>(scope)?: summary" [body-file]'
+    b=$(cur); m=$(main_branch)
+    [ "$b" = "$m" ] || [ -z "$b" ] && out ON_MAIN "create a branch first: git-task start"
+    printf '%s\n' "$title" > "${TMPDIR:-/tmp}/git-task-title.$$"
+    "$ROOT/.agents/githooks/commit-msg" "${TMPDIR:-/tmp}/git-task-title.$$" >/dev/null 2>&1 || { rm -f "${TMPDIR:-/tmp}/git-task-title.$$"; out BAD_TITLE "$title"; }
+    rm -f "${TMPDIR:-/tmp}/git-task-title.$$"
+    dirty && out DIRTY "commit first"
+    has_remote || out NO_REMOTE
+    need_gh
+    git push -q -u origin HEAD >/dev/null 2>"${TMPDIR:-/tmp}/git-task-push.$$" || { tail -n 3 "${TMPDIR:-/tmp}/git-task-push.$$"; rm -f "${TMPDIR:-/tmp}/git-task-push.$$"; out PUSH_REJECTED "see lines above"; }
+    rm -f "${TMPDIR:-/tmp}/git-task-push.$$"
+    url=$(gh pr view --json url -q .url 2>/dev/null) && [ -n "$url" ] && out OK_PR_EXISTS "$url"
+    if [ -n "$3" ]; then url=$(gh pr create --base "$m" --title "$title" --body-file "$3" 2>/dev/null)
+    else url=$(gh pr create --base "$m" --title "$title" --body "" 2>/dev/null); fi
+    [ -n "$url" ] || out GH_FAILED "gh pr create"
+    out OK_PR_CREATED "$url" ;;
+  merge)
+    need_gh
+    st=$(gh pr view --json state,mergeable,url -q '.state + " " + .mergeable + " " + .url' 2>/dev/null) || out NO_PR "$(cur)"
+    set -- $st
+    [ "$1" = "MERGED" ] && out OK_ALREADY_MERGED "$3"
+    [ "$1" = "OPEN" ] || out NO_PR "state $1"
+    [ "$2" = "CONFLICTING" ] && out NOT_MERGEABLE "$3: run git-task sync"
+    gh pr checks >/dev/null 2>&1; rc=$?
+    case $rc in
+      0) gh pr merge --squash --delete-branch >/dev/null 2>&1 && out OK_MERGED "$3"; out GH_FAILED "gh pr merge" ;;
+      8) gh pr merge --squash --auto >/dev/null 2>&1 && out OK_AUTO_MERGE "$3: merges when checks pass"; out GH_FAILED "gh pr merge --auto" ;;
+      *) out CHECKS_FAILING "$3: run gh pr checks, fix, push" ;;
+    esac ;;
+  finish)
+    br="$2"; [ -n "$br" ] || out USAGE "git-task finish <branch>"
+    merged=no
+    git branch --merged "$(main_branch)" 2>/dev/null | sed 's/^[* +]*//' | grep -qx -- "$br" && merged=yes
+    if [ $merged = no ] && command -v gh >/dev/null 2>&1; then
+      [ "$(gh pr view "$br" --json state -q .state 2>/dev/null)" = "MERGED" ] && merged=yes
+    fi
+    [ $merged = yes ] || out NOT_MERGED "$br"
+    d=$(wt_dir "$br")
+    if [ -d "$d" ]; then git -C "$MAIN_WT" worktree remove "$d" 2>/dev/null || out DIRTY "$d has uncommitted changes"; fi
+    git -C "$MAIN_WT" branch -D "$br" >/dev/null 2>&1
+    has_remote && git -C "$MAIN_WT" pull -q --ff-only >/dev/null 2>&1
+    out OK_CLEANED "$br" ;;
+  *) out USAGE "git-task start|status|sync|pr|merge|finish|list" ;;
+esac

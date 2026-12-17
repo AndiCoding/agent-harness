@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Test helpers, sourced by test_*.sh. Each test runs in a throwaway git repo with a copy of the harness.
+SRC="${HARNESS_SRC:-$(cd "$(dirname "$0")/../.." && pwd)}"
+FAILS=0
+T=$(mktemp -d "${TMPDIR:-/tmp}/harness-test.XXXXXX")
+trap 'rm -rf "$T"' EXIT
+mkrepo() {
+  mkdir -p "$T/repo" && cd "$T/repo" || exit 1
+  cp -R "$SRC/.agents" "$SRC/AGENTS.md" . 2>/dev/null
+  rm -rf .agents/work; mkdir -p .agents/work
+  git init -q -b main . && git config user.email t@example.com && git config user.name test
+  git config commit.gpgsign false
+  export CLAUDE_PROJECT_DIR="$T/repo" HARNESS_ROOT="$T/repo"
+}
+hook() { # hook-script json
+  printf '%s' "$2" | "$T/repo/.agents/hooks/$1" 2>&1
+}
+bashcall() { jq -nc --arg c "$1" '{tool_name:"Bash",tool_input:{command:$c}}'; }
+decision() { printf '%s' "$1" | jq -r '.hookSpecificOutput.permissionDecision // (if .systemMessage then "warn" else empty end)' 2>/dev/null; }
+check() { # description expected actual
+  if [ "$2" = "$3" ]; then :; else echo "  $1: expected [$2], got [$3]"; FAILS=$((FAILS + 1)); fi
+}
+contains() { # description needle haystack
+  case "$3" in *"$2"*) ;; *) echo "  $1: missing [$2] in [$3]"; FAILS=$((FAILS + 1)) ;; esac
+}
+done_() { exit $FAILS; }

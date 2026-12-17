@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# usage: lint
+# output: one line per problem, then STATUS: OK | PROBLEMS <n>; also runs checks with stage "lint" from harness.json.
+# verify: .agents/tests/test_lint.sh
+ROOT="${HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
+cd "$ROOT" || exit 2
+n=0
+p() { echo "$1"; n=$((n + 1)); }
+scripts=$(for f in .agents/bin/* .agents/hooks/*.sh .agents/githooks/* .agents/tests/*.sh .agents/setup .agents/statusline.sh; do [ -f "$f" ] && echo "$f"; done | sort)
+for f in $scripts; do
+  bash -n "$f" 2>/dev/null || p "syntax error: $f"
+  [ -x "$f" ] || case "$f" in .agents/hooks/lib.sh|.agents/tests/lib.sh) ;; *) p "not executable: $f" ;; esac
+done
+for f in .agents/bin/*; do
+  [ -f "$f" ] || continue
+  for h in usage output verify; do sed -n '2,4p' "$f" | grep -q "^# $h:" || p "missing '# $h:' header (lines 2-4): $f"; done
+done
+if command -v shellcheck >/dev/null 2>&1; then
+  for f in $scripts; do shellcheck -S error "$f" >/dev/null 2>&1 || p "shellcheck errors: $f"; done
+fi
+for f in $(git ls-files '*.json' 2>/dev/null; ls .agents/harness.json .claude/settings.json .gemini/settings.json 2>/dev/null); do
+  [ -f "$f" ] && { jq -e . "$f" >/dev/null 2>&1 || p "invalid JSON: $f"; }
+done
+max=$(jq -r '.agentsMdMaxLines // 150' .agents/harness.json 2>/dev/null)
+l=$(wc -l < AGENTS.md 2>/dev/null | tr -d ' ')
+[ "${l:-0}" -le "${max:-150}" ] || p "AGENTS.md has $l lines, budget $max"
+for d in skills agents; do
+  [ -e ".claude/$d" ] || p "missing .claude/$d link (run .agents/setup)"
+done
+for s in .agents/skills/*/SKILL.md; do
+  [ -f "$s" ] || continue
+  head -n 5 "$s" | grep -q '^name:' && head -n 5 "$s" | grep -q '^description:' || p "skill frontmatter needs name + description: $s"
+done
+for a in .agents/agents/*.md; do
+  [ -f "$a" ] || continue
+  for k in name description model; do head -n 8 "$a" | grep -q "^$k:" || p "agent frontmatter needs $k: $a"; done
+done
+out=$("$ROOT/.agents/bin/check" --stage lint); rc=$?
+printf '%s\n' "$out" | grep -v '^STATUS:' | grep -v '^$'
+[ $rc -eq 0 ] || p "a lint-stage check failed"
+if [ $n -eq 0 ]; then echo "STATUS: OK"; exit 0; fi
+echo "STATUS: PROBLEMS $n"; exit 1
