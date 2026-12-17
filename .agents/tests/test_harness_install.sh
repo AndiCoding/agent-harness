@@ -9,6 +9,21 @@ mkdir -p "$T/plain"; check "not a repo" "NOT_A_REPO" "$("$I" "$T/plain" | tail -
 check "dry run" "OK_DRY_RUN" "$("$I" "$T/tgt" --dry-run | tail -n1 | cut -d' ' -f2)"
 check "dry run wrote nothing" "no" "$([ -f "$T/tgt/AGENTS.md" ] && echo yes || echo no)"
 check "install" "OK_INSTALLED" "$("$I" "$T/tgt" | tail -n1 | cut -d' ' -f2)"
+for f in README.md LICENSE CONTRIBUTING.md package.json bin docs/guide.md .github/CODEOWNERS .git/info/exclude.bak; do
+  [ -e "$T/tgt/$f" ] && { echo "  template-only file installed: $f"; FAILS=$((FAILS + 1)); }
+done
+extra=$(cd "$T/tgt" && find . -path ./.git -prune -o \( -type f -o -type l \) -print | sed 's#^\./##' | grep -vE '^(AGENTS\.md|CLAUDE\.md|\.gitignore|\.claude/(settings\.json|skills|agents)|\.gemini/settings\.json|\.codex/hooks\.json|\.agents/.*|\.github/(workflows/.*|dependabot\.yml)|docs/decisions/.*)$')
+check "only harness files" "" "$extra"
+check "dependabot generated" "yes" "$(grep -q 'package-ecosystem: github-actions' "$T/tgt/.github/dependabot.yml" && echo yes)"
+mkdir -p "$T/st" && git -C "$T/st" init -q && echo '{"scripts":{"test":"jest"}}' > "$T/st/package.json" && touch "$T/st/go.mod"
+out=$("$I" "$T/st" --no-setup)
+contains "detect line" "npm go" "$(printf "%s" "$out" | grep "^detect")"
+check "stack check added" "npm test --silent" "$(jq -r '.checks["npm-test"].cmd' "$T/st/.agents/harness.json")"
+check "stack in dependabot" "yes" "$(grep -q 'package-ecosystem: gomod' "$T/st/.github/dependabot.yml" && echo yes)"
+echo "# mine" > "$T/st2.yml"; mkdir -p "$T/st2/.github" && git -C "$T/st2" init -q && cp "$T/st2.yml" "$T/st2/.github/dependabot.yml"
+"$I" "$T/st2" --no-setup >/dev/null
+check "own dependabot kept" "# mine" "$(cat "$T/st2/.github/dependabot.yml")"
+check "dependabot .new" "yes" "$([ -f "$T/st2/.github/dependabot.yml.new" ] && echo yes)"
 check "codex hooks" "yes" "$([ -f "$T/tgt/.codex/hooks.json" ] && echo yes)"
 check "skills link" "../.agents/skills" "$(readlink "$T/tgt/.claude/skills")"
 contains "gitignore" ".agents/work/" "$(cat "$T/tgt/.gitignore")"

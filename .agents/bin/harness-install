@@ -41,13 +41,13 @@ fi
 # No VERSION in the target = first install or a foreign setup: every existing file that differs is kept (.new beside it).
 foreign=no; [ -z "$old_v" ] && foreign=yes
 # Project-owned once installed: never overwritten; a .new is written beside them for a manual merge.
-OWNED=" AGENTS.md CLAUDE.md .claude/settings.json .claude/settings.local.json .gemini/settings.json .codex/hooks.json .agents/harness.json .agents/board.md .github/workflows/ci.yml .github/workflows/release.yml .github/dependabot.yml "
+OWNED=" AGENTS.md CLAUDE.md .claude/settings.json .claude/settings.local.json .gemini/settings.json .codex/hooks.json .agents/harness.json .agents/board.md .github/workflows/ci.yml .github/workflows/release.yml "
 EXC="$(git -C "$T" rev-parse --git-common-dir)"; case "$EXC" in /*) ;; *) EXC="$T/$EXC" ;; esac; EXC="$EXC/info/exclude"
 BEGIN_M="# >>> agent-harness (ignore mode)"; END_M="# <<< agent-harness"
 do_() { [ $dry = no ] && "$@"; return 0; }
 
 n=0; newc=0; created_root=""
-files=$(cd "$SRC" && { ls AGENTS.md CLAUDE.md .claude/settings.json .gemini/settings.json .codex/hooks.json; find .agents .github docs/decisions -type f ! -path '.agents/work/*' ! -name CODEOWNERS ! -name '.DS_Store' ! -name MODE ! -name CLIENTS; } | sort -u)
+files=$(cd "$SRC" && { ls AGENTS.md CLAUDE.md .claude/settings.json .gemini/settings.json .codex/hooks.json; find .agents .github docs/decisions -type f ! -path '.agents/work/*' ! -name CODEOWNERS ! -name dependabot.yml ! -name '.DS_Store' ! -name MODE ! -name CLIENTS; } | sort -u)
 for f in $files; do
   d="$f"
   s=$(shim_of "$f"); [ -n "$s" ] && ! uses "$s" && continue
@@ -96,6 +96,17 @@ else
     grep -qxF -- "$line" "$T/.gitignore" 2>/dev/null && continue
     echo "append  .gitignore: $line"; [ $dry = no ] && printf '%s\n' "$line" >> "$T/.gitignore"
   done < "$SRC/.agents/gitignore"
+fi
+# First install: detect the stack, add its checks to harness.json and write a grouped Dependabot config.
+if [ -z "$old_v" ]; then
+  if [ $dry = yes ]; then "$SRC/.agents/bin/detect" "$T" | sed 's/^STATUS: OK/detect /; /^STATUS/d'
+  elif [ -f "$T/.agents/harness.json.new" ]; then echo "detect  harness.json is yours; add checks with: .agents/bin/detect --apply"
+  else "$SRC/.agents/bin/detect" --apply "$T" | sed 's/^STATUS: OK/detect /; /^STATUS/d'; fi
+  if [ "$mode" != ignore ]; then
+    dep="$T/.github/dependabot.yml"; gen=$("$SRC/.agents/bin/detect" --dependabot "$T")
+    if [ ! -f "$dep" ]; then echo "new     .github/dependabot.yml"; n=$((n + 1)); do_ mkdir -p "$T/.github"; [ $dry = no ] && printf '%s\n' "$gen" > "$dep"
+    elif [ "$(cat "$dep")" != "$gen" ]; then echo "kept    .github/dependabot.yml -> .github/dependabot.yml.new"; newc=$((newc + 1)); [ $dry = no ] && printf '%s\n' "$gen" > "$dep.new"; fi
+  fi
 fi
 [ "$old_mode" = "$mode" ] || echo "mode    $mode"
 [ "$old_agents" = "$agents" ] || { echo "agents  $agents"; [ -n "$old_agents" ] && migrated="${migrated:-$old_mode $mode}"; }
