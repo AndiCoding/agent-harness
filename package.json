@@ -1,7 +1,7 @@
 {
   "name": "agent-harness",
   "version": "0.5.0",
-  "description": "Reusable harness for coding agents: one AGENTS.md, deterministic scripts with STATUS codes, Claude Code hooks, git hooks, agents, skills and CI.",
+  "description": "Take your AI coding from ad hoc prompting to an engineered, multi-agent harness: faster workflow, fewer tokens, better results.",
   "private": true,
   "license": "MIT",
   "bin": {
