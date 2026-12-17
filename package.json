@@ -3,7 +3,7 @@
   "version": "0.5.0",
   "description": "Reusable harness for coding agents: one AGENTS.md, deterministic scripts with STATUS codes, Claude Code hooks, git hooks, agents, skills and CI.",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "MIT",
   "bin": {
     "agent-harness": "bin/agent-harness.js"
   },
@@ -17,7 +17,8 @@
     ".gemini/",
     ".codex/",
     ".github/",
-    "docs/"
+    "docs/",
+    "LICENSE"
   ],
   "engines": {
     "node": ">=18"
@@ -30,5 +31,19 @@
     "check": "bash .agents/bin/check",
     "help": "bash .agents/bin/help",
     "pack:local": "npm pack"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AndiCoding/agent-harness.git"
+  },
+  "keywords": [
+    "agents",
+    "claude-code",
+    "codex",
+    "gemini",
+    "antigravity",
+    "harness",
+    "hooks",
+    "AGENTS.md"
+  ]
 }
