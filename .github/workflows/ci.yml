@@ -23,14 +23,17 @@ jobs:
       - run: .agents/bin/check --stage commit
       - if: failure()
         uses: actions/upload-artifact@v4
-        with: { name: commit-logs, path: .agents/work/logs/ }
+        with:
+          name: commit-logs
+          path: .agents/work/logs/
 
   pr-title:                    # squash merge uses the PR title as the commit message
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - env: { TITLE: "${{ github.event.pull_request.title }}" }
+      - env:
+          TITLE: ${{ github.event.pull_request.title }}
         run: printf '%s\n' "$TITLE" > "$RUNNER_TEMP/title" && .agents/githooks/commit-msg "$RUNNER_TEMP/title"
 
   platform:                    # stage 2: required to merge
@@ -46,7 +49,9 @@ jobs:
       - run: .agents/bin/check --stage platform
       - if: failure()
         uses: actions/upload-artifact@v4
-        with: { name: platform-logs-${{ matrix.os }}, path: .agents/work/logs/ }
+        with:
+          name: platform-logs-${{ matrix.os }}
+          path: .agents/work/logs/
 
   acceptance:                  # stage 3: main and nightly; a failure blocks release
     if: github.event_name != 'pull_request'
