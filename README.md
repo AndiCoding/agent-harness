@@ -5,6 +5,15 @@ One root `AGENTS.md` for every client, everything else under `.agents/`, determi
 
 ## Install into a repo
 
+With Node 18+ (no dependencies; needs bash, git, jq):
+
+```sh
+npx github:AndiCoding/agent-harness init [dir]          # once the repo is on GitHub
+npx --package /path/to/agent-harness-0.4.0.tgz agent-harness init [dir]   # from a local npm pack
+```
+
+`init` takes `--dry-run`, `--upgrade` (when the repo has an older harness) and `--no-setup`. Or without Node:
+
 ```sh
 .agents/bin/harness-install /path/to/repo --dry-run   # see what changes
 .agents/bin/harness-install /path/to/repo             # copy; existing project files get a .new beside them
@@ -15,7 +24,11 @@ a fresh clone or worktree heals itself when Claude Code starts (the session-cont
 Run `.agents/setup` by hand only to see the dependency check and selftest, or when using only Gemini/Antigravity.
 
 Then fill in `## This project` in `AGENTS.md`, the checks in `.agents/harness.json`, and the board in `.agents/board.md`. Restart Claude Code from the repo so the hooks load.
-Re-running `harness-install` later updates the harness files and never overwrites `AGENTS.md`, `CLAUDE.md`, settings, `harness.json`, `board.md` or workflows.
+Guards for repos that already have something:
+- Same harness version: no-op (`OK_UP_TO_DATE`). Older: nothing changes until you pass `--upgrade`. Newer: refused (`TARGET_NEWER`).
+- No harness yet (first install or another setup): any existing file that differs is kept and a `<file>.new` is written beside it.
+- After install, `AGENTS.md`, `CLAUDE.md`, settings, `harness.json`, `board.md` and workflows are yours: upgrades only write `.new` for them.
+- Setup never takes over git hooks owned by husky, lefthook, pre-commit or custom `.git/hooks` (`HOOKS_PATH_TAKEN`; `--force-hooks` to override), and never replaces a real `.claude/skills` or `.claude/agents` folder.
 
 Requires `git` and `jq` (macOS 15+ ships jq; else `brew install jq`). Optional: `gitleaks`, `shellcheck`, `gh`.
 Scripts are bash 3.2 compatible (stock macOS) and use only POSIX/BSD-safe tools.

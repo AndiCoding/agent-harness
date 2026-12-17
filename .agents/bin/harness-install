@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# usage: harness-install <target-repo> [--dry-run | --no-setup]
-# output: one line per file (new / updated / kept -> .new), then STATUS: OK_INSTALLED <n> | OK_WITH_NEW <n .new files> | NOT_A_REPO | USAGE. Never overwrites project-owned files.
+# usage: harness-install <target-repo> [--dry-run | --upgrade | --no-setup]
+# output: one line per file (new / updated / kept -> .new), then STATUS: OK_INSTALLED <n> | OK_WITH_NEW <n> | OK_UP_TO_DATE <v> | UPGRADE_AVAILABLE <old> <new> | TARGET_NEWER <v> | OK_DRY_RUN <n> | NOT_A_REPO | USAGE. Never overwrites files it did not install.
 # verify: .agents/tests/test_harness_install.sh
 SRC="$(cd "$(dirname "$0")/../.." && pwd)"
 T="$1"; [ -n "$T" ] && [ -d "$T" ] || { echo "STATUS: USAGE harness-install <target-repo> [--dry-run]"; exit 2; }
@@ -8,6 +8,16 @@ T="$(cd "$T" && pwd)"
 git -C "$T" rev-parse --git-dir >/dev/null 2>&1 || { echo "STATUS: NOT_A_REPO $T (git init first)"; exit 1; }
 [ "$T" = "$SRC" ] && { echo "STATUS: USAGE target is the template itself"; exit 2; }
 dry=no; [ "$2" = "--dry-run" ] && dry=yes
+new_v=$(cat "$SRC/.agents/VERSION"); old_v=$(cat "$T/.agents/VERSION" 2>/dev/null)
+vcmp() { awk -v a="$1" -v b="$2" 'BEGIN{n=split(a,x,".");split(b,y,".");for(i=1;i<=3;i++){if(x[i]+0<y[i]+0){print "lt";exit}if(x[i]+0>y[i]+0){print "gt";exit}}print "eq"}'; }
+if [ -n "$old_v" ]; then
+  case "$(vcmp "$old_v" "$new_v")" in
+    gt) echo "STATUS: TARGET_NEWER $old_v (template is $new_v): update the template instead"; exit 1 ;;
+    lt) if [ "$2" != "--upgrade" ] && [ $dry = no ]; then echo "STATUS: UPGRADE_AVAILABLE $old_v $new_v (re-run with --upgrade, or --dry-run to see the changes)"; exit 1; fi ;;
+  esac
+fi
+# No VERSION in the target = first install or a foreign setup: every existing file that differs is kept (.new beside it).
+foreign=no; [ -z "$old_v" ] && foreign=yes
 # Project-owned once installed: never overwritten, a .new is written beside them for a manual merge.
 OWNED=" AGENTS.md CLAUDE.md .claude/settings.json .gemini/settings.json .agents/harness.json .agents/board.md .github/workflows/ci.yml .github/workflows/release.yml .github/dependabot.yml "
 n=0; newc=0
@@ -15,7 +25,7 @@ files=$(cd "$SRC" && { ls AGENTS.md CLAUDE.md .claude/settings.json .gemini/sett
 for f in $files; do
   dst="$T/$f"
   if [ -f "$dst" ] && cmp -s "$SRC/$f" "$dst"; then continue; fi
-  if [ -f "$dst" ] && case "$OWNED" in *" $f "*) true ;; *) false ;; esac; then
+  if [ -f "$dst" ] && { [ $foreign = yes ] || case "$OWNED" in *" $f "*) true ;; *) false ;; esac; }; then
     echo "kept    $f -> $f.new"; newc=$((newc + 1))
     [ $dry = no ] && cp "$SRC/$f" "$dst.new"
   else
@@ -25,14 +35,16 @@ for f in $files; do
   n=$((n + 1))
 done
 for l in skills agents; do
-  [ -e "$T/.claude/$l" ] || { echo "new     .claude/$l -> ../.agents/$l"; [ $dry = no ] && { mkdir -p "$T/.claude"; ln -s "../.agents/$l" "$T/.claude/$l"; }; }
+  if [ -d "$T/.claude/$l" ] && [ ! -L "$T/.claude/$l" ]; then echo "kept    .claude/$l is a real folder: move its contents into .agents/$l"; newc=$((newc + 1))
+  elif [ ! -e "$T/.claude/$l" ]; then echo "new     .claude/$l -> ../.agents/$l"; [ $dry = no ] && { mkdir -p "$T/.claude"; ln -s "../.agents/$l" "$T/.claude/$l"; }; fi
 done
 while IFS= read -r line; do
   [ -n "$line" ] || continue
   grep -qxF -- "$line" "$T/.gitignore" 2>/dev/null && continue
   echo "append  .gitignore: $line"; [ $dry = no ] && printf '%s\n' "$line" >> "$T/.gitignore"
-done < "$SRC/.gitignore"
+done < "$SRC/.agents/gitignore"
 [ $dry = yes ] && { echo "STATUS: OK_DRY_RUN $n"; exit 0; }
+[ $n -eq 0 ] && [ $newc -eq 0 ] && [ "$old_v" = "$new_v" ] && { echo "STATUS: OK_UP_TO_DATE $new_v"; exit 0; }
 if [ "$2" != "--no-setup" ]; then
   (cd "$T" && .agents/setup --quick) | sed 's/^/setup   /'
 fi

@@ -1,0 +1,23 @@
+{
+  "name": "agent-harness",
+  "version": "0.4.0",
+  "description": "Reusable harness for coding agents: one AGENTS.md, deterministic scripts with STATUS codes, Claude Code hooks, git hooks, agents, skills and CI.",
+  "private": true,
+  "license": "UNLICENSED",
+  "bin": { "agent-harness": "bin/agent-harness.js" },
+  "files": [
+    "bin/",
+    "AGENTS.md",
+    "CLAUDE.md",
+    ".agents/",
+    "!.agents/work/",
+    ".claude/settings.json",
+    ".gemini/",
+    ".github/",
+    "docs/"
+  ],
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "test": "bash .agents/bin/selftest && bash .agents/bin/lint"
+  }
+}

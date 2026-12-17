@@ -21,6 +21,10 @@ fi
 for f in $(git ls-files '*.json' 2>/dev/null; ls .agents/harness.json .claude/settings.json .gemini/settings.json 2>/dev/null); do
   [ -f "$f" ] && { jq -e . "$f" >/dev/null 2>&1 || p "invalid JSON: $f"; }
 done
+if [ -f package.json ] && [ "$(jq -r .name package.json 2>/dev/null)" = "agent-harness" ]; then
+  [ "$(jq -r .version package.json)" = "$(cat .agents/VERSION)" ] || p "package.json version != .agents/VERSION"
+fi
+cmp -s .gitignore .agents/gitignore 2>/dev/null || [ ! -f package.json ] || p ".gitignore differs from .agents/gitignore (the installer appends the latter)"
 max=$(jq -r '.agentsMdMaxLines // 150' .agents/harness.json 2>/dev/null)
 l=$(wc -l < AGENTS.md 2>/dev/null | tr -d ' ')
 [ "${l:-0}" -le "${max:-150}" ] || p "AGENTS.md has $l lines, budget $max"

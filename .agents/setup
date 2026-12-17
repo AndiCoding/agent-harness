@@ -1,27 +1,49 @@
 #!/usr/bin/env bash
-# usage: .agents/setup [--direnv] [--quick]   (--quick: skip the selftest; used by harness-install and the session-context hook)
-# output: one line per step (ok/fixed/missing), then the selftest summary. Safe to re-run.
+# usage: .agents/setup [--quick] [--direnv] [--force-hooks]   (--quick: skip the selftest; used by harness-install and the session-context hook)
+# output: one line per step (ok/fixed/kept/missing), then STATUS: OK | HOOKS_PATH_TAKEN <path> | SKILLS_DIR_TAKEN | NOT_A_REPO. Idempotent; never replaces another tool's git hooks or a real .claude folder.
 # verify: .agents/tests/test_setup.sh
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT" || exit 2
-git rev-parse --git-dir >/dev/null 2>&1 || { echo "setup: run inside a git repo (git init first)"; exit 2; }
-git config core.hooksPath .agents/githooks && echo "ok      git hooks: core.hooksPath = .agents/githooks"
+git rev-parse --git-dir >/dev/null 2>&1 || { echo "STATUS: NOT_A_REPO (git init first)"; exit 1; }
+has() { case " $ARGS " in *" $1 "*) return 0 ;; esac; return 1; }
+ARGS="$*"; status=OK; detail=""
+
+# Git hooks: only take core.hooksPath if nobody else uses it, unless --force-hooks.
+cur=$(git config core.hooksPath)
+gitdir=$(git rev-parse --git-common-dir)
+custom=$(ls "$gitdir/hooks" 2>/dev/null | grep -v '\.sample$' | head -n 3 | tr '\n' ' ')
+if [ "$cur" = ".agents/githooks" ]; then
+  echo "ok      git hooks: core.hooksPath = .agents/githooks"
+elif { [ -n "$cur" ] || [ -n "$custom" ] || [ -d .husky ] || [ -f .pre-commit-config.yaml ] || [ -f lefthook.yml ]; } && ! has --force-hooks; then
+  other=${cur:-.git/hooks ($custom)}; [ -d .husky ] && other=".husky"
+  echo "kept    git hooks: another setup is active ($other). Call .agents/githooks/{pre-commit,commit-msg,pre-push} from it, or re-run with --force-hooks"
+  status=HOOKS_PATH_TAKEN; detail="$other"
+else
+  git config core.hooksPath .agents/githooks && echo "fixed   git hooks: core.hooksPath = .agents/githooks${cur:+ (was $cur)}"
+fi
+
 mkdir -p .agents/work/logs .agents/work/scratch .claude && echo "ok      .agents/work/ (gitignored)"
 for d in skills agents; do
   # A plain file here is a checkout without symlink support (Windows) or a leftover: replace it.
   if [ -f ".claude/$d" ] && [ ! -L ".claude/$d" ]; then
     c=$(cat ".claude/$d" 2>/dev/null); case "$c" in ""|"../.agents/$d") rm -f ".claude/$d" ;; esac
   fi
-  if [ -L ".claude/$d" ] || [ -d ".claude/$d" ]; then echo "ok      .claude/$d"
+  if [ -L ".claude/$d" ]; then echo "ok      .claude/$d"
+  elif [ -d ".claude/$d" ]; then
+    echo "kept    .claude/$d is a real folder: move its contents into .agents/$d, delete it, re-run setup"
+    [ "$status" = OK ] && status=SKILLS_DIR_TAKEN; detail="${detail:+$detail }.claude/$d"
   else ln -s "../.agents/$d" ".claude/$d" && echo "fixed   .claude/$d -> ../.agents/$d"; fi
 done
 chmod +x .agents/bin/* .agents/hooks/*.sh .agents/githooks/* .agents/statusline.sh .agents/tests/*.sh .agents/setup 2>/dev/null
 echo "ok      scripts executable"
 for t in git jq; do command -v $t >/dev/null 2>&1 && echo "ok      $t" || echo "missing $t (required; macOS: brew install $t)"; done
 for t in gitleaks shellcheck; do command -v $t >/dev/null 2>&1 && echo "ok      $t" || echo "missing $t (optional; brew install $t)"; done
-if [ "$1" = "--direnv" ] || [ "$2" = "--direnv" ]; then
+if has --direnv; then
   grep -qs 'PATH_add .agents/bin' .envrc || echo 'PATH_add .agents/bin' >> .envrc
   echo "ok      .envrc adds .agents/bin to PATH (run: direnv allow)"
 fi
-case " $* " in *" --quick "*) exit 0 ;; esac
-[ "$HARNESS_SETUP_NO_SELFTEST" = "1" ] || .agents/bin/selftest | tail -n 2
+# Marker for the session-context hook: setup ran here, with this outcome.
+printf '%s %s\n' "$status" "$(cat .agents/VERSION 2>/dev/null)" > .agents/work/.setup
+if ! has --quick && [ "$HARNESS_SETUP_NO_SELFTEST" != "1" ]; then .agents/bin/selftest | tail -n 2 | head -n 1; fi
+echo "STATUS: $status${detail:+ $detail}"
+[ "$status" = OK ]

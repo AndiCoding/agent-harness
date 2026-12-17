@@ -1,0 +1,6 @@
+# agent harness
+.agents/work/
+.claude/settings.local.json
+.envrc
+*.new
+.DS_Store

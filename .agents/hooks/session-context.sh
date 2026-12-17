@@ -4,11 +4,14 @@
 # verify: .agents/tests/test_session_context.sh
 . "$(dirname "$0")/lib.sh"
 # Fresh clone or worktree without setup: run it (idempotent, local only) and say so.
-if [ "$(git -C "$ROOT" config core.hooksPath 2>/dev/null)" != ".agents/githooks" ] || [ ! -e "$ROOT/.claude/skills" ] || [ ! -e "$ROOT/.claude/agents" ]; then
-  if [ -x "$ROOT/.agents/setup" ] && "$ROOT/.agents/setup" --quick >/dev/null 2>&1; then
-    echo "[harness] Setup was missing and has just run (.agents/setup --quick: git hooks, .claude links). Tell the user in one line."
-  else
-    echo "[harness] Setup is missing and failed to run: ask the user to run .agents/setup."
+# Runs once per clone/worktree (marker in gitignored .agents/work/.setup), or when the .claude links are gone.
+if [ ! -f "$WORK/.setup" ] || [ ! -e "$ROOT/.claude/skills" ] || [ ! -e "$ROOT/.claude/agents" ]; then
+  if [ -x "$ROOT/.agents/setup" ]; then
+    st=$("$ROOT/.agents/setup" --quick 2>/dev/null | tail -n 1)
+    case "$st" in
+      "STATUS: OK") echo "[harness] Setup was missing and has just run (git hooks, .claude links). Tell the user in one line." ;;
+      *) echo "[harness] Setup ran with $st. Tell the user what it kept and why (see .agents/setup output); do not force it." ;;
+    esac
   fi
 fi
 branch=$(git -C "$ROOT" branch --show-current 2>/dev/null)
