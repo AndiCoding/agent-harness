@@ -4,6 +4,7 @@
 # verify: .agents/tests/test_detect.sh
 act=list
 case "$1" in --apply|--dependabot|--mcp) act="${1#--}"; shift ;; -*) echo "STATUS: USAGE detect [--apply|--dependabot|--mcp] [dir]"; exit 2 ;; esac
+HERE="$(cd "$(dirname "$0")/.." && pwd)"
 D="${1:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
 [ -d "$D" ] || { echo "STATUS: USAGE no such dir $D"; exit 2; }
 cd "$D" || exit 2
@@ -66,7 +67,7 @@ case $act in
       case $s in gradle) eco gradle build ;; npm) eco npm build ;; python) eco pip build ;; cargo) eco cargo build ;; go) eco gomod build ;; swiftpm) eco swift build ;; esac
     done ;;
   mcp)
-    CAT="$(cd "$(dirname "$0")/.." && pwd)/mcp.json"
+    CAT="$HERE/mcp.json"
     command -v jq >/dev/null 2>&1 || { echo "STATUS: USAGE jq is required"; exit 2; }
     [ -f .agents/mcp.json ] && CAT=.agents/mcp.json
     sig="any $stacks"
@@ -80,21 +81,21 @@ case $act in
       hit=""; for w in $(jq -r --arg n "$name" '.servers[$n].when[]' "$CAT"); do case " $sig " in *" $w "*) hit="$w"; break ;; esac; done
       [ -n "$hit" ] || continue
       get() { jq -r --arg n "$name" --arg f "$1" '.servers[$n][$f] // empty' "$CAT"; }
-      url=$(get url); cmd=$(get cmd); tok=$(get token); os=$(get os)
-      found="$found $name"; echo "mcp $name ($hit${os:+, $os only}): $(get why)"
+      url=$(get url); cmd=$(get cmd); tok=$(get token); os=$(get os); sc=""; gs="-s project"; [ "$(get global)" = true ] && { sc=" --scope user"; gs="-s user"; }; [ -n "$tok" ] && gs="-s user"  # a token never lands in the committed .gemini/settings.json
+      found="$found $name"; echo "mcp $name ($hit${os:+, $os only}${sc:+, global}): $(get why)"
       for c in $clients; do
         case "$c:${url:+http}" in
-          claude:http) echo "  claude  claude mcp add --transport http $name $url${tok:+ --header \"Authorization: Bearer \$$tok\"}" ;;
-          claude:) echo "  claude  claude mcp add $name -- $cmd" ;;
+          claude:http) echo "  claude  claude mcp add$sc --transport http $name $url${tok:+ --header \"Authorization: Bearer \$$tok\"}" ;;
+          claude:) echo "  claude  claude mcp add$sc $name -- $cmd" ;;
           codex:http) echo "  codex   codex mcp add $name --url $url${tok:+ --bearer-token-env-var $tok}" ;;
           codex:) echo "  codex   codex mcp add $name -- $cmd" ;;
-          gemini:http) echo "  gemini  gemini mcp add -s user -t http${tok:+ -H \"Authorization: Bearer \$$tok\"} $name $url" ;;
-          gemini:) echo "  gemini  gemini mcp add -s user $name $cmd" ;;
+          gemini:http) echo "  gemini  gemini mcp add $gs -t http${tok:+ -H \"Authorization: Bearer \$$tok\"} $name $url" ;;
+          gemini:) echo "  gemini  gemini mcp add $gs $name $cmd" ;;
           antigravity:*) echo "  antigravity  add it in Antigravity's MCP server settings: ${url:-$cmd}" ;;
         esac
       done
     done
-    echo "note: servers are added per user, never committed; tokens stay in env vars. Remote servers without a token sign in on first use (claude: /mcp, codex: codex mcp login <name>)."
+    echo "note: global ones are added once for your user, the rest per project (claude: local scope, gemini: .gemini/settings.json); codex keeps all in ~/.codex/config.toml. Nothing is committed with a token; tokens stay in env vars. Remote servers without a token sign in on first use (claude: /mcp, codex: codex mcp login <name>)."
     [ -n "$found" ] && echo "STATUS: OK${found}" || echo "STATUS: NONE" ;;
 esac
 exit 0

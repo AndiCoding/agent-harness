@@ -1,5 +1,5 @@
 {
-  "_comment": "MCP servers that .agents/bin/detect --mcp recommends. when: signals (any, github, web, sentry, board:<provider>, or a stack name from detect). url = remote HTTP server, cmd = local stdio server. token: env var holding a bearer token (never the value). Nothing is installed for you; add your own entries freely.",
+  "_comment": "MCP servers that .agents/bin/detect --mcp recommends. when: signals (any, github, web, sentry, board:<provider>, or a stack name from detect). url = remote HTTP server, cmd = local stdio server. token: env var holding a bearer token (never the value). Nothing is installed for you; add your own entries freely. global: true = add once for your user (all projects) instead of per project.",
   "servers": {
     "atlassian": {
       "when": [
@@ -13,14 +13,16 @@
         "web"
       ],
       "why": "debug the page: console, network, performance traces, Lighthouse-style audits",
-      "cmd": "npx chrome-devtools-mcp@latest"
+      "cmd": "npx chrome-devtools-mcp@latest",
+      "global": true
     },
     "context7": {
       "when": [
         "any"
       ],
       "why": "current library docs instead of stale training data (a free API key raises the rate limit)",
-      "url": "https://mcp.context7.com/mcp"
+      "url": "https://mcp.context7.com/mcp",
+      "global": true
     },
     "github": {
       "when": [
@@ -42,7 +44,8 @@
         "web"
       ],
       "why": "drive and screenshot the web UI for verify and ui-critic",
-      "cmd": "npx @playwright/mcp@latest"
+      "cmd": "npx @playwright/mcp@latest",
+      "global": true
     },
     "sentry": {
       "when": [
