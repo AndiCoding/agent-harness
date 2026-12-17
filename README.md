@@ -1,69 +1,85 @@
 # agent-harness
 
-A reusable harness for coding agents (Claude Code, Antigravity, Gemini CLI, Gemini in Android Studio).
-One root `AGENTS.md` for every client, everything else under `.agents/`, deterministic scripts with a fixed output contract, and a selftest that proves the hooks and scripts work.
+A drop-in harness for coding agents (Claude Code, Antigravity, Gemini CLI, Gemini in Android Studio).
+It turns the rules you would otherwise repeat in every prompt into files, scripts and hooks that every agent and every session gets the same way.
 
-## Install into a repo
+## Why use it instead of ad hoc prompting
 
-With Node 18+ (no dependencies; needs bash, git, jq):
+Prompting as you go works for one session. It breaks down over weeks, across worktrees, and across agents:
+
+| Ad hoc | With the harness |
+|---|---|
+| The agent improvises shell pipelines and re-reads thousands of lines of build output | Verified `.agents/bin` scripts print a short summary and end with `STATUS: <CODE>`; the full log goes to a file |
+| The agent reasons about every result again ("is this conflict bad? what now?") | Each code maps to a next step in a skill table, so the answer is looked up, not re-derived. Cheaper and the same every time |
+| Rules live in your head and get re-typed or forgotten | Rules live in one `AGENTS.md` that Claude, Gemini and Antigravity all read |
+| Long sessions drift, then compaction loses decisions | `/handoff` saves status, plan and memories to a small file; `/clear` starts the next task clean; hooks reload it |
+| "Should work" | Gates end with proof: checks, `gate-check`, a grader agent in a fresh context with a PASS / FIX / BLOCK verdict |
+| Expensive model does everything | Haiku collects, Sonnet builds, Opus judges; each agent returns a fixed short report |
+| Mistakes repeat | Guards block force pushes to main, secrets in files, raw commands that have a script; corrections become tests; a third repeat of a command suggests a new script |
+
+The net effect: fewer tokens per task, fewer redo loops, and the same behavior in every repo and from every agent.
+
+## Install
+
+New or existing repo, with Node 18+ (no npm dependencies; needs `bash`, `git`, `jq`):
 
 ```sh
-npx github:AndiCoding/agent-harness init [dir]          # once the repo is on GitHub
-npx --package /path/to/agent-harness-0.4.0.tgz agent-harness init [dir]   # from a local npm pack
+npx github:AndiCoding/agent-harness init [dir]            # once it is on GitHub
+npx --package ./agent-harness-0.4.0.tgz agent-harness init [dir]   # from a local `npm pack`
 ```
 
-`init` takes `--dry-run`, `--upgrade` (when the repo has an older harness) and `--no-setup`. Or without Node:
+Without Node, from a checkout of this repo: `.agents/bin/harness-install <dir>`.
+Options: `--dry-run` (show changes), `--upgrade` (repo has an older harness), `--no-setup`.
 
-```sh
-.agents/bin/harness-install /path/to/repo --dry-run   # see what changes
-.agents/bin/harness-install /path/to/repo             # copy; existing project files get a .new beside them
-```
+Install runs `.agents/setup` too (git hooks, `.claude` links). After that nothing is manual: a fresh clone or worktree sets itself up the first time Claude Code starts there.
 
-`harness-install` runs `.agents/setup --quick` in the target (git hooks, `.claude` links). After that nothing is manual:
-a fresh clone or worktree heals itself when Claude Code starts (the session-context hook runs setup if it is missing).
-Run `.agents/setup` by hand only to see the dependency check and selftest, or when using only Gemini/Antigravity.
+### Existing repos are safe
 
-Then fill in `## This project` in `AGENTS.md`, the checks in `.agents/harness.json`, and the board in `.agents/board.md`. Restart Claude Code from the repo so the hooks load.
-Guards for repos that already have something:
-- Same harness version: no-op (`OK_UP_TO_DATE`). Older: nothing changes until you pass `--upgrade`. Newer: refused (`TARGET_NEWER`).
-- No harness yet (first install or another setup): any existing file that differs is kept and a `<file>.new` is written beside it.
-- After install, `AGENTS.md`, `CLAUDE.md`, settings, `harness.json`, `board.md` and workflows are yours: upgrades only write `.new` for them.
-- Setup never takes over git hooks owned by husky, lefthook, pre-commit or custom `.git/hooks` (`HOOKS_PATH_TAKEN`; `--force-hooks` to override), and never replaces a real `.claude/skills` or `.claude/agents` folder.
+- **Same version installed:** no-op (`OK_UP_TO_DATE`). **Older:** nothing changes until `--upgrade`. **Newer:** refused (`TARGET_NEWER`).
+- **Your own files** (`AGENTS.md`, `CLAUDE.md`, `.claude/settings.json`, workflows, anything that differs): never overwritten. The harness version is written beside it as `<file>.new` for you to merge, then delete the `.new`.
+- **Other hook tools** (husky, lefthook, pre-commit, custom `.git/hooks`): kept. Setup reports `HOOKS_PATH_TAKEN`; call `.agents/githooks/*` from your tool, or re-run setup with `--force-hooks`.
+- **A real `.claude/skills` or `.claude/agents` folder:** kept (`SKILLS_DIR_TAKEN`); move its contents into `.agents/` when you are ready.
 
-Requires `git` and `jq` (macOS 15+ ships jq; else `brew install jq`). Optional: `gitleaks`, `shellcheck`, `gh`.
-Scripts are bash 3.2 compatible (stock macOS) and use only POSIX/BSD-safe tools.
+After installing: fill in `## This project` in `AGENTS.md`, your build and test commands in `.agents/harness.json`, and your issue tracker in `.agents/board.md`. Restart Claude Code in the repo.
 
-## Context ring under the prompt
+## How to use it
 
-`.claude/settings.json` sets a project status line: `◑ 52% · Opus · feat/ABC-1-x · /handoff?` (green < 50%, yellow < 75%, red above).
-For every project on this machine: `.agents/bin/install-statusline` (dry run), then `--apply` (keeps a `.bak` of `~/.claude/settings.json`).
+1. **Start a task:** "start ABC-12". The agent reads the board issue (board-scout), asks intake questions one at a time, and writes a short brief.
+2. **Gates:** brief → options → cheap sketch → plan → build → verify → ship. Each gate ends with a file, your OK, `/handoff`, `/clear`. Small reversible changes take the fast lane.
+3. **Build:** `git-task start feat/ABC-12-slug` makes a worktree; coder agents work test-first; `check` runs your checks quietly.
+4. **Verify:** `gate-check 5` plus the grader (and ui-critic for UI) must say PASS.
+5. **Ship:** `git-task pr "feat: …"`, the board update is proposed (written only after your yes), `git-task merge` (asks first), `git-task finish`.
+6. **Watch context:** the status line under the prompt shows `◑ 52% · Opus · branch · /handoff?`. For all projects: `.agents/bin/install-statusline --apply`.
 
-## What is in it
+Commands you type yourself: `.agents/bin/help` lists them all.
+
+## What it includes
 
 | Path | What |
 |---|---|
-| `AGENTS.md` | Shared rules: hard rules, working rules, gates, orchestration, lean code, commits/CI, board, harness map (< 150 lines, enforced) |
-| `CLAUDE.md` | `@AGENTS.md` + Claude-only notes |
-| `.gemini/settings.json` | Points Gemini CLI at `AGENTS.md` |
-| `.claude/settings.json` | Hooks, permissions, status line, subagent depth 2 |
-| `.agents/harness.json` | The one config file: checks per stage, command policy, formatters, thresholds |
-| `.agents/bin/` | `help` lists them all. `check`, `lint`, `selftest`, `triage`, `gate-check`, `git-task`, `board-cache`, `repeats`, `work-gc`, `package`, `install-statusline`, `harness-install` |
-| `.agents/hooks/` | command-policy, guard-write, agent-guard, session-context, precompact-state, new-task-check, format, pr-board-check, delegation-nudge, repeat-check |
-| `.agents/githooks/` | commit-msg (Conventional Commits), pre-commit (gitleaks, AGENTS.md budget, syntax), pre-push (no main, commit-stage checks) |
+| `AGENTS.md` | The shared rules (< 150 lines, enforced): hard rules, gates, orchestration, lean code, commits and CI, board, harness map |
+| `CLAUDE.md`, `.gemini/settings.json` | Thin shims so Claude and Gemini CLI read `AGENTS.md` (Antigravity reads it natively) |
+| `.claude/settings.json` | Hooks, permissions (no `.env` reads, ask before tracker writes), status line, subagent depth 2 |
+| `.agents/harness.json` | The one config: checks per CI stage, command policy, formatters, thresholds |
+| `.agents/bin/` | `check`, `lint`, `selftest`, `triage`, `gate-check`, `git-task`, `board-cache`, `repeats`, `work-gc`, `package`, `install-statusline`, `harness-install` |
+| `.agents/hooks/` | command-policy, guard-write (secrets), agent-guard (models), session-context (+ self-setup), precompact-state, new-task-check, format, pr-board-check, delegation-nudge, repeat-check |
+| `.agents/githooks/` | commit-msg (Conventional Commits), pre-commit (gitleaks, size budget, syntax), pre-push (no main, fast checks) |
 | `.agents/agents/` | scout, board-scout (haiku) · coder (sonnet) · architect, grader, ui-critic (opus), each with a fixed `VERDICT:` report |
 | `.agents/skills/` | handoff, board, git, checks, intake-qa, gate-review, ui-review |
 | `.agents/templates/` | handoff, PR body, agent report |
-| `.agents/tests/` | one test per hook and script; `selftest` runs them |
-| `.github/` | CI (lint + commit / platform / acceptance stages, PR-title check), release with a protected environment, Dependabot |
+| `.agents/tests/` | one test per hook and script, run by `selftest` |
+| `.github/` | CI (lint, commit / platform / acceptance stages, PR-title check), release behind a protected environment, Dependabot |
 
 ## Output contract
 
-Every script ends with `STATUS: <CODE> [detail]` and exits 0 (OK_*), 1 (needs action) or 2 (usage).
-The `git` and `checks` skills map each code to its next step, so an agent acts on the code instead of reasoning over output.
+Every script ends with `STATUS: <CODE> [detail]` and exits 0 (OK_*), 1 (needs action) or 2 (usage). New scripts start in `.agents/bin/playground/`, get a test, then move to `.agents/bin/`.
 
 ## Verify
 
 ```sh
-.agents/bin/selftest     # every hook, git hook and script
-.agents/bin/lint         # syntax, headers, JSON, AGENTS.md budget, frontmatter
+.agents/bin/selftest    # every hook, git hook and script
+.agents/bin/lint        # syntax, headers, JSON, AGENTS.md budget, frontmatter, versions
+npm test                # both
 ```
+
+Scripts target bash 3.2 (stock macOS) and BSD/GNU-safe tools. On Windows use Git Bash or WSL.
