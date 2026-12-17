@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # bin/gate-check: PASS/FAIL per deterministic gate item.
 . "$(dirname "$0")/lib.sh"; mkrepo
-cp -R "$SRC/.claude" "$SRC/.gemini" . 2>/dev/null
+copy_clients
 jq '.checks = {ok:{stage:"commit",os:"any",cmd:"true"}}' .agents/harness.json > x && mv x .agents/harness.json
 printf '.agents/work/\n' > .gitignore
 git add -A >/dev/null; git commit -q -m "chore: init"; git switch -q -c feat/ABC-4-x

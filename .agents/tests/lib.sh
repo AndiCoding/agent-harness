@@ -12,6 +12,10 @@ mkrepo() {
   git config commit.gpgsign false
   export CLAUDE_PROJECT_DIR="$T/repo" HARNESS_ROOT="$T/repo"
 }
+copy_clients() { # .claude + .gemini from the source, with the two links made here (the source may lack them)
+  cp -R "$SRC/.claude" "$SRC/.gemini" . 2>/dev/null
+  for l in skills agents; do [ -L .claude/$l ] || { rm -f .claude/$l; ln -s ../.agents/$l .claude/$l; }; done
+}
 hook() { # hook-script json
   printf '%s' "$2" | "$T/repo/.agents/hooks/$1" 2>&1
 }
