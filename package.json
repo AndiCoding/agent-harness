@@ -4,7 +4,9 @@
   "description": "Reusable harness for coding agents: one AGENTS.md, deterministic scripts with STATUS codes, Claude Code hooks, git hooks, agents, skills and CI.",
   "private": true,
   "license": "UNLICENSED",
-  "bin": { "agent-harness": "bin/agent-harness.js" },
+  "bin": {
+    "agent-harness": "bin/agent-harness.js"
+  },
   "files": [
     "bin/",
     "AGENTS.md",
@@ -16,8 +18,16 @@
     ".github/",
     "docs/"
   ],
-  "engines": { "node": ">=18" },
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
-    "test": "bash .agents/bin/selftest && bash .agents/bin/lint"
+    "test": "bash .agents/bin/selftest && bash .agents/bin/lint",
+    "selftest": "bash .agents/bin/selftest",
+    "lint": "bash .agents/bin/lint",
+    "setup": "bash .agents/setup",
+    "check": "bash .agents/bin/check",
+    "help": "bash .agents/bin/help",
+    "pack:local": "npm pack"
   }
 }

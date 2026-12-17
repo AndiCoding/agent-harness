@@ -14,6 +14,8 @@ claude
 
 That's all. `init` copies the harness in and runs setup (git hooks, two symlinks). You need `git`, `jq` and `bash` (macOS ships all three on 15+; otherwise `brew install jq`), plus Node 18 for `npx`. Without Node, clone this repo and run `.agents/bin/harness-install your-repo`.
 
+Every script is also reachable through npx from anywhere inside an installed repo: `npx agent-harness test` (selftest and lint), `npx agent-harness setup`, `npx agent-harness check android`, `npx agent-harness git-task status`, and so on; `npx agent-harness help` lists them. In this template repo the same things are npm scripts: `npm test`, `npm run lint`, `npm run setup`, `npm run check -- <name>`, `npm run help`.
+
 Then spend five minutes on the three files that make it yours: the `## This project` section in `AGENTS.md`, your build and test commands in `.agents/harness.json`, and your issue tracker in `.agents/board.md`.
 
 ## Why bother
@@ -58,7 +60,7 @@ Everything lives in `.agents/`: `bin/` (scripts), `hooks/` (Claude hooks), `gith
 **Skills or agents are missing.** `.claude/skills` and `.claude/agents` are symlinks. Run `.agents/setup`. On Windows, enable Developer Mode or `git config core.symlinks true`, or use WSL.
 **A command is denied.** The message names the script to use. If that script is broken, fix it and run `selftest`; don't work around it.
 **Nothing happens without jq.** The hooks fail open when `jq` is missing, so install it.
-**Something feels off.** `.agents/bin/selftest` and `.agents/bin/lint` (or `npm test`) check the whole harness in a few seconds.
+**Something feels off.** `npx agent-harness test` (or `npm test` here) checks the whole harness in a few seconds.
 
 ## License
 
