@@ -9,6 +9,7 @@ mkdir -p "$T/plain"; check "not a repo" "NOT_A_REPO" "$("$I" "$T/plain" | tail -
 check "dry run" "OK_DRY_RUN" "$("$I" "$T/tgt" --dry-run | tail -n1 | cut -d' ' -f2)"
 check "dry run wrote nothing" "no" "$([ -f "$T/tgt/AGENTS.md" ] && echo yes || echo no)"
 check "install" "OK_INSTALLED" "$("$I" "$T/tgt" | tail -n1 | cut -d' ' -f2)"
+check "codex hooks" "yes" "$([ -f "$T/tgt/.codex/hooks.json" ] && echo yes)"
 check "skills link" "../.agents/skills" "$(readlink "$T/tgt/.claude/skills")"
 contains "gitignore" ".agents/work/" "$(cat "$T/tgt/.gitignore")"
 check "hooksPath set" ".agents/githooks" "$(git -C "$T/tgt" config core.hooksPath)"

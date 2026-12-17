@@ -7,7 +7,7 @@ check "fresh" "STATUS: OK" "$(s)"
 check "hooksPath" ".agents/githooks" "$(git config core.hooksPath)"
 check "skills link" "../.agents/skills" "$(readlink .claude/skills)"
 check "work dir" "yes" "$([ -d .agents/work/scratch ] && echo yes)"
-check "marker" "OK $(cat .agents/VERSION)" "$(cat .agents/work/.setup)"
+check "marker" "OK $(cat .agents/VERSION) committed" "$(cat .agents/work/.setup)"
 check "idempotent" "STATUS: OK" "$(s)"
 rm .claude/agents; printf '../.agents/agents' > .claude/agents
 s >/dev/null; check "plain file replaced" "../.agents/agents" "$(readlink .claude/agents)"

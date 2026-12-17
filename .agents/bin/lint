@@ -18,18 +18,26 @@ done
 if command -v shellcheck >/dev/null 2>&1; then
   for f in $scripts; do shellcheck -S error "$f" >/dev/null 2>&1 || p "shellcheck errors: $f"; done
 fi
-for f in $(git ls-files '*.json' 2>/dev/null; ls .agents/harness.json .claude/settings.json .gemini/settings.json 2>/dev/null); do
+for f in $(git ls-files '*.json' 2>/dev/null; ls .agents/harness.json .claude/settings.json .gemini/settings.json .codex/hooks.json 2>/dev/null); do
   [ -f "$f" ] && { jq -e . "$f" >/dev/null 2>&1 || p "invalid JSON: $f"; }
 done
 if [ -f package.json ] && [ "$(jq -r .name package.json 2>/dev/null)" = "agent-harness" ]; then
   [ "$(jq -r .version package.json)" = "$(cat .agents/VERSION)" ] || p "package.json version != .agents/VERSION"
 fi
 cmp -s .gitignore .agents/gitignore 2>/dev/null || [ ! -f package.json ] || p ".gitignore differs from .agents/gitignore (the installer appends the latter)"
+for f in .claude/settings.json .codex/hooks.json; do
+  [ -f "$f" ] || continue
+  for h in $(jq -r '.hooks[][]?.hooks[]?.command' "$f" 2>/dev/null | sed -n 's#.*\(\.agents/hooks/[a-z-]*\.sh\).*#\1#p' | sort -u); do
+    [ -x "$h" ] || p "$f points to a missing hook: $h"
+  done
+done
 max=$(jq -r '.agentsMdMaxLines // 150' .agents/harness.json 2>/dev/null)
 l=$(wc -l < AGENTS.md 2>/dev/null | tr -d ' ')
 [ "${l:-0}" -le "${max:-150}" ] || p "AGENTS.md has $l lines, budget $max"
-for d in skills agents; do
-  [ -e ".claude/$d" ] || p "missing .claude/$d link (run .agents/setup)"
+cl=$(cat .agents/CLIENTS 2>/dev/null); cl=${cl:-claude}
+for d in $(case ",$cl," in *,claude,*) echo skills agents ;; esac); do
+  [ -e ".claude/$d" ] || p "missing .claude/$d (run .agents/setup)"
+  if [ -f ".claude/$d/.harness-copy" ]; then diff -rq -x .harness-copy ".agents/$d" ".claude/$d" >/dev/null 2>&1 || p ".claude/$d is out of sync with .agents/$d (run .agents/setup)"; fi
 done
 for s in .agents/skills/*/SKILL.md; do
   [ -f "$s" ] || continue

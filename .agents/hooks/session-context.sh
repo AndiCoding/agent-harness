@@ -5,7 +5,15 @@
 . "$(dirname "$0")/lib.sh"
 # Fresh clone or worktree without setup: run it (idempotent, local only) and say so.
 # Runs once per clone/worktree (marker in gitignored .agents/work/.setup), or when the .claude links are gone.
-if [ ! -f "$WORK/.setup" ] || [ ! -e "$ROOT/.claude/skills" ] || [ ! -e "$ROOT/.claude/agents" ]; then
+stale=no
+for d in skills agents; do
+  [ -f "$ROOT/.claude/$d/.harness-copy" ] && ! diff -rq -x .harness-copy "$ROOT/.agents/$d" "$ROOT/.claude/$d" >/dev/null 2>&1 && stale=yes
+done
+links=ok
+case ",$(cat "$ROOT/.agents/CLIENTS" 2>/dev/null || echo claude)," in
+  *,claude,*) { [ -e "$ROOT/.claude/skills" ] && [ -e "$ROOT/.claude/agents" ]; } || links=missing ;;
+esac
+if [ ! -f "$WORK/.setup" ] || [ $links = missing ] || [ $stale = yes ]; then
   if [ -x "$ROOT/.agents/setup" ]; then
     st=$("$ROOT/.agents/setup" --quick 2>/dev/null | tail -n 1)
     case "$st" in

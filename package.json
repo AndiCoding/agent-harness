@@ -1,6 +1,6 @@
 {
   "name": "agent-harness",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Reusable harness for coding agents: one AGENTS.md, deterministic scripts with STATUS codes, Claude Code hooks, git hooks, agents, skills and CI.",
   "private": true,
   "license": "UNLICENSED",
@@ -15,6 +15,7 @@
     "!.agents/work/",
     ".claude/settings.json",
     ".gemini/",
+    ".codex/",
     ".github/",
     "docs/"
   ],

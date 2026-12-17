@@ -22,7 +22,9 @@ function run(file, args, cwd) {
   return r.status === null ? 1 : r.status;
 }
 const usage = `agent-harness ${version}
-  init [dir] [--dry-run | --upgrade | --no-setup]   install or upgrade the harness in a git repo
+  init [dir] [claude] [codex] [gemini] [antigravity] [--mode=committed|ignore|standard]
+            [--dry-run | --upgrade | --no-setup]    install or upgrade; asks for mode and agents when not given
+  migrate [--mode=<mode>] [--agents=<list>] [dir]   switch an installed repo to another mode or set of agents
   test                                              selftest + lint of the harness in this repo
   setup [--force-hooks]                             git hooks and .claude links (idempotent)
   <script> [args]                                   any .agents/bin script: check, lint, triage, gate-check, git-task, ...
@@ -32,11 +34,49 @@ Every command ends with STATUS: <CODE>.`;
 if (!cmd || cmd === 'help' || cmd === '--help' || cmd === '-h') { console.log(usage); process.exit(0); }
 if (cmd === 'version' || cmd === '--version' || cmd === '-v') { console.log(version); process.exit(0); }
 
-if (cmd === 'init') {
-  const flags = rest.filter((a) => a.startsWith('--'));
-  const dirs = rest.filter((a) => !a.startsWith('--'));
-  process.exit(run(path.join(pkg, '.agents', 'bin', 'harness-install'), [path.resolve(dirs[0] || process.cwd()), ...flags]));
+const MODES = `  1) committed  .agents/ + links, committed for the whole team (recommended)
+  2) ignore     local only: kept out of git via .git/info/exclude, nothing to commit
+  3) standard   committed, with real copies in .claude/skills and .claude/agents`;
+
+function install(flags, dir) {
+  process.exit(run(path.join(pkg, '.agents', 'bin', 'harness-install'), [dir, ...flags]));
 }
+if (cmd === 'init' || cmd === 'migrate') {
+  const AGENTS = ['claude', 'codex', 'gemini', 'antigravity'];
+  const named = rest.filter((a) => AGENTS.includes(a.toLowerCase())).map((a) => a.toLowerCase());
+  const flags = rest.filter((a) => a.startsWith('--'));
+  if (named.length) flags.push(`--agents=${named.join(',')}`);
+  const dir = path.resolve(rest.filter((a) => !a.startsWith('--') && !AGENTS.includes(a.toLowerCase()))[0] || process.cwd());
+  const hasMode = flags.some((f) => f.startsWith('--mode='));
+  const installed = fs.existsSync(path.join(dir, '.agents', 'VERSION'));
+  if (cmd === 'migrate') {
+    if (!installed) { console.log('STATUS: NO_HARNESS (run: npx agent-harness init)'); process.exit(1); }
+    if (!hasMode && !flags.some((f) => f.startsWith('--agents='))) { console.log(`STATUS: USAGE migrate needs --mode=... and/or --agents=...\n${MODES}`); process.exit(2); }
+    install(flags, dir);
+  }
+  const hasAgents = flags.some((f) => f.startsWith('--agents='));
+  // Prompts only for a bare `init` (or `init <dir>`) in a terminal; any agent name or flag means no questions.
+  if (installed || !process.stdin.isTTY || named.length || flags.length) install(flags, dir);
+  const rl = require('readline').createInterface({ input: process.stdin, output: process.stdout });
+  const lines = rl[Symbol.asyncIterator]();
+  const ask = async (q) => { process.stdout.write(q); const r = await lines.next(); return r.done ? '' : r.value.trim(); };
+  (async () => {
+    const extra = [];
+    if (!hasMode) {
+      const m = { '': 'committed', 1: 'committed', 2: 'ignore', 3: 'standard' }[await ask(`Install mode:\n${MODES}\nChoose 1-3 [1]: `)];
+      if (!m) { rl.close(); console.log('STATUS: USAGE choose 1, 2 or 3'); process.exit(2); }
+      extra.push(`--mode=${m}`);
+    }
+    if (!hasAgents) {
+      const a = await ask('Agents you use, comma-separated (claude, codex, gemini, antigravity) [all]: ');
+      if (a) extra.push(`--agents=${a.replace(/\s+/g, '')}`);
+    }
+    rl.close();
+    install([...flags, ...extra], dir);
+  })();
+} else main();
+
+function main() {
 
 const root = repoRoot();
 if (!root) { console.log('STATUS: NO_HARNESS (run: npx agent-harness init)'); process.exit(1); }
@@ -51,3 +91,4 @@ const script = path.join(bin, cmd);
 if (/^[\w.-]+$/.test(cmd) && fs.existsSync(script) && fs.statSync(script).isFile()) process.exit(run(script, rest, root));
 console.log(`STATUS: USAGE unknown command '${cmd}'\n\n${usage}`);
 process.exit(2);
+}

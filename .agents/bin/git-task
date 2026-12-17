@@ -32,6 +32,13 @@ case "$1" in
     mkdir -p "$WT_BASE"
     if git show-ref --verify --quiet "refs/heads/$br"; then git worktree add -q "$d" "$br" 2>/dev/null || out FAILED "worktree add $d"
     else git worktree add -q --no-track -b "$br" "$d" "$base" 2>/dev/null || out FAILED "worktree add $d"; fi
+    if [ "$(cat "$ROOT/.agents/MODE" 2>/dev/null)" = ignore ]; then
+      # Ignore mode: the harness is untracked, so the new worktree needs its own copy.
+      for p in .agents AGENTS.md CLAUDE.md .gemini .claude/settings.local.json; do
+        [ -e "$ROOT/$p" ] && [ ! -e "$d/$p" ] && { mkdir -p "$(dirname "$d/$p")"; cp -R "$ROOT/$p" "$d/$p"; }
+      done
+      rm -rf "$d/.agents/work"; (cd "$d" && .agents/setup --quick >/dev/null 2>&1)
+    fi
     mkdir -p "$d/.agents/work"
     out OK_CREATED "$d" ;;
   list)

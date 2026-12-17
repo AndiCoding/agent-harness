@@ -10,4 +10,16 @@ mkdir -p sub && cd sub
 contains "pass-through from subfolder" "harness" "$(node "$C" check --list)"
 check "unknown" "2" "$(node "$C" bogus >/dev/null; echo $?)"
 check "outside a repo" "STATUS: NO_HARNESS (run: npx agent-harness init)" "$(cd "$T" && node "$C" lint)"
+git init -q "$T/pos"
+check "positional agents" "OK_INSTALLED" "$(node "$C" init "$T/pos" codex Gemini | tail -n1 | cut -d' ' -f2)"
+check "positional saved" "codex,gemini" "$(cat "$T/pos/.agents/CLIENTS")"
+check "migrate needs mode" "2" "$(cd "$T/app" && node "$C" migrate >/dev/null; echo $?)"
+check "migrate" "OK_MIGRATED" "$(cd "$T/app" && node "$C" migrate --mode=ignore | tail -n1 | cut -d' ' -f2)"
+check "migrate without harness" "1" "$(mkdir -p "$T/empty" && git init -q "$T/empty" && node "$C" migrate --mode=ignore "$T/empty" >/dev/null; echo $?)"
+if command -v script >/dev/null 2>&1 && script -qc true /dev/null >/dev/null 2>&1; then
+  git init -q "$T/tty"
+  printf '2\ncodex, claude\n' | script -qc "node '$C' init '$T/tty'" /dev/null >/dev/null 2>&1
+  check "prompt picks ignore" "ignore" "$(cat "$T/tty/.agents/MODE" 2>/dev/null)"
+  check "prompt picks agents" "claude,codex" "$(cat "$T/tty/.agents/CLIENTS" 2>/dev/null)"
+fi
 done_

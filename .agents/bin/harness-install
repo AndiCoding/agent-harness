@@ -1,52 +1,116 @@
 #!/usr/bin/env bash
-# usage: harness-install <target-repo> [--dry-run | --upgrade | --no-setup]
-# output: one line per file (new / updated / kept -> .new), then STATUS: OK_INSTALLED <n> | OK_WITH_NEW <n> | OK_UP_TO_DATE <v> | UPGRADE_AVAILABLE <old> <new> | TARGET_NEWER <v> | OK_DRY_RUN <n> | NOT_A_REPO | USAGE. Never overwrites files it did not install.
-# verify: .agents/tests/test_harness_install.sh
+# usage: harness-install <target-repo> [--mode=committed|ignore|standard] [--agents=claude,codex,gemini,antigravity] [--dry-run | --upgrade | --no-setup]
+# output: one line per change (new / updated / kept -> .new / exclude / migrate), then STATUS: OK_INSTALLED <n> | OK_WITH_NEW <n> | OK_MIGRATED <from> <to> | OK_UP_TO_DATE <v> | UPGRADE_AVAILABLE <old> <new> | TARGET_NEWER <v> | OK_DRY_RUN <n> | NOT_A_REPO | USAGE.
+# verify: .agents/tests/test_harness_install.sh, .agents/tests/test_modes.sh
+# Modes: committed = .agents/ + .claude links, all committed (default). ignore = same files, kept out of git via .git/info/exclude,
+# hooks in .claude/settings.local.json, no .github/ or docs/. standard = committed, with real copies in .claude/skills and .claude/agents.
 SRC="$(cd "$(dirname "$0")/../.." && pwd)"
-T="$1"; [ -n "$T" ] && [ -d "$T" ] || { echo "STATUS: USAGE harness-install <target-repo> [--dry-run]"; exit 2; }
+T=""; mode=""; agents=""; dry=no; upgrade=no; setup=yes
+for a in "$@"; do
+  case "$a" in
+    --mode=*) mode="${a#--mode=}" ;;
+    --agents=*) agents=$(printf '%s' "${a#--agents=}" | tr ',' '\n' | sort -u | tr '\n' ',' | sed 's/,$//') ;;
+    --dry-run) dry=yes ;; --upgrade) upgrade=yes ;; --no-setup) setup=no ;;
+    -*) echo "STATUS: USAGE unknown option $a"; exit 2 ;;
+    *) T="$a" ;;
+  esac
+done
+[ -n "$T" ] && [ -d "$T" ] || { echo "STATUS: USAGE harness-install <target-repo> [--mode=committed|ignore|standard] [--dry-run | --upgrade | --no-setup]"; exit 2; }
 T="$(cd "$T" && pwd)"
 git -C "$T" rev-parse --git-dir >/dev/null 2>&1 || { echo "STATUS: NOT_A_REPO $T (git init first)"; exit 1; }
 [ "$T" = "$SRC" ] && { echo "STATUS: USAGE target is the template itself"; exit 2; }
-dry=no; [ "$2" = "--dry-run" ] && dry=yes
+old_mode=$(cat "$T/.agents/MODE" 2>/dev/null)
+[ -n "$mode" ] || mode=${old_mode:-committed}
+case "$mode" in committed|ignore|standard) ;; *) echo "STATUS: USAGE --mode must be committed, ignore or standard"; exit 2 ;; esac
+old_agents=$(cat "$T/.agents/CLIENTS" 2>/dev/null)
+[ -n "$agents" ] || agents=${old_agents:-antigravity,claude,codex,gemini}
+for c in $(printf '%s' "$agents" | tr ',' ' '); do
+  case "$c" in claude|codex|gemini|antigravity) ;; *) echo "STATUS: USAGE unknown agent '$c' (claude, codex, gemini, antigravity)"; exit 2 ;; esac
+done
+uses() { case ",$agents," in *",$1,"*) return 0 ;; esac; return 1; }
+# Shim files per agent. AGENTS.md and .agents/ are always installed (Codex, Gemini and Antigravity read them natively; Claude imports AGENTS.md).
+shim_of() { case "$1" in CLAUDE.md|.claude/*) echo claude ;; .gemini/*) echo gemini ;; .codex/*) echo codex ;; *) echo "" ;; esac; }
 new_v=$(cat "$SRC/.agents/VERSION"); old_v=$(cat "$T/.agents/VERSION" 2>/dev/null)
-vcmp() { awk -v a="$1" -v b="$2" 'BEGIN{n=split(a,x,".");split(b,y,".");for(i=1;i<=3;i++){if(x[i]+0<y[i]+0){print "lt";exit}if(x[i]+0>y[i]+0){print "gt";exit}}print "eq"}'; }
+vcmp() { awk -v a="$1" -v b="$2" 'BEGIN{split(a,x,".");split(b,y,".");for(i=1;i<=3;i++){if(x[i]+0<y[i]+0){print "lt";exit}if(x[i]+0>y[i]+0){print "gt";exit}}print "eq"}'; }
 if [ -n "$old_v" ]; then
   case "$(vcmp "$old_v" "$new_v")" in
     gt) echo "STATUS: TARGET_NEWER $old_v (template is $new_v): update the template instead"; exit 1 ;;
-    lt) if [ "$2" != "--upgrade" ] && [ $dry = no ]; then echo "STATUS: UPGRADE_AVAILABLE $old_v $new_v (re-run with --upgrade, or --dry-run to see the changes)"; exit 1; fi ;;
+    lt) if [ $upgrade = no ] && [ $dry = no ]; then echo "STATUS: UPGRADE_AVAILABLE $old_v $new_v (re-run with --upgrade, or --dry-run to see the changes)"; exit 1; fi ;;
   esac
 fi
 # No VERSION in the target = first install or a foreign setup: every existing file that differs is kept (.new beside it).
 foreign=no; [ -z "$old_v" ] && foreign=yes
-# Project-owned once installed: never overwritten, a .new is written beside them for a manual merge.
-OWNED=" AGENTS.md CLAUDE.md .claude/settings.json .gemini/settings.json .agents/harness.json .agents/board.md .github/workflows/ci.yml .github/workflows/release.yml .github/dependabot.yml "
-n=0; newc=0
-files=$(cd "$SRC" && { ls AGENTS.md CLAUDE.md .claude/settings.json .gemini/settings.json; find .agents .github docs -type f ! -path '.agents/work/*' ! -name '.DS_Store'; } | sort -u)
+# Project-owned once installed: never overwritten; a .new is written beside them for a manual merge.
+OWNED=" AGENTS.md CLAUDE.md .claude/settings.json .claude/settings.local.json .gemini/settings.json .codex/hooks.json .agents/harness.json .agents/board.md .github/workflows/ci.yml .github/workflows/release.yml .github/dependabot.yml "
+EXC="$(git -C "$T" rev-parse --git-common-dir)"; case "$EXC" in /*) ;; *) EXC="$T/$EXC" ;; esac; EXC="$EXC/info/exclude"
+BEGIN_M="# >>> agent-harness (ignore mode)"; END_M="# <<< agent-harness"
+do_() { [ $dry = no ] && "$@"; return 0; }
+
+n=0; newc=0; created_root=""
+files=$(cd "$SRC" && { ls AGENTS.md CLAUDE.md .claude/settings.json .gemini/settings.json .codex/hooks.json; find .agents .github docs -type f ! -path '.agents/work/*' ! -name '.DS_Store' ! -name MODE ! -name CLIENTS; } | sort -u)
 for f in $files; do
-  dst="$T/$f"
+  d="$f"
+  s=$(shim_of "$f"); [ -n "$s" ] && ! uses "$s" && continue
+  if [ "$mode" = ignore ]; then
+    case "$f" in .github/*|docs/*) continue ;; esac
+    # Hooks go in settings.local.json, unless the committed settings.json already is the harness one.
+    if [ "$f" = .claude/settings.json ]; then cmp -s "$SRC/$f" "$T/$f" && continue; d=.claude/settings.local.json; fi
+  fi
+  dst="$T/$d"
   if [ -f "$dst" ] && cmp -s "$SRC/$f" "$dst"; then continue; fi
-  if [ -f "$dst" ] && { [ $foreign = yes ] || case "$OWNED" in *" $f "*) true ;; *) false ;; esac; }; then
-    echo "kept    $f -> $f.new"; newc=$((newc + 1))
-    [ $dry = no ] && cp "$SRC/$f" "$dst.new"
+  if [ -f "$dst" ] && { [ $foreign = yes ] || case "$OWNED" in *" $d "*) true ;; *) false ;; esac; }; then
+    echo "kept    $d -> $d.new"; newc=$((newc + 1)); do_ cp "$SRC/$f" "$dst.new"
   else
-    [ -f "$dst" ] && echo "updated $f" || echo "new     $f"
-    [ $dry = no ] && { mkdir -p "$(dirname "$dst")"; cp -p "$SRC/$f" "$dst"; }
+    if [ -f "$dst" ]; then echo "updated $d"; else echo "new     $d"; case "$d" in */*) ;; *) created_root="$created_root $d" ;; esac
+      case "$d" in .gemini/settings.json|.codex/hooks.json) created_root="$created_root $d" ;; esac; [ "$d" = .claude/settings.local.json ] && created_root="$created_root $d"; fi
+    do_ mkdir -p "$(dirname "$dst")"; do_ cp -p "$SRC/$f" "$dst"
   fi
   n=$((n + 1))
 done
-for l in skills agents; do
-  if [ -d "$T/.claude/$l" ] && [ ! -L "$T/.claude/$l" ]; then echo "kept    .claude/$l is a real folder: move its contents into .agents/$l"; newc=$((newc + 1))
-  elif [ ! -e "$T/.claude/$l" ]; then echo "new     .claude/$l -> ../.agents/$l"; [ $dry = no ] && { mkdir -p "$T/.claude"; ln -s "../.agents/$l" "$T/.claude/$l"; }; fi
-done
-while IFS= read -r line; do
-  [ -n "$line" ] || continue
-  grep -qxF -- "$line" "$T/.gitignore" 2>/dev/null && continue
-  echo "append  .gitignore: $line"; [ $dry = no ] && printf '%s\n' "$line" >> "$T/.gitignore"
-done < "$SRC/.agents/gitignore"
-[ $dry = yes ] && { echo "STATUS: OK_DRY_RUN $n"; exit 0; }
-[ $n -eq 0 ] && [ $newc -eq 0 ] && [ "$old_v" = "$new_v" ] && { echo "STATUS: OK_UP_TO_DATE $new_v"; exit 0; }
-if [ "$2" != "--no-setup" ]; then
-  (cd "$T" && .agents/setup --quick) | sed 's/^/setup   /'
+
+# Mode bookkeeping and migration between modes.
+migrated=""
+if [ -n "$old_mode" ] && [ "$old_mode" != "$mode" ]; then migrated="$old_mode $mode"; fi
+if [ "$old_mode" = ignore ] && [ "$mode" != ignore ]; then
+  echo "migrate remove the ignore block from .git/info/exclude"
+  do_ awk -v b="$BEGIN_M" -v e="$END_M" '$0==b{s=1;next} $0==e{s=0;next} !s' "$EXC" > "$EXC.tmp"; do_ mv "$EXC.tmp" "$EXC"
+  if [ -f "$T/.claude/settings.local.json" ] && cmp -s "$T/.claude/settings.local.json" "$SRC/.claude/settings.json"; then
+    if [ -f "$T/.claude/settings.json" ]; then echo "kept    .claude/settings.json -> .claude/settings.json.new"; do_ cp "$SRC/.claude/settings.json" "$T/.claude/settings.json.new"; newc=$((newc + 1))
+    else echo "migrate .claude/settings.local.json -> .claude/settings.json"; do_ mv "$T/.claude/settings.local.json" "$T/.claude/settings.json"; fi
+  fi
 fi
+if [ "$mode" = ignore ]; then
+  prev=$( [ -f "$EXC" ] && awk -v b="$BEGIN_M" -v e="$END_M" '$0==b{s=1;next} $0==e{s=0;next} s' "$EXC")
+  list=$(printf '%s\n' /.agents/ /.claude/skills /.claude/agents '*.new' $prev $(for r in $created_root; do echo "/$r"; done) | sort -u)
+  echo "exclude .git/info/exclude: $(printf '%s ' $list)"
+  if [ $dry = no ]; then
+    mkdir -p "$(dirname "$EXC")"; touch "$EXC"
+    awk -v b="$BEGIN_M" -v e="$END_M" '$0==b{s=1;next} $0==e{s=0;next} !s' "$EXC" > "$EXC.tmp"
+    { cat "$EXC.tmp"; echo "$BEGIN_M"; printf '%s\n' $list; echo "$END_M"; } > "$EXC"; rm -f "$EXC.tmp"
+  fi
+  tracked=$(git -C "$T" ls-files .agents AGENTS.md CLAUDE.md .claude/skills .claude/agents .gemini/settings.json 2>/dev/null | head -n 1)
+  [ -n "$tracked" ] && echo "note    some harness files are already tracked; to stop tracking them: git rm -r --cached .agents .claude/skills .claude/agents"
+else
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    grep -qxF -- "$line" "$T/.gitignore" 2>/dev/null && continue
+    echo "append  .gitignore: $line"; [ $dry = no ] && printf '%s\n' "$line" >> "$T/.gitignore"
+  done < "$SRC/.agents/gitignore"
+fi
+[ "$old_mode" = "$mode" ] || echo "mode    $mode"
+[ "$old_agents" = "$agents" ] || { echo "agents  $agents"; [ -n "$old_agents" ] && migrated="${migrated:-$old_mode $mode}"; }
+for c in claude gemini codex; do
+  uses $c && continue
+  for f in CLAUDE.md .claude/settings.json .gemini/settings.json .codex/hooks.json; do
+    [ "$(shim_of "$f")" = $c ] && [ -f "$T/$f" ] && cmp -s "$SRC/$f" "$T/$f" && echo "unused  $f ($c not selected; delete it if you like)"
+  done
+done
+do_ sh -c "echo $agents > '$T/.agents/CLIENTS'"
+do_ mkdir -p "$T/.agents"; do_ sh -c "echo $mode > '$T/.agents/MODE'"
+
+[ $dry = yes ] && { echo "STATUS: OK_DRY_RUN $n"; exit 0; }
+[ $n -eq 0 ] && [ $newc -eq 0 ] && [ -z "$migrated" ] && [ "$old_v" = "$new_v" ] && { echo "STATUS: OK_UP_TO_DATE $new_v"; exit 0; }
+[ $setup = yes ] && (cd "$T" && .agents/setup --quick) | sed 's/^/setup   /'
+[ -n "$migrated" ] && { echo "STATUS: OK_MIGRATED $migrated"; exit 0; }
 [ $newc -gt 0 ] && { echo "STATUS: OK_WITH_NEW $newc (merge each .new by hand)"; exit 0; }
 echo "STATUS: OK_INSTALLED $n"

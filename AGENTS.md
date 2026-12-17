@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Shared instructions for every coding agent in this repo (Claude Code via CLAUDE.md, Antigravity, Gemini CLI, Gemini in Android Studio).
+Shared instructions for every coding agent in this repo (Claude Code via CLAUDE.md, Codex, Antigravity, Gemini CLI, Gemini in Android Studio).
 Keep this file under 150 lines (pre-commit enforces it). Board status never goes here.
 
 ## This project

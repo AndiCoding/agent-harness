@@ -9,4 +9,6 @@ check "aws key"      "deny" "$(w 'AKIAABCDEFGHIJKLMNOP')"
 check "private key"  "deny" "$(w '-----BEGIN OPENSSH PRIVATE KEY-----')"
 e=$(jq -nc '{tool_name:"MultiEdit",tool_input:{file_path:"x",edits:[{old_string:"a",new_string:"AKIAABCDEFGHIJKLMNOP"}]}}')
 check "multiedit"    "deny" "$(decision "$(hook guard-write.sh "$e")")"
+p=$(jq -nc '{tool_name:"apply_patch",tool_input:{command:"*** Begin Patch\n+key = AKIAABCDEFGHIJKLMNOP\n*** End Patch"}}')
+check "codex apply_patch" "deny" "$(decision "$(hook guard-write.sh "$p")")"
 done_
