@@ -1,6 +1,13 @@
+# The template has no package dependencies; only its GitHub Actions get weekly, grouped update PRs.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
-    schedule: { interval: weekly }
-    commit-message: { prefix: "ci" }
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      github-actions:
+        patterns: ["*"]

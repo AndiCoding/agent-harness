@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# bin/detect: stack detection per build file, --apply adds only missing checks, --dependabot is valid and grouped.
+. "$(dirname "$0")/lib.sh"
+D="$SRC/.agents/bin/detect"
+mk() { rm -rf "$T/$1"; mkdir -p "$T/$1/.agents"; cp "$SRC/.agents/harness.json" "$T/$1/.agents/"; }
+mk none; check "none" "NONE" "$("$D" "$T/none" | tail -n1 | cut -d' ' -f2)"
+for s in "gradle:build.gradle.kts" "gradle:gradlew" "npm:package.json" "python:pyproject.toml" "python:requirements.txt" "cargo:Cargo.toml" "go:go.mod" "swiftpm:Package.swift"; do
+  mk one; touch "$T/one/${s#*:}"; check "detect ${s#*:}" "STATUS: OK ${s%%:*}" "$("$D" "$T/one" | tail -n1)"
+done
+mk x; mkdir -p "$T/x/ios/App.xcodeproj/project.xcworkspace"; check "xcode nested once" "stack xcode ios/App.xcodeproj" "$("$D" "$T/x" | head -n1)"
+mk a; touch "$T/a/gradlew" "$T/a/go.mod" "$T/a/pnpm-lock.yaml"; echo '{"scripts":{"test":"echo \"Error: no test specified\" && exit 1","lint":"eslint ."}}' > "$T/a/package.json"
+out=$("$D" --apply "$T/a")
+check "apply status" "STATUS: OK gradle npm go" "$(printf '%s' "$out" | tail -n1)"
+J="$T/a/.agents/harness.json"
+check "gradle cmd" "./gradlew -q check" "$(jq -r '.checks["gradle-check"].cmd' "$J")"
+check "pnpm lint" "pnpm run lint --silent" "$(jq -r '.checks["npm-lint"].cmd' "$J")"
+check "default npm test skipped" "null" "$(jq -r '.checks["npm-test"]' "$J")"
+check "go test stage" "commit" "$(jq -r '.checks["go-test"].stage' "$J")"
+check "harness check kept" ".agents/bin/selftest" "$(jq -r '.checks.harness.cmd' "$J")"
+jq '.checks["go-test"].cmd = "mine"' "$J" > "$J.t" && mv "$J.t" "$J"
+check "apply again adds nothing" "0" "$("$D" --apply "$T/a" | grep -c '^added')"
+check "never overwrites" "mine" "$(jq -r '.checks["go-test"].cmd' "$J")"
+mk xc; mkdir -p "$T/xc/App.xcodeproj"; "$D" --apply "$T/xc" >/dev/null
+check "xcode check disabled" "macos" "$(jq -r '.checks["_xcode-test"].os' "$T/xc/.agents/harness.json")"
+check "list skips disabled" "" "$(HARNESS_ROOT="$T/xc" "$SRC/.agents/bin/check" --list | grep xcode)"
+dep=$("$D" --dependabot "$T/a")
+check "dependabot ecosystems" "github-actions gradle npm gomod" "$(printf '%s\n' "$dep" | sed -n 's/^  - package-ecosystem: //p' | tr '\n' ' ' | sed 's/ $//')"
+check "dependabot groups" "4" "$(printf '%s\n' "$dep" | grep -c 'patterns: \["\*"\]')"
+if command -v python3 >/dev/null 2>&1 && python3 -c 'import yaml' 2>/dev/null; then
+  check "dependabot yaml" "ok" "$(printf '%s\n' "$dep" | python3 -c 'import sys,yaml; d=yaml.safe_load(sys.stdin); print("ok" if d["version"]==2 and len(d["updates"])==4 else "bad")')"
+fi
+done_

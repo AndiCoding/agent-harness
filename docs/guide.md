@@ -52,6 +52,10 @@ To remove it: `git config --unset core.hooksPath`, delete `.agents/`, `.claude/s
 
 `.agents/harness.json` is the one config file. `checks` maps names to commands and CI stages (`lint`, `commit`, `platform`, `acceptance`, `release`), so `check android` locally and the CI job run the same thing. `policy` decides which commands pass, which are denied because a script covers them, which only warn (infra), and whether everything else asks or is denied. It also holds formatters per file type and a few thresholds.
 
+On first install, `.agents/bin/detect --apply` reads the build files in the repo root and adds checks for what it finds: Gradle (`./gradlew -q check`), npm, pnpm, yarn or bun (`lint` and `test` scripts, if defined), Python (`pytest`, plus `ruff` if configured), Cargo (`clippy`, `test`), Go (`vet`, `test`) and SwiftPM (`swift test`, macOS). Xcode needs a scheme, so it gets a disabled `_xcode-test` entry: set the scheme and drop the `_`. Detection only adds checks that are missing and never changes yours; run it again after you add a stack. Monorepos with build files in subfolders need their checks added by hand.
+
+It also writes `.github/dependabot.yml`: one grouped pull request per ecosystem per week (GitHub Actions plus each detected stack), with Conventional Commit titles such as `build(deps): ...`. Dependabot only opens update PRs; it does not comment on yours. If you already have a config, yours stays and the generated one is written beside it as `.new`.
+
 To add a command, draft it in `.agents/bin/playground/`, give it the three header lines (`# usage:`, `# output:`, `# verify:`), end it with a `STATUS:` line, add its codes to a skill table, write a test in `.agents/tests/`, and move it to `.agents/bin/`. CI runs `selftest` on every PR, so a script can't quietly break.
 
 ## Troubleshooting
