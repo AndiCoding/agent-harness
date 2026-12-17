@@ -18,11 +18,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: .agents/bin/lint
       - run: .agents/bin/check --stage commit
       - if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: commit-logs
           path: .agents/work/logs/
@@ -31,7 +31,7 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - env:
           TITLE: ${{ github.event.pull_request.title }}
         run: printf '%s\n' "$TITLE" > "$RUNNER_TEMP/title" && .agents/githooks/commit-msg "$RUNNER_TEMP/title"
@@ -45,10 +45,10 @@ jobs:
         os: [ubuntu-latest, macos-latest]   # macOS minutes cost more on private repos: add path filters if needed
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: .agents/bin/check --stage platform
       - if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: platform-logs-${{ matrix.os }}
           path: .agents/work/logs/
@@ -58,5 +58,5 @@ jobs:
     needs: commit
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: .agents/bin/check --stage acceptance
