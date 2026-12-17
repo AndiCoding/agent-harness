@@ -72,6 +72,7 @@ case $act in
     sig="any $stacks"
     git remote get-url origin 2>/dev/null | grep -q 'github\.com' && sig="$sig github"
     has package.json && grep -Eq '"(react|vue|next|svelte|@angular/core|vite|astro)"' package.json && sig="$sig web"
+    grep -rqsE 'io\.sentry|sentry-cocoa|getsentry/sentry|"@sentry/|sentry-sdk|sentry_sdk' --include='*.gradle' --include='*.kts' --include='*.toml' --include=Package.swift --include=Podfile --include=package.json --include=requirements.txt --include=pyproject.toml --include=Cargo.toml --include=go.mod . 2>/dev/null && sig="$sig sentry"
     bp=$(sed -n 's/^provider:[[:space:]]*\([a-z]*\).*/\1/p' .agents/board.md 2>/dev/null | head -n1); [ -n "$bp" ] && sig="$sig board:$bp"
     clients=$(cat .agents/CLIENTS 2>/dev/null | tr ',' ' '); [ -n "$clients" ] || clients="claude codex gemini antigravity"
     found=""

@@ -61,8 +61,9 @@ To add a command, draft it in `.agents/bin/playground/`, give it the three heade
 ## MCP servers
 
 `.agents/bin/detect --mcp` recommends MCP servers for this project and prints the add command for each agent you picked:
-context7 (library docs) for every project, GitHub when the remote is on GitHub, Linear or Atlassian from the board provider in `.agents/board.md`, Xcode (26.3+, `xcrun mcpbridge`) for Swift and Xcode projects, and Playwright for web front ends. Android Studio has no MCP server for outside agents yet, so Gradle projects get none of their own.
+context7 (library docs) for every project, GitHub when the remote is on GitHub, Linear or Atlassian from the board provider in `.agents/board.md`, Xcode (26.3+, `xcrun mcpbridge`) for Swift and Xcode projects, Chrome DevTools and Playwright for web front ends, and Sentry when a Sentry SDK is in the build files (Android, iOS, KMP, web or backend). All are free to use; Sentry needs a Sentry account (the free plan works). Android Studio has no MCP server for outside agents yet, so Gradle projects get none of their own.
 Nothing is installed for you. Servers are added per user, so nothing is committed, and tokens are referenced by env var name only. The list lives in `.agents/mcp.json`: add your own servers there and they show up in the recommendations.
+Claude Code loads MCP tool definitions on demand (tool search), so a server you don't use costs almost no context; add project-specific ones (Sentry, Xcode) per project and general ones (context7, Chrome DevTools) once with `--scope user`.
 Keep the lead session lean: MCP lookups that return a lot go to the `scout` or `board-scout`, which return a short summary.
 
 ## Troubleshooting
