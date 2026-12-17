@@ -10,6 +10,6 @@ jobs:
     runs-on: ubuntu-latest       # use a matrix (macos/windows) when the release checks need it
     environment: release
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: .agents/bin/package
       # Then publish what package built, e.g. with release-please or gh release create.
