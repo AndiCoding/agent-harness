@@ -44,6 +44,8 @@ Cloud agents (Claude Code on the web, Codex cloud) start from a fresh clone of t
 
 Switch later with `npx agent-harness migrate --mode=ignore`, or change agents with `npx agent-harness migrate --agents=claude,codex,gemini`. Adding an agent installs its files; dropping one lists the files you no longer need and leaves deleting them to you. Moving from committed to ignore leaves already-tracked files tracked; the output gives the `git rm --cached` line if you want them out.
 
+**Versions.** Install and upgrade from a release: read its notes on the [releases page](https://github.com/AndiCoding/agent-harness/releases), then `npx github:AndiCoding/agent-harness#vX.Y.Z init` (first install) or `... #vX.Y.Z upgrade --dry-run`, then `... #vX.Y.Z upgrade`. Quote the argument if your shell treats `#` specially. A project stays on its version until someone runs `upgrade`; `.agents/VERSION` shows it. The same commands without `#vX.Y.Z` fetch the newest `main`, which may change or break; a fork or branch is `npx github:<you>/agent-harness#<branch>`.
+
 ## Existing repos
 
 Installing into a repo with its own setup is safe. Anything that exists and differs (your `AGENTS.md`, `CLAUDE.md`, `.claude/settings.json`, workflows) is left alone, and the harness version is written beside it as `<file>.new` for you to merge and delete. If husky, lefthook, pre-commit or custom `.git/hooks` own your git hooks, setup leaves them and tells you to call `.agents/githooks/*` from your tool (or pass `--force-hooks`). A real `.claude/skills` folder is never replaced. `--dry-run` shows every change first.

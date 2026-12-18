@@ -44,7 +44,7 @@ function install(flags, dir) {
 }
 if (cmd === 'upgrade') {
   const dir = path.resolve(rest.filter((a) => !a.startsWith('--'))[0] || process.cwd());
-  if (!fs.existsSync(path.join(dir, '.agents', 'VERSION'))) { console.log('STATUS: NO_HARNESS (run: npx github:AndiCoding/agent-harness init)'); process.exit(1); }
+  if (!fs.existsSync(path.join(dir, '.agents', 'VERSION'))) { console.log('STATUS: NO_HARNESS (install a release first: https://github.com/AndiCoding/agent-harness/releases)'); process.exit(1); }
   const bad = rest.filter((a) => a.startsWith('--') && !['--dry-run', '--no-setup'].includes(a));
   if (bad.length) { console.log(`STATUS: USAGE upgrade [dir] [--dry-run] (unknown: ${bad.join(' ')})`); process.exit(2); }
   install(['--upgrade', ...rest.filter((a) => a.startsWith('--'))], dir);
@@ -58,7 +58,7 @@ if (cmd === 'init' || cmd === 'migrate') {
   const hasMode = flags.some((f) => f.startsWith('--mode='));
   const installed = fs.existsSync(path.join(dir, '.agents', 'VERSION'));
   if (cmd === 'migrate') {
-    if (!installed) { console.log('STATUS: NO_HARNESS (run: npx agent-harness init)'); process.exit(1); }
+    if (!installed) { console.log('STATUS: NO_HARNESS (install a release first: https://github.com/AndiCoding/agent-harness/releases)'); process.exit(1); }
     if (!hasMode && !flags.some((f) => f.startsWith('--agents='))) { console.log(`STATUS: USAGE migrate needs --mode=... and/or --agents=...\n${MODES}`); process.exit(2); }
     install(flags, dir);
   }
@@ -87,7 +87,7 @@ if (cmd === 'init' || cmd === 'migrate') {
 function main() {
 
 const root = repoRoot();
-if (!root) { console.log('STATUS: NO_HARNESS (run: npx agent-harness init)'); process.exit(1); }
+if (!root) { console.log('STATUS: NO_HARNESS (install a release first: https://github.com/AndiCoding/agent-harness/releases)'); process.exit(1); }
 const bin = path.join(root, '.agents', 'bin');
 if (cmd === 'test') {
   const a = run(path.join(bin, 'selftest'), [], root);

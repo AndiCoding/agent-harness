@@ -24,6 +24,8 @@ done
 if [ -f package.json ] && [ "$(jq -r .name package.json 2>/dev/null)" = "agent-harness" ]; then
   [ "$(jq -r .version package.json)" = "$(cat .agents/VERSION)" ] || p "package.json version != .agents/VERSION"
 fi
+# A release tag must equal the version (CI sets RELEASE_TAG on tag pushes).
+[ -z "${RELEASE_TAG:-}" ] || [ "${RELEASE_TAG#v}" = "$(cat .agents/VERSION)" ] || p "tag $RELEASE_TAG != .agents/VERSION $(cat .agents/VERSION)"
 cmp -s .gitignore .agents/gitignore 2>/dev/null || [ ! -f package.json ] || p ".gitignore differs from .agents/gitignore (the installer appends the latter)"
 for f in .claude/settings.json .codex/hooks.json; do
   [ -f "$f" ] || continue

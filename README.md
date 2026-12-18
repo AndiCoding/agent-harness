@@ -20,10 +20,14 @@ Each stage ends with a file and your OK, then a handoff, so the next session sta
 
 ## Quick start
 
+Pick a version on the [releases page](https://github.com/AndiCoding/agent-harness/releases) and read its notes. Then, in your project:
+
 ```sh
 cd path/to/your-project
-npx github:AndiCoding/agent-harness init
+npx github:AndiCoding/agent-harness#v0.6.0 init
 ```
+
+(Quote the argument if your shell treats `#` specially: `'github:AndiCoding/agent-harness#v0.6.0'`.) A project stays on the version it was installed with until someone runs `upgrade`; `.agents/VERSION` shows which one.
 
 It asks for an install mode and the agents you use (or name them: `init claude codex`), then sets everything up. It detects your stack (Gradle, npm, Python, Cargo, Go, SwiftPM, Xcode), adds the matching build and test checks, writes a Dependabot config, and recommends MCP servers that fit the project. Needs `git`, `jq`, `bash` and Node 18.
 
@@ -31,12 +35,14 @@ Pick **committed** (the default) if you also run agents in the cloud, like Claud
 
 ## Upgrade
 
-`init` is for the first install only; in a project that already has the harness it stops and points you here. To bring in the latest harness, run this in the project:
+`init` is for the first install only; in a project that already has the harness it stops and points you here. Read the notes of the version you want on the [releases page](https://github.com/AndiCoding/agent-harness/releases), then run this in the project (replace `vX.Y.Z`):
 
 ```sh
-npx github:AndiCoding/agent-harness upgrade --dry-run   # preview, changes nothing
-npx github:AndiCoding/agent-harness upgrade
+npx github:AndiCoding/agent-harness#vX.Y.Z upgrade --dry-run   # preview, changes nothing
+npx github:AndiCoding/agent-harness#vX.Y.Z upgrade
 ```
+
+**Latest from main, or your own fork.** The same commands without `#vX.Y.Z` fetch the newest `main`, which may change or break between runs. A fork or branch works the same way: `npx github:<you>/agent-harness#<branch> init`.
 
 | Files | What happens |
 |---|---|

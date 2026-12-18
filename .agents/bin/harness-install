@@ -34,7 +34,7 @@ shim_of() { case "$1" in CLAUDE.md|.claude/*) echo claude ;; .gemini/*) echo gem
 new_v=$(cat "$SRC/.agents/VERSION"); old_v=$(cat "$T/.agents/VERSION" 2>/dev/null)
 vcmp() { awk -v a="$1" -v b="$2" 'BEGIN{split(a,x,".");split(b,y,".");for(i=1;i<=3;i++){if(x[i]+0<y[i]+0){print "lt";exit}if(x[i]+0>y[i]+0){print "gt";exit}}print "eq"}'; }
 if [ -n "$old_v" ] && [ $upgrade = no ] && [ $dry = no ] && [ -z "$mode_arg$agents_arg" ]; then
-  echo "STATUS: ALREADY_INSTALLED $old_v (to update: npx github:AndiCoding/agent-harness upgrade; to change mode or agents: migrate)"; exit 1
+  echo "STATUS: ALREADY_INSTALLED $old_v (to update, pick a version at https://github.com/AndiCoding/agent-harness/releases and run npx github:AndiCoding/agent-harness#vX.Y.Z upgrade; to change mode or agents: migrate)"; exit 1
 fi
 if [ -n "$old_v" ]; then
   case "$(vcmp "$old_v" "$new_v")" in

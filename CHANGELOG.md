@@ -1,0 +1,21 @@
+# Changelog
+
+## 0.6.0
+
+### May change how you work
+- **Bash needs a description.** Every Bash call must say what it does and why (4+ words); a call without one is denied, for the lead and for subagents. Commands over 10 lines or 600 characters are denied: split them or write a script file. Adjust: `maxCommandLines`, `maxCommandChars` in `.agents/harness.json` (0 = off).
+- **More commands ask.** Destructive git (restore, checkout of a path or `-f`, stash drop/clear/pop/apply, `branch -D`/`-f`, pushes that force, delete, mirror or target main), `sudo`, unknown env prefixes, process substitution, options that write files or run programs (`sort -o`, `rg --pre`, `date -s`, `git rebase --exec`, ...), and output redirects outside the repo and temp folder. Harness scripts that are not committed, or differ from git HEAD, ask every time. Adjust: `policy` and `askScripts` in `harness.json`. These lists prevent accidents; they are not a sandbox.
+- **More harmless commands run silently** (`mkdir`, `printf`, `test`, `date`, `du`, `tree`, `find` and `sed` in read-only forms, ...). Same `policy.allow` list.
+- **Delegation limits.** The lead gets a warning after 15 calls, 40 KB of tool output, or one result over 15 KB, and is stopped at 80 KB until it delegates to an agent or reports to you. Adjust: `nudgeAfter`, `nudgeKB`, `nudgeResultKB`, `stopAfter`, `stopKB` (0 = off).
+- **Handoff asks what to take along.** Say "I want to clear this chat and continue after"; the agent saves first, then offers a picker. You still type `/clear`.
+- `scout` and `board-scout` can use MCP connectors, read-only (a hook denies write actions).
+
+### New
+- Hook events are logged to `.agents/work/harness-events.log` and shown to you; the handoff lists them as "Harness gaps".
+- Ad hoc multi-step commands that repeat three times get a reminder to draft a script in `.agents/bin/playground/`.
+- AGENTS.md rule: never skip a hook or skill; stop, report, suggest fixes.
+- Context reminders at 50% and 70%.
+
+### Fixed
+- `.agents/bin/repeats` never found candidates because the command key was too fine-grained; it now groups by program and subcommand.
+- Denies for long or undescribed commands now come before the ask prompt.
