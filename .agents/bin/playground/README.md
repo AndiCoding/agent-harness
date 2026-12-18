@@ -1,6 +1,6 @@
 # playground
 
-Draft new commands here. A draft is promoted to `.agents/bin/` once it:
+Draft new multi-step commands here (a simple one-off command just asks each time and needs no script; a destructive script goes in `policy.askScripts`). A draft is promoted to `.agents/bin/` once it:
 
 1. starts with the three header lines `# usage:`, `# output:`, `# verify:`,
 2. prints stable output (no colors, no timestamps in the summary, sorted lists),

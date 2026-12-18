@@ -5,3 +5,5 @@ done: <…> | in progress: <…> | blocked: <… or none>
 1. <next step> (verify: .agents/bin/check <target>)
 ## Memories
 - <decision, gotcha, or thing the next session must not re-ask>
+## Harness gaps (only if .agents/work/harness-events.log has events)
+- <hook · what it blocked · suggested fix>

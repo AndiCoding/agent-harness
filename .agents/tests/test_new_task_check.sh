@@ -14,10 +14,19 @@ echo 55 > .agents/work/.context-pct
 contains "50% reminder"   "/compact <what to keep>" "$(p 'rename the variable')"
 check    "once per band"  ""                       "$(p 'rename it again')"
 echo 72 > .agents/work/.context-pct
-contains "70% reminder"   "run /handoff now, then /clear" "$(p 'rename the variable')"
+contains "70% reminder"   "I want to clear this chat" "$(p 'rename the variable')"
 check    "70% once"       ""                       "$(p 'and again')"
 echo 10 > .agents/work/.context-pct; p 'after clear' >/dev/null
 echo 55 > .agents/work/.context-pct
 contains "resets after clear" "context is at 55%" "$(p 'rename the variable')"
 contains "new task wins" "it names ABC-3" "$(p 'now do ABC-3')"
+echo 10 > .agents/work/.context-pct; p 'after clear' >/dev/null; rm -f .agents/work/.context-pct
+contains "clear chat"   "handoff skill" "$(p 'I want to clear the chat')"
+contains "fresh chat"   "handoff skill" "$(p "let's continue in a new chat")"
+check    "clear cache"  ""   "$(p 'clear the cache before the build')"
+check    "text clear"   ""   "$(p 'make the text clear')"
+echo 80 > .agents/work/.context-pct; echo 0 > .agents/work/.context-nudged
+out=$(p 'I want to clear this chat and continue after')
+contains "clear phrase at 80%" "handoff skill" "$out"
+check    "only one message"    "no" "$(case "$out" in *"Context is at"*) echo yes ;; *) echo no ;; esac)"
 done_

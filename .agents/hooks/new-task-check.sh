@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # usage: UserPromptSubmit hook. Reads the prompt JSON on stdin.
-# output: one line asking for /handoff then /clear when the prompt starts a new task; once per band, a context reminder for the user (50%: /compact or /handoff + /clear, 70%: /handoff + /clear now); silent otherwise.
+# output: one line asking for /handoff then /clear when the prompt starts a new task; once per band, a context reminder for the user (50%: /compact, or say you want to clear; 70%: say you want to clear now); a clear-the-chat phrase gets only the handoff reminder; silent otherwise.
 # verify: .agents/tests/test_new_task_check.sh
 . "$(dirname "$0")/lib.sh"
 prompt=$(inp '.prompt // empty')
@@ -12,6 +12,9 @@ ids=$(printf '%s' "$prompt" | grep -Eo '[A-Z][A-Z0-9]{1,9}-[0-9]+' | sort -u)
 for i in $ids; do [ "$i" != "$cur" ] && reason="it names $i"; done
 if [ -z "$reason" ] && printf '%s' "$prompt" | grep -Eiq '(^|[^a-z])(next task|new task|start (on|work)|switch to|pick up|move on to)([^a-z]|$)'; then
   reason="it starts new work"
+fi
+if printf '%s' "$prompt" | grep -Eiq '(clear|reset|restart|wrap up|start fresh|start over).{0,12}(chat|conversation|session|context)|(new|fresh) (chat|session|conversation)|(clear|reset|wrap up) (this|the|my|our) ?(chat|conversation|session)?$|^(i want to |let.s |please )(clear|reset|wrap up)'; then
+  context UserPromptSubmit "[harness] The user wants to clear or continue elsewhere: invoke the handoff skill now (save first, then ask what to carry over). You cannot run /clear yourself."; exit 0
 fi
 if [ -n "$reason" ]; then
   context UserPromptSubmit "[harness] This prompt may be a new task ($reason). First run /handoff (status, plan, memories to .agents/work/<issue>.md, shown in chat), then suggest /clear in one line. Skip if it is the same task."
@@ -25,8 +28,8 @@ last=$(cat "$WORK/.context-nudged" 2>/dev/null); case "$last" in ''|*[!0-9]*) la
 [ "$band" -gt "$last" ] || exit 0
 echo "$band" > "$WORK/.context-nudged"
 if [ "$band" -ge 70 ]; then
-  context UserPromptSubmit "[harness] Context is at ${pct}%. Answer this prompt, then tell the user in one line: context is at ${pct}%; run /handoff now, then /clear (the handoff reloads at the next session start). Long sessions past this point get slower, costlier and less accurate."
+  context UserPromptSubmit "[harness] Context is at ${pct}%. Answer this prompt, then tell the user in one line: context is at ${pct}%; say \"I want to clear this chat\" (or run /handoff) and then /clear (the handoff reloads at the next session start). Long sessions past this point get slower, costlier and less accurate."
 else
-  context UserPromptSubmit "[harness] Context is at ${pct}%. Answer this prompt, then remind the user in one line: context is at ${pct}%; /compact <what to keep> to continue this task, or /handoff then /clear if the task is done or changing."
+  context UserPromptSubmit "[harness] Context is at ${pct}%. Answer this prompt, then remind the user in one line: context is at ${pct}%; /compact <what to keep> to continue this task, or say \"I want to clear this chat\" (or /handoff) and then /clear if the task is done or changing."
 fi
 exit 0

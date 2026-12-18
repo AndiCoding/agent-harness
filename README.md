@@ -63,6 +63,20 @@ Upgrading from a version that ran the harness self-tests on every push? Delete t
 
 Git hooks and CI back up every agent.
 
+## Clear the chat without losing your place
+
+Tell the agent: **"I want to clear this chat and continue after."** It saves the status, next steps and notes to `.agents/work/<issue>.md`, then asks what to take along:
+
+```
+What should the next chat start with?
+  1. Decide: keep the old API or switch (open choice)
+  2. Apply the review findings (not done yet)
+  3. Promote the `adb logcat` helper to a script
+  or type your own
+```
+
+Pick any, or type your own. What you do not pick is kept under "Parked" in the same file, never dropped. Then you type `/clear` yourself (the agent cannot). The new chat loads the handoff by itself. Claude Code shows the picker; Codex, Gemini CLI and Antigravity print a numbered list, and you answer with numbers or text. `/handoff` does the same, and the status line and hooks remind you when context gets full.
+
 ## What's inside
 
 - `AGENTS.md`: the shared rules

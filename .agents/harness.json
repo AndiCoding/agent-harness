@@ -5,7 +5,7 @@
     "_comment": "name -> {stage, os, cmd}. stage: lint | commit | platform | acceptance | release. os: any | macos | linux | windows. cmd runs from the repo root. Run: .agents/bin/check <name> or --stage <stage>."
   },
   "policy": {
-    "_comment": "command-policy.sh. covered: raw commands a script already wraps (denied, with the script to use). allow: command prefixes that pass silently (read-only + everyday git). warn: infra/deploy, one-line warning, never blocks. adhoc: ask | deny | allow for anything else. askScripts: harness scripts that are one-way doors (ask even though scripts normally pass).",
+    "_comment": "command-policy.sh. covered: raw commands a script already wraps (denied, with the script to use). allow: command prefixes that pass silently (read-only + everyday git). warn: infra/deploy, one-line warning, never blocks. adhoc: ask | deny | allow for anything else. askScripts: harness scripts that are one-way doors (ask even though scripts normally pass). The allow list and askScripts prevent accidents; they are not a sandbox. Commands that can discard work or leave the machine ask every time, even when their prefix is allowed or wrapped in a script (promoted scripts like that go in askScripts).",
     "covered": [
       {
         "pattern": "^(\\./)?gradlew( |$)",
@@ -71,7 +71,20 @@
       "git rebase",
       "gh pr view",
       "gh pr list",
-      "gh pr checks"
+      "gh pr checks",
+      "mkdir",
+      "printf",
+      "test",
+      "true",
+      "stat",
+      "basename",
+      "dirname",
+      "realpath",
+      "date",
+      "du",
+      "tree",
+      "shasum",
+      "command -v"
     ],
     "warn": [
       "terraform",
@@ -90,10 +103,15 @@
     "adhoc": "ask",
     "askScripts": [
       "git-task merge",
-      "git-task finish"
+      "git-task finish",
+      "git-task pr",
+      "work-gc --apply",
+      "install-statusline --apply",
+      "harness-install",
+      "detect --apply"
     ]
   },
-  "nudgeAfter": 8,
+  "nudgeAfter": 15,
   "repeatAfter": 3,
   "agentsMdMaxLines": 150,
   "workMaxFiles": 6,
@@ -102,5 +120,11 @@
     "kt": "ktlint -F",
     "kts": "ktlint -F",
     "swift": "swift-format -i"
-  }
+  },
+  "nudgeKB": 40,
+  "stopAfter": 0,
+  "stopKB": 80,
+  "nudgeResultKB": 15,
+  "maxCommandLines": 10,
+  "maxCommandChars": 600
 }

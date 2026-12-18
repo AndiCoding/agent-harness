@@ -19,7 +19,7 @@ copy_clients() { # .claude + .gemini from the source, with the two links made he
 hook() { # hook-script json
   printf '%s' "$2" | "$T/repo/.agents/hooks/$1" 2>&1
 }
-bashcall() { jq -nc --arg c "$1" '{tool_name:"Bash",tool_input:{command:$c}}'; }
+bashcall() { jq -nc --arg c "$1" '{tool_name:"Bash",tool_input:{command:$c,description:"Run this command to test the hook policy"}}'; }
 decision() { printf '%s' "$1" | jq -r '.hookSpecificOutput.permissionDecision // (if .systemMessage then "warn" else empty end)' 2>/dev/null; }
 check() { # description expected actual
   if [ "$2" = "$3" ]; then :; else echo "  $1: expected [$2], got [$3]"; FAILS=$((FAILS + 1)); fi
