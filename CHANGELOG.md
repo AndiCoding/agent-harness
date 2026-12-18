@@ -11,6 +11,9 @@
 - `scout` and `board-scout` can use MCP connectors, read-only (a hook denies write actions).
 
 ### New
+- `repair [--dry-run]` (npx, or `.agents/bin/repair` offline): finds, explains and fixes missing harness files, non-executable scripts, broken `.claude` links and git hooks that are off; reports hooks the settings do not run (a `.new` lands beside your settings) and invalid JSON; lists leftovers of unselected agents. It never overwrites your files, deletes, or changes the installed version. Run it with the version in `.agents/VERSION` (0.5.0 has no tag: use `upgrade` first).
+- `agents [list]`: shows the project's agents; with a list it switches them (same as `migrate --agents=`).
+- Session start warns you in one line when hooks are missing or unwired, links are broken or git hooks are off.
 - Hook events are logged to `.agents/work/harness-events.log` and shown to you; the handoff lists them as "Harness gaps".
 - Ad hoc multi-step commands that repeat three times get a reminder to draft a script in `.agents/bin/playground/`.
 - AGENTS.md rule: never skip a hook or skill; stop, report, suggest fixes.
