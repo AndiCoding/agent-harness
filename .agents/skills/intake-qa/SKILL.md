@@ -10,4 +10,4 @@ description: Gate 0. Turn a new request into a one-page brief by asking one ques
    problem · users · constraints · non-goals · acceptance criteria · open questions.
 4. Gate: the user confirms the brief. Then /handoff and suggest /clear.
 
-Fast lane (skip gates 1–2): one file or a small reversible change, no UI or interface change. Say that you take the fast lane and why.
+Fast lane (no gates): a change with no new screen, flow or public interface that fits one session. Skip this skill unless the request itself is unclear; say that you take the fast lane and why.

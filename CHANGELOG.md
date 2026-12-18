@@ -2,6 +2,11 @@
 
 ## 0.6.1
 
+### May change how you work
+- **AGENTS.md is about half as long** (10.8 KB to 6.6 KB). It keeps project facts, the hard rules and the working rules; the gate table, gate details and CI notes moved into the `gate-review`, `board` and `checks` skills, which load only when used. A new `Build and test` line under "This project" asks for the commands and anything non-standard about the repo. After `upgrade`, merge `AGENTS.md.new` by hand.
+- **The fast lane is the default.** A change with no new screen, flow or public interface that fits one session goes build, `check` and `lint`, PR, one handoff, with `grader` only for criteria the checks cannot prove. The full gates stay for a new screen or flow, a new interface, or work that spans sessions.
+- **Delegation is triggered by output size only.** The warning after 15 direct tool calls is off (`nudgeAfter: 0`); the 40 KB warning, the 15 KB single-result warning and the 80 KB stop stay. `harness.json` is yours, so set `nudgeAfter` to 0 there to get this, or keep 15.
+
 ### New
 - `.agents/bin/cost [branch-or-issue]`: lists Claude Code sessions with their estimated cost and API time, and sums them, so a change to the harness can be compared before and after on real tasks. The status line saves each session's figures to `.agents/work/.cost/` (Claude Code's own list-price estimate; other clients are not recorded). A session counts for the branch it was last on.
 

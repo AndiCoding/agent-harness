@@ -7,7 +7,7 @@ description: Look up or update work items on the project's board (issue tracker)
 The board is the long-term record. Which board and how to reach it: `.agents/board.md`.
 Board status never goes in AGENTS.md.
 
-Always go through the `board-scout` agent (haiku); never call board tools from the lead.
+Always go through the `board-scout` agent (haiku); never call board tools from the lead. It keeps the local cache `.agents/work/board.md` (≤ 20 lines, related issues only).
 
 | Need | Ask board-scout for |
 |---|---|

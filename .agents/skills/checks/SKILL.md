@@ -27,3 +27,5 @@ Every `.agents/bin` script ends with `STATUS: <CODE> [detail]`. Act on the code;
 | `repeats` | CANDIDATES `<n>` | propose a script for the top one (playground → verify → promote) |
 
 Use `triage --rerun` only to classify. A rerun that passes is FLAKY, not fixed.
+
+CI: no logic in workflow YAML beyond setup and caching; the commit stage stays under ~10 min. Build once, promote the same artifact. Previews deploy automatically; publishing a release needs the user's approval.

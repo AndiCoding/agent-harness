@@ -18,7 +18,7 @@ Prompting until something works sends you down a street, and you only find out i
 | Plan | tasks with files and a verify command | what "done" means for each step |
 | Build, verify, ship | code, test evidence, a PR | that it works, shown, not claimed |
 
-Each stage ends with a file and your OK, then a handoff, so the next session starts fresh from the decision rather than from a long chat. A good harness makes this the default: the gates and skills ask the right question at the right time, checks and reviewers (grader, ui-critic) push back early, and anything that changes direction gets surfaced as a choice for you instead of being quietly coded around. Small, reversible changes take a fast lane and skip the early stages.
+Each stage ends with a file and your OK, then a handoff, so the next session starts fresh from the decision rather than from a long chat. A good harness makes this the default: the gates and skills ask the right question at the right time, checks and reviewers (grader, ui-critic) push back early, and anything that changes direction gets surfaced as a choice for you instead of being quietly coded around. Most changes are small and take the fast lane instead: build, checks, PR. The stages are for a new screen or flow, a new interface, or work that spans sessions.
 
 ## Quick start
 
