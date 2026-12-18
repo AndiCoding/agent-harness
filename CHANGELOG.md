@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.1
 
 ### New
 - `.agents/bin/cost [branch-or-issue]`: lists Claude Code sessions with their estimated cost and API time, and sums them, so a change to the harness can be compared before and after on real tasks. The status line saves each session's figures to `.agents/work/.cost/` (Claude Code's own list-price estimate; other clients are not recorded). A session counts for the branch it was last on.
