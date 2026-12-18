@@ -46,7 +46,7 @@ Installing into a repo with its own setup is safe. Anything that exists and diff
 
 ## Upgrade and uninstall
 
-Run `init` again. With the same version it does nothing; with an older one it waits for `--upgrade`, then updates the harness files and writes `.new` for the ones that are yours. It refuses to downgrade.
+Run `init --upgrade`; the [README](../README.md#upgrade) has the steps and what is kept or overwritten. Without `--upgrade`, `init` stops at `UPGRADE_AVAILABLE` when the project has an older version number. When the version number is the same, it still updates any harness files that differ. It refuses to downgrade.
 
 To remove it: `git config --unset core.hooksPath`, delete `.agents/`, `.claude/skills` and `.claude/agents`, and take the harness parts out of `AGENTS.md`, `CLAUDE.md`, `.claude/settings.json`, `.gemini/settings.json`, `.codex/hooks.json` and `.github/workflows/`.
 
@@ -58,7 +58,7 @@ On first install, `.agents/bin/detect --apply` reads the build files in the repo
 
 It also writes `.github/dependabot.yml`: one grouped pull request per ecosystem per week (GitHub Actions plus each detected stack), with Conventional Commit titles such as `build(deps): ...`. Dependabot only opens update PRs; it does not comment on yours. If you already have a config, yours stays and the generated one is written beside it as `.new`.
 
-To add a command, draft it in `.agents/bin/playground/`, give it the three header lines (`# usage:`, `# output:`, `# verify:`), end it with a `STATUS:` line, add its codes to a skill table, write a test in `.agents/tests/`, and move it to `.agents/bin/`. CI runs `selftest` on every PR, so a script can't quietly break.
+To add a command, draft it in `.agents/bin/playground/`, give it the three header lines (`# usage:`, `# output:`, `# verify:`), end it with a `STATUS:` line, add its codes to a skill table, write a test in `.agents/tests/`, and move it to `.agents/bin/`. Run `.agents/bin/selftest` after changing a script or hook. This template repo runs it in CI on every PR. Projects don't run it on push or in CI by default, because it tests the harness and not your code; to turn it on, add `"harness": {"stage": "commit", "os": "any", "cmd": ".agents/bin/selftest"}` to `checks`. If you installed an earlier version, delete that entry to stop running it.
 
 ## MCP servers
 

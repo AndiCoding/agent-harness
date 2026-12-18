@@ -9,14 +9,15 @@ for s in "gradle:build.gradle.kts" "gradle:gradlew" "npm:package.json" "python:p
 done
 mk x; mkdir -p "$T/x/ios/App.xcodeproj/project.xcworkspace"; check "xcode nested once" "stack xcode ios/App.xcodeproj" "$("$D" "$T/x" | head -n1)"
 mk a; touch "$T/a/gradlew" "$T/a/go.mod" "$T/a/pnpm-lock.yaml"; echo '{"scripts":{"test":"echo \"Error: no test specified\" && exit 1","lint":"eslint ."}}' > "$T/a/package.json"
+J="$T/a/.agents/harness.json"
+jq '.checks.own = {stage:"commit",os:"any",cmd:"./own"}' "$J" > "$J.t" && mv "$J.t" "$J"
 out=$("$D" --apply "$T/a")
 check "apply status" "STATUS: OK gradle npm go" "$(printf '%s' "$out" | tail -n1)"
-J="$T/a/.agents/harness.json"
 check "gradle cmd" "./gradlew -q check" "$(jq -r '.checks["gradle-check"].cmd' "$J")"
 check "pnpm lint" "pnpm run lint --silent" "$(jq -r '.checks["npm-lint"].cmd' "$J")"
 check "default npm test skipped" "null" "$(jq -r '.checks["npm-test"]' "$J")"
 check "go test stage" "commit" "$(jq -r '.checks["go-test"].stage' "$J")"
-check "harness check kept" ".agents/bin/selftest" "$(jq -r '.checks.harness.cmd' "$J")"
+check "own check kept" "./own" "$(jq -r '.checks.own.cmd' "$J")"
 jq '.checks["go-test"].cmd = "mine"' "$J" > "$J.t" && mv "$J.t" "$J"
 check "apply again adds nothing" "0" "$("$D" --apply "$T/a" | grep -c '^added')"
 check "never overwrites" "mine" "$(jq -r '.checks["go-test"].cmd' "$J")"

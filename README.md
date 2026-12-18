@@ -15,6 +15,29 @@ It asks for an install mode and the agents you use (or name them: `init claude c
 
 Pick **committed** (the default) if you also run agents in the cloud, like Claude Code on the web: the harness travels with the repo, so cloud sessions get the same rules, hooks and scripts. With **ignore** the harness stays on your machine only, so cloud sessions run without it and you need to run the agents locally.
 
+## Upgrade
+
+To bring the latest harness into a project that already has it, run this in the project:
+
+```sh
+npx github:AndiCoding/agent-harness init --upgrade --dry-run   # preview, changes nothing
+npx github:AndiCoding/agent-harness init --upgrade
+```
+
+| Files | What happens |
+|---|---|
+| Your code, and scripts you added | Untouched |
+| `AGENTS.md`, `CLAUDE.md`, agent settings, `.agents/harness.json`, `board.md`, `mcp.json`, CI workflows | Yours stay. If the harness version differs, it is saved next to yours as `<file>.new` |
+| Harness scripts, hooks, skills, subagents and tests | **Overwritten**, including your edits. Make those changes in this repo instead |
+
+Then:
+
+1. Merge what you want from each `.new` file and delete it. They are gitignored, so `git status` won't list them; the upgrade output does.
+2. Commit the upgrade to your main branch through a PR.
+3. For work already in progress, run `.agents/bin/git-task sync` on each open branch to rebase it onto the new main.
+
+Upgrading from a version that ran the harness self-tests on every push? Delete the `harness` entry under `checks` in `.agents/harness.json` to stop that.
+
 ## Agents
 
 | Agent | Start | Gets |

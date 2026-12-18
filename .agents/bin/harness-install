@@ -47,7 +47,7 @@ BEGIN_M="# >>> agent-harness (ignore mode)"; END_M="# <<< agent-harness"
 do_() { [ $dry = no ] && "$@"; return 0; }
 
 n=0; newc=0; created_root=""
-files=$(cd "$SRC" && { ls AGENTS.md CLAUDE.md .claude/settings.json .gemini/settings.json .codex/hooks.json; find .agents .github docs/decisions -type f ! -path '.agents/work/*' ! -name CODEOWNERS ! -name dependabot.yml ! -name '.DS_Store' ! -name MODE ! -name CLIENTS; } | sort -u)
+files=$(cd "$SRC" && { ls AGENTS.md CLAUDE.md .claude/settings.json .gemini/settings.json .codex/hooks.json; find .agents .github docs/decisions -type f ! -path '.agents/work/*' ! -name CODEOWNERS ! -name dependabot.yml ! -path .github/workflows/selftest.yml ! -name '.DS_Store' ! -name MODE ! -name CLIENTS; } | sort -u)
 for f in $files; do
   d="$f"
   s=$(shim_of "$f"); [ -n "$s" ] && ! uses "$s" && continue

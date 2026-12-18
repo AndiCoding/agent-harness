@@ -1,0 +1,16 @@
+# Template repo only (harness-install skips this file): tests the harness itself, so projects don't have to.
+name: selftest
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+
+jobs:
+  selftest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: .agents/bin/selftest
