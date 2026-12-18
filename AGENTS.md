@@ -83,7 +83,7 @@ Local cache `.agents/work/board.md` (≤ 20 lines, related issues only, refreshe
 - After the PR merges: closing comment on the board issue (after a yes), then delete the task's files (`.agents/bin/work-gc`).
 
 ## Harness map
-- Commands: `.agents/bin/help` (check, lint, selftest, detect, triage, gate-check, git-task, board-cache, repeats, work-gc, package); drafts in `.agents/bin/playground/`
+- Commands: `.agents/bin/help` (check, lint, selftest, detect, triage, gate-check, git-task, board-cache, repeats, cost, work-gc, package); drafts in `.agents/bin/playground/`
 - Config read by hooks and scripts: `.agents/harness.json` (checks, command policy, formatters) · MCP catalog: `.agents/mcp.json`
 - Skills: `.agents/skills/` · Agents: `.agents/agents/` · Claude hooks: `.agents/hooks/` · Git hooks: `.agents/githooks/`
 - Templates (handoff, PR body, agent report, design brief): `.agents/templates/` · Designs: `docs/design/` (templates in `.agents/templates/design/`) · Diagrams: `docs/architecture/` · Board: `.agents/board.md` · Task state: `.agents/work/` · Decisions: `docs/decisions/`

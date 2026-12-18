@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # usage: Claude Code statusLine command (reads session JSON on stdin). Needs jq.
-# output: one line: context ring + % · model · branch [· /compact? at 50% · /handoff → /clear at 70%]; also saves the % to .agents/work/.context-pct.
+# output: one line: context ring + % · model · branch [· /compact? at 50% · /handoff → /clear at 70%]; also saves the % to .agents/work/.context-pct and the session's cost so far to .agents/work/.cost/<session>.
 # verify: .agents/tests/test_statusline.sh
 input=$(cat)
 command -v jq >/dev/null 2>&1 || { echo "statusline: install jq"; exit 0; }
@@ -10,6 +10,11 @@ dir=$(printf '%s' "$input" | jq -r '.workspace.project_dir // .workspace.current
 branch=$(git -C "$dir" branch --show-current 2>/dev/null)
 case "$pct" in ''|*[!0-9]*) pct=0 ;; esac
 [ -d "$dir/.agents/work" ] && printf '%s\n' "$pct" > "$dir/.agents/work/.context-pct" 2>/dev/null
+# Per-session cost snapshot for .agents/bin/cost (Claude Code's own estimate; overwritten on every run).
+sid=$(printf '%s' "$input" | jq -r '.session_id // empty' | tr -cd 'A-Za-z0-9_-')
+if [ -n "$sid" ] && [ -d "$dir/.agents/work" ] && mkdir -p "$dir/.agents/work/.cost" 2>/dev/null; then
+  printf '%s' "$input" | jq -r --arg b "${branch:-none}" '[(now | floor), $b, (.model.display_name // "?"), (.cost.total_cost_usd // 0), (.cost.total_duration_ms // 0), (.cost.total_api_duration_ms // 0)] | @tsv' > "$dir/.agents/work/.cost/$sid" 2>/dev/null
+fi
 if   [ "$pct" -lt 20 ]; then ring="○"
 elif [ "$pct" -lt 40 ]; then ring="◔"
 elif [ "$pct" -lt 60 ]; then ring="◑"
