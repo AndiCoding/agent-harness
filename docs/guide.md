@@ -36,6 +36,8 @@ In Claude Code the status line shows how full the context is (`◑ 52% · Opus �
 
 **committed** (the default) puts everything in `.agents/`, with two small links in `.claude/` if you use Claude, all committed, so every clone and teammate gets the same harness. **ignore** is for repos you share but don't want to change, like a work repo: the same files go in but are listed in `.git/info/exclude`, Claude's hooks go in `.claude/settings.local.json`, and no CI files are added, so `git status` stays clean. Worktrees made with `git-task start` get their own copy. **standard** is committed with real copies in `.claude/skills` and `.claude/agents` instead of links, for Windows or tools that don't follow symlinks; setup keeps the copies in sync and lint complains if they drift. You always edit the originals in `.agents/`.
 
+Cloud agents (Claude Code on the web, Codex cloud) start from a fresh clone of the repo, so they only get the harness in **committed** or **standard** mode. In **ignore** mode it exists only on your machine: cloud sessions run without its rules, hooks and scripts, so use it only if you run the agents locally.
+
 Switch later with `npx agent-harness migrate --mode=ignore`, or change agents with `npx agent-harness migrate --agents=claude,codex,gemini`. Adding an agent installs its files; dropping one lists the files you no longer need and leaves deleting them to you. Moving from committed to ignore leaves already-tracked files tracked; the output gives the `git rm --cached` line if you want them out.
 
 ## Existing repos
