@@ -2,6 +2,7 @@
 # command-policy.sh: allow / deny / ask / warn per command.
 . "$(dirname "$0")/lib.sh"; mkrepo
 git add -A >/dev/null; git commit -q -m "chore: init"
+export HOME="$T/home"; mkdir -p "$HOME/.claude" .claude   # the user's own sandbox settings must not change the results
 d() { decision "$(hook command-policy.sh "$(bashcall "$1")")"; }
 check "read-only git"        "allow"     "$(d 'git status')"
 check "pipe of allowed"      "allow"     "$(d 'git log --oneline | head -5')"
@@ -21,6 +22,17 @@ check "substitution"         "ask"  "$(d 'echo $(whoami)')"
 check "gh api write"         "ask"  "$(d 'gh api repos/o/r/issues -X POST -f title=x')"
 check "infra warns"          "warn" "$(d 'terraform plan')"
 check "branch push ok"       "allow"     "$(d 'git push -u origin feat/ABC-1-x')"
+# adhoc "sandbox" (default): asks, unless the Bash sandbox is on with auto-allow; deleting and remote writes always ask.
+check "sandbox off: ad hoc asks"       "ask" "$(d 'curl https://example.com')"
+echo '{"sandbox":{"enabled":true,"autoAllowBashIfSandboxed":true}}' > "$HOME/.claude/settings.json"
+check "sandbox auto-allow: silent"     ""    "$(d 'curl https://example.com')"
+check "sandbox: rm still asks"         "ask" "$(d 'rm notes.txt')"
+check "sandbox: remote write asks"     "ask" "$(d 'gh api repos/o/r/issues -X POST -f title=x')"
+check "sandbox: force push still asks" "ask" "$(d 'git push --force origin feat/ABC-1-x')"
+check "sandbox: allow list unchanged"  "allow" "$(d 'git status')"
+echo '{"sandbox":{"enabled":false}}' > .claude/settings.local.json
+check "project turns sandbox off: asks" "ask" "$(d 'curl https://example.com')"
+rm .claude/settings.local.json "$HOME/.claude/settings.json"
 jq '.policy.adhoc = "deny"' .agents/harness.json > x && mv x .agents/harness.json
 check "adhoc deny mode"      "deny" "$(d 'curl https://example.com')"
 check "no input fails open"  ""     "$(hook command-policy.sh 'not json')"

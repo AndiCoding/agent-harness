@@ -25,5 +25,9 @@ Every `.agents/bin` script ends with `STATUS: <CODE> [detail]`. Act on the code;
 | | STALE / MISSING / TOO_LONG | board-scout `related` |
 | `work-gc` | OK_DRY_RUN `<n>` | show the list, `--apply` after a yes |
 | `repeats` | CANDIDATES `<n>` | propose a script for the top one (playground → verify → promote) |
+| `eval` (costs tokens: only when the user asks, or after a yes) | OK `<n>` passed | report the cost; nothing else to do |
+| | FAILED `<names>` | read `.agents/work/evals/<name>.jsonl`; fix the rule, skill or hook, not the case; rerun that case |
 
 Use `triage --rerun` only to classify. A rerun that passes is FLAKY, not fixed.
+
+CI: no logic in workflow YAML beyond setup and caching; the commit stage stays under ~10 min. Build once, promote the same artifact. Previews deploy automatically; publishing a release needs the user's approval.
