@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # command-policy.sh: allow / deny / ask / warn per command.
 . "$(dirname "$0")/lib.sh"; mkrepo
+git add -A >/dev/null; git commit -q -m "chore: init"
 d() { decision "$(hook command-policy.sh "$(bashcall "$1")")"; }
 check "read-only git"        ""     "$(d 'git status')"
 check "pipe of allowed"      ""     "$(d 'git log --oneline | head -5')"
@@ -38,4 +39,37 @@ check "short command ok" "" "$(w 'git status' "$G" '')"
 jq '.maxCommandLines = 0 | .maxCommandChars = 0' .agents/harness.json > x && mv x .agents/harness.json
 check "limits off" "" "$(w "$long" "$G" '')"
 check "deny keeps priority" "deny" "$(w './gradlew test' - '')"
+# A: harmless commands pass, risky forms ask
+jq ".policy.adhoc = \"ask\"" .agents/harness.json > x && mv x .agents/harness.json
+for c in 'mkdir -p out' 'printf x' 'test -f a' 'true' 'stat a' 'basename a/b' 'dirname a/b' 'realpath .' 'date' 'du -sh .' 'tree' 'shasum a' 'command -v git' \
+         'find . -name "*.kt"' "sed -n '1,5p' f" "sed -E 's/a/b/' f" 'cat a > out.txt' 'cat a > /tmp/x' 'cat a 2>&1' 'cat a > /dev/null'; do
+  check "allow: $c" "" "$(d "$c")"
+done
+for c in 'find . -exec rm {} \;' 'find . -delete' 'find . -fprint o' 'find . -ok ls {} \;' "sed -i 's/a/b/' f" "sed --in-place s/a/b/ f" "sed -n 'w out' f" "sed 's/a/b/w out' f" "sed 's/a/b/e' f" 'sed -f s.sed f' \
+         'rm file' 'python3 x.py' 'node x.js' 'awk 1 f' 'xargs ls' 'tee f' 'env ls' 'curl https://x' \
+         'cat a > /etc/hosts' 'cat a > ../x' 'cat a > ~/x' 'echo a >> "$HOME/x"'; do
+  check "ask: $c" "ask" "$(d "$c")"
+done
+check "quoted > ignored" "" "$(d 'grep "a>b" f')"
+# destructive git asks; plain forms run
+for c in 'git restore f' 'git restore --worktree f' 'git restore --staged --worktree f' 'git checkout -- f' 'git checkout -f main' 'git checkout HEAD f' 'git checkout .' 'git switch --discard-changes main' 'git switch -f main' \
+         'git stash drop' 'git stash clear' 'git branch -D x' 'git push --delete origin x' 'git push origin :x' 'git worktree remove ../w'; do
+  check "git asks: $c" "ask" "$(d "$c")"
+done
+for c in 'git restore --staged f' 'git checkout main' 'git checkout feat/x' 'git checkout -b feat/y' 'git checkout -b feat/y main' 'git switch main' 'git switch -c feat/z' 'git stash' 'git stash pop' 'git branch -d x' 'git branch feat/q' 'git commit -m x' 'git push -u origin feat/ABC-1-x' 'git worktree list'; do
+  check "git runs: $c" "" "$(d "$c")"
+done
+for c in '.agents/bin/git-task pr "feat: x"' '.agents/bin/work-gc --apply' '.agents/bin/install-statusline --apply' '.agents/bin/harness-install /tmp/x' '.agents/bin/detect --apply'; do
+  check "script asks: $c" "ask" "$(d "$c")"
+done
+check "script safe form runs" "" "$(d '.agents/bin/work-gc')"
+# wording the owner reads
+m() { printf '%s' "$(hook command-policy.sh "$(bashcall "$1")")" | jq -r '.hookSpecificOutput.permissionDecisionReason // empty, .systemMessage // empty' 2>/dev/null; }
+contains "known risky" "Asks because \`rm\` deletes files, which cannot be undone." "$(m 'rm a.txt')"
+contains "unknown" "Asks because \`zzztool\` is not on the list of harmless commands." "$(m 'zzztool --x')"
+contains "several parts" "\`python3\` can run any code" "$(m 'rm a && python3 x.py')"
+contains "deny user text" "Blocked \`./gradlew test\` because a harness script already does this" "$(m './gradlew test')"
+printf '#!/bin/sh\n' > .agents/bin/fresh-script; chmod +x .agents/bin/fresh-script
+contains "new script" "is a new script that is not committed yet. Open it to see what it does." "$(m .agents/bin/fresh-script)"
+contains "force push" "can overwrite commits on the remote, which cannot be undone" "$(m 'git push --force origin x')"
 done_

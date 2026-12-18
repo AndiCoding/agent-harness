@@ -14,7 +14,7 @@ Fresh clone or worktree: if `git config core.hooksPath` is not `.agents/githooks
 
 ## Hard rules
 1. **No ad hoc commands.** Use a `.agents/bin/` script when one exists; never retype its command by hand (`.agents/bin/help` lists them).
-   No script yet? Draft it in `.agents/bin/playground/`, make its output deterministic, verify it, promote it, then use it.
+   Big multi-step command with no script yet? Draft it in `.agents/bin/playground/`, make its output deterministic, verify it, promote it. A simple one-off command just asks. The allow lists in `harness.json` prevent accidents; they are not a sandbox, and anything that can discard work or leave the machine always asks.
 2. **Broken script or hook = fix the script.** Re-verify with `.agents/bin/selftest`, commit as `fix(bin): …`. Never work around it with a one-off command.
 3. **New task = hand off, then clear.** When a prompt starts a new task, a gate passes, or the user says they want to clear, reset or continue in a new chat (invoke the handoff skill yourself), run `/handoff` first (status, plan, memories to `.agents/work/<issue>.md`, shown in chat), then suggest `/clear` in one line.
 4. **Done means proven.** Show command output, screenshots or test results. No "should work".
@@ -22,7 +22,7 @@ Fresh clone or worktree: if `git config core.hooksPath` is not `.agents/githooks
 6. **No secrets in files.** Reference env vars or the secret manager by name.
 7. **Selftest is for the harness only.** Run `.agents/bin/selftest` only after you change a file in `.agents/` (scripts, hooks), and show its output. For project work use `check` and `lint`; never suggest selftest otherwise. After an upgrade the user may run it once by hand.
 8. **Scripts have a fixed output contract.** Last line `STATUS: <CODE> [detail]`; exit 0 = OK_*, 1 = needs action, 2 = usage. The matching skill (`git`, `checks`) maps each CODE to the next step: act on it, do not re-reason it.
-9. **Recurring actions become scripts.** When the same kind of command or step comes up a third time (the repeat-check hook says so, `/handoff` lists `.agents/bin/repeats`), suggest a script in one line: playground, verify, promote. Anything that needs no judgment is a script, not an agent call.
+9. **Recurring actions become scripts.** When the same kind of command or step comes up a third time (the repeat-check hook says so, `/handoff` lists `.agents/bin/repeats`), suggest a script in one line: playground, verify, promote. Only big custom (multi-step) commands become scripts; a simple command just asks each time, and a destructive one always asks, also inside a script (`policy.askScripts`). Anything that needs no judgment is a script, not an agent call.
 10. **Never skip a hook or skill.** If one cannot be followed or delegated with your tools, do not carry on alone: stop, tell the user what blocked it, suggest 2-3 fixes. Whenever a hook fired (see `.agents/work/harness-events.log`), say so in your reply and what you did about it.
 
 ## Working rules

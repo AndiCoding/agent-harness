@@ -47,3 +47,28 @@ counter_file() {
 cfg_num() { # jq-path default -> non-negative integer (bad values count as 0 = off)
   v=$(cfg "$1 // $2"); case "$v" in ''|*[!0-9]*) v=0 ;; esac; printf '%s' "$v"
 }
+
+# Harness script gate. script_path <segment> prints the resolved real path of the script the segment runs
+# (symlinks and .. resolved), or nothing when it is not a file under .agents/ of this repo.
+script_path() {
+  w=$(printf '%s' "$1" | sed -E 's/^(bash|sh)[[:space:]]+//' | awk '{print $1}' | tr -d "\"'")
+  w=$(printf '%s' "$w" | sed -e "s#\\\$CLAUDE_PROJECT_DIR#$ROOT#" -e "s#\\\${CLAUDE_PROJECT_DIR}#$ROOT#")
+  case "$w" in /*) ;; *) w="$ROOT/$w" ;; esac
+  rr=$(cd "$ROOT" 2>/dev/null && pwd -P) || return 0
+  i=0
+  while [ -L "$w" ] && [ $i -lt 10 ]; do
+    l=$(readlink "$w"); case "$l" in /*) w="$l" ;; *) w="$(dirname "$w")/$l" ;; esac; i=$((i + 1))
+  done
+  d=$(cd "$(dirname "$w")" 2>/dev/null && pwd -P) || return 0
+  p="$d/$(basename "$w")"
+  case "$p" in "$rr"/.agents/*) printf '%s' "$p" ;; esac
+}
+# script_state <path>: prints "free" (tracked in git and identical to HEAD) or "<draft|new|changed>".
+# Without git or a HEAD the answer is "unchecked". Nothing is ever remembered.
+script_state() {
+  rr=$(cd "$ROOT" && pwd -P); rel=${1#$rr/}
+  git -C "$rr" rev-parse --verify -q HEAD >/dev/null 2>&1 || { echo unchecked; return; }
+  if ! git -C "$rr" ls-files --error-unmatch -- "$rel" >/dev/null 2>&1; then
+    case "$rel" in .agents/bin/playground/*) echo draft ;; *) echo new ;; esac; return; fi
+  git -C "$rr" diff --quiet HEAD -- "$rel" 2>/dev/null && echo free || echo changed
+}

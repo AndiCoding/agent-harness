@@ -17,13 +17,43 @@ segments=$(printf '%s\n' "$cmd" | awk -v sq="'" '
       buf = buf c } }
   END { if (buf != "") print buf }')
 
-deny=""; ask=""; warnmsg=""; adhoc=""
+redir=""; deny=""; ask=""; warnmsg=""; adhoc=""
 case "$cmd" in *'$('*|*'`'*) adhoc="command substitution" ;; esac
 
 starts() { # segment prefix -> 0 if segment is prefix or starts with "prefix "
   case "$1" in "$2"|"$2 "*) return 0 ;; esac; return 1
 }
 
+# git commands that can discard work or delete things: ask every time, whatever the allow list says.
+git_destructive() { # segment -> label, empty when fine
+  set -- $1; [ "$1" = git ] || return 0; shift
+  while [ "${1#-}" != "$1" ] && [ -n "$1" ]; do shift; done   # git -C dir etc. are not used by agents; plain flags only
+  sub=${1:-}; [ -n "$sub" ] && shift; flags=" $* "; pos=0; skip=0
+  for a in "$@"; do
+    [ $skip -eq 1 ] && { skip=0; continue; }
+    case "$a" in -b|-B|-c|-C) skip=1 ;; -*) ;; *) pos=$((pos + 1)) ;; esac
+  done
+  case "$sub" in
+    restore) case "$flags" in *" --staged "*|*" -S "*) case "$flags" in *" --worktree "*|*" -W "*) echo "git restore of working files" ;; esac ;; *) echo "git restore of working files" ;; esac ;;
+    checkout) case "$flags" in *" -f "*|*" --force "*|*" -- "*|*" . "*) echo "git checkout that overwrites files" ;; *) [ $pos -gt 1 ] && echo "git checkout of a path" ;; esac ;;
+    switch) case "$flags" in *" --discard-changes "*|*" -f "*|*" --force "*) echo "git switch that discards changes" ;; esac ;;
+    stash) case "${1:-}" in drop|clear) echo "git stash $1" ;; esac ;;
+    branch) case "$flags" in *" -D "*|*" --delete --force "*|*" -d -f "*) echo "git branch -D" ;; esac ;;
+    push) case "$flags" in *" --delete "*|*" -d "*) echo "git push --delete" ;; *) for a in "$@"; do case "$a" in :?*) echo "git push :branch (deletes remote branch)"; break ;; esac; done ;; esac ;;
+    worktree) [ "${1:-}" = remove ] && echo "git worktree remove" ;;
+  esac
+}
+
+# Output redirects: outside the repo, .agents/work and the temp dir ask .
+tmpd="${TMPDIR:-/tmp}"; rr=$(cd "$ROOT" 2>/dev/null && pwd -P)
+for t in $(printf '%s' "$cmd" | sed -E -e "s/(>>?[[:space:]]*)\"([^\"]*)\"/\1\2/g" -e "s/(>>?[[:space:]]*)'([^']*)'/\1\2/g" -e 's/"[^"]*"//g' -e "s/'[^']*'//g" | grep -Eo '[0-9]*>>?[[:space:]]*[^[:space:];&|<>]+' | sed -E 's/^[0-9]*>>?[[:space:]]*//'); do
+  case "$t" in
+    /dev/null|/dev/stderr|/dev/stdout|\&*) continue ;;
+    *..*|'$'*|'~'*|'`'*) redir="${redir:+$redir, }$t"; continue ;;
+    /*) case "$t" in "$ROOT"/*|"$rr"/*|"$tmpd"/*|/tmp/*|/private/tmp/*) ;; *) redir="${redir:+$redir, }$t" ;; esac ;;
+  esac
+done
+[ -n "$redir" ] && ask="$ask it writes output to $redir, outside the repo and the temp folder;"
 while IFS= read -r seg; do
   # trim, drop env assignments and sudo
   seg=$(printf '%s' "$seg" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' \
@@ -32,28 +62,53 @@ while IFS= read -r seg; do
 
   # Harness scripts pass (playground drafts too), except the ones listed as one-way doors.
   if printf '%s' "$seg" | grep -Eq '^((bash|sh)[[:space:]]+)?(\./|"?\$\{?CLAUDE_PROJECT_DIR\}?"?/|'"$ROOT"'/)?\.agents/(bin|hooks|githooks|setup|statusline)'; then
+    sp=$(script_path "$seg")
+    if [ -z "$sp" ]; then adhoc="${adhoc:+$adhoc, }script outside .agents/"; continue; fi
+    st=$(script_state "$sp")
+    case "$st" in
+      free) ;;
+      *) rel=${sp#"$(cd "$ROOT" && pwd -P)"/}
+         case "$st" in
+           draft) w="a draft in the playground folder" ;; new) w="a new script that is not committed yet" ;;
+           changed) w="different from the committed version" ;; *) w="a script git cannot confirm is committed" ;; esac
+         ask="$ask \`$rel\` is $w. Open it to see what it does;" ;;
+    esac
     rest=$(printf '%s' "$seg" | sed 's#^.*\.agents/bin/##')
     a=$(cfg '.policy.askScripts[]?' | while IFS= read -r p; do starts "$rest" "$p" && { printf '%s' "$p"; break; }; done)
-    [ -n "$a" ] && ask="$ask $a;"
+    if [ -n "$a" ]; then
+      case "$a" in
+        "git-task merge") w="merges the pull request on GitHub, which cannot be undone" ;;
+        "git-task finish") w="removes the finished branch and its worktree" ;;
+        "git-task pr") w="pushes the branch and opens a pull request on GitHub" ;;
+        "work-gc --apply") w="deletes leftover task files" ;;
+        "install-statusline --apply") w="changes your user-level Claude Code settings" ;;
+        "harness-install") w="writes harness files into another repository" ;;
+        "detect --apply") w="edits harness.json" ;;
+        *) w="is listed in policy.askScripts as a command that can change things outside this session" ;;
+      esac
+      ask="$ask \`$a\` $w;"
+    fi
     continue
   fi
 
+  gd=$(git_destructive "$seg")
+  if [ -n "$gd" ]; then ask="$ask \`$gd\` can discard work or delete things, and git may not be able to bring it back;"; continue; fi
   # Destructive one-way doors: ask.
   if printf '%s' "$seg" | grep -Eq '^git[[:space:]]+push([[:space:]].*)?[[:space:]](-f|--force|--force-with-lease)([[:space:]=]|$)'; then
-    ask="$ask force push;"; continue; fi
+    ask="$ask a force push can overwrite commits on the remote, which cannot be undone;"; continue; fi
   if printf '%s' "$seg" | grep -Eq '^git[[:space:]]+push([[:space:]].*)?[[:space:]](HEAD:)?(main|master)([[:space:]]|$)'; then
-    ask="$ask push to main;"; continue; fi
+    ask="$ask this pushes straight to main, which skips the pull request;"; continue; fi
   if printf '%s' "$seg" | grep -Eq '^git[[:space:]]+(reset[[:space:]].*--hard|clean[[:space:]].*-[a-zA-Z]*f)'; then
-    ask="$ask discards local changes;"; continue; fi
+    ask="$ask it throws away local changes, which cannot be undone;"; continue; fi
   if printf '%s' "$seg" | grep -Eq '^rm[[:space:]]+(-[a-zA-Z]*[rR]|--recursive)' && \
      printf '%s' "$seg" | grep -Eq '[[:space:]](/|~|\.\.|\$HOME|"/|"~)'; then
-    ask="$ask recursive delete outside the repo;"; continue; fi
+    ask="$ask \`rm -r\` deletes files outside the repo, which cannot be undone;"; continue; fi
 
   # Raw command that a script already wraps: deny, point to the script.
   hit=$(cfg '.policy.covered[]? | "\(.pattern)\t\(.use)"' | while IFS="$(printf '\t')" read -r pat use; do
           printf '%s' "$seg" | grep -Eq -- "$pat" && { printf '%s' "$use"; break; }
         done)
-  if [ -n "$hit" ]; then deny="Use $hit instead of '$seg'. If that script is broken, fix it and run .agents/bin/selftest; never work around it."; continue; fi
+  if [ -n "$hit" ]; then deny="Use $hit instead of '$seg'. If that script is broken, fix it and run .agents/bin/selftest; never work around it."; denyuser="Blocked \`$seg\` because a harness script already does this. The agent will use $hit instead."; continue; fi
 
   # Infra / deploy: warn only.
   w=$(cfg '.policy.warn[]?' | while IFS= read -r p; do starts "$seg" "$p" && { printf '%s' "$p"; break; }; done)
@@ -63,6 +118,13 @@ while IFS= read -r seg; do
   if starts "$seg" "gh api" && printf '%s' "$seg" | grep -Eq '[[:space:]](-X|--method)[[:space:]]*(POST|PUT|PATCH|DELETE)|[[:space:]](-f|-F|--field|--raw-field|--input)[[:space:]]'; then
     adhoc="${adhoc:+$adhoc, }gh api write"; continue; fi
 
+  # find and sed pass only in their read-only forms; anything unclear asks.
+  if starts "$seg" find; then
+    printf '%s' "$seg" | grep -Eq '[[:space:]]-(exec|execdir|ok|okdir|delete|fprint[a-z0-9]*|fls)([[:space:]]|$)' && adhoc="${adhoc:+$adhoc, }find that runs or deletes" ; continue; fi
+  if starts "$seg" sed; then
+    if printf '%s' "$seg" | grep -Eq '[[:space:]](-[a-zA-Z]*i[a-zA-Z]*|--in-place[^[:space:]]*|-f|--file[^[:space:]]*)([[:space:]=]|$)|(^|[;{}[:space:]'"'"'"])[0-9,$]*[wWe]([[:space:]]|$|[^a-zA-Z])|/[0-9gpiIm]*[we]([[:space:];}'"'"'"]|$)'; then
+      adhoc="${adhoc:+$adhoc, }sed that may write or run"; fi
+    continue; fi
   ok=$(cfg '.policy.allow[]?' | while IFS= read -r p; do starts "$seg" "$p" && { echo y; break; }; done)
   [ -n "$ok" ] && continue
   adhoc="${adhoc:+$adhoc, }${seg%% *}"
@@ -70,8 +132,31 @@ done <<SEGS
 $segments
 SEGS
 
-if [ -n "$deny" ]; then pre_decide deny "$deny"; exit 0; fi
-if [ -n "$ask" ]; then pre_decide ask "One-way door:$ask confirm before running."; exit 0; fi
+# Plain-words reason for each ad hoc part; "unknown" ones get one generic sentence.
+adhoc_why=""
+if [ -n "$adhoc" ]; then
+  oldifs=$IFS; IFS='
+'
+  for a in $(printf '%s' "$adhoc" | sed 's/, /\
+/g'); do
+    case "$a" in
+      rm) w="\`rm\` deletes files, which cannot be undone" ;;
+      python|python3|node|ruby|perl|bash|sh|awk) w="\`$a\` can run any code, so the harness cannot tell what it does. Check the description" ;;
+      curl|wget) w="\`$a\` can send data off this machine or download files" ;;
+      xargs|tee|env) w="\`$a\` can run or overwrite anything, so the harness cannot tell what it does" ;;
+      "command substitution") w="\`\$(...)\` or backticks run another command inside this one" ;;
+      "gh api write") w="this \`gh api\` call changes something on GitHub" ;;
+      "script outside .agents/") w="it runs a script that is not part of the harness" ;;
+      "find that runs or deletes") w="this \`find\` can run commands or delete files" ;;
+      "sed that may write or run") w="this \`sed\` may write files or run commands" ;;
+      *) w="\`$a\` is not on the list of harmless commands" ;;
+    esac
+    adhoc_why="$adhoc_why $w;"
+  done
+  IFS=$oldifs
+fi
+if [ -n "$deny" ]; then pre_decide deny "$deny" "$denyuser"; exit 0; fi
+if [ -n "$ask" ]; then a=${ask# }; a="${a%;}${adhoc_why:+;${adhoc_why%;}}"; pre_decide ask "Asks because $a."; exit 0; fi
 # Readable approval prompts. Only presence and length can be checked here, not whether the description is good.
 lines=$(printf '%s\n' "$cmd" | wc -l | tr -d ' '); maxl=$(cfg_num .maxCommandLines 10); maxc=$(cfg_num .maxCommandChars 600)
 if { [ "$maxl" -gt 0 ] && [ "$lines" -gt "$maxl" ]; } || { [ "$maxc" -gt 0 ] && [ "${#cmd}" -gt "$maxc" ]; }; then
@@ -85,9 +170,9 @@ if [ "$(printf '%s' "$desc" | wc -w | tr -d ' ')" -lt 4 ]; then
 fi
 if [ -n "$adhoc" ]; then
   mode=$(cfg '.policy.adhoc // "ask"')
-  msg="Ad hoc command ($adhoc) with no .agents/bin script. Draft one in .agents/bin/playground/, verify it, promote it, or approve once. See .agents/bin/help."
+  msg="Asks because ${adhoc_why# }"; msg="${msg%;}."
   case "$mode" in
-    deny) pre_decide deny "$msg" ;;
+    deny) pre_decide deny "Ad hoc command ($adhoc) with no .agents/bin script. Draft one in .agents/bin/playground/ if it is multi-step, verify it, promote it." "Blocked an ad hoc command because the policy is set to deny them; the agent will use a harness script." ;;
     allow) : ;;
     *) pre_decide ask "$msg" ;;
   esac

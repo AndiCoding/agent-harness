@@ -11,11 +11,11 @@ Order: save first, ask second, so nothing is lost if the user clears early.
 1. Find the issue id: branch `<type>/<ISSUE>-slug`, else `.agents/work/current`, else ask.
 2. Overwrite `.agents/work/<issue>.md` from `.agents/templates/handoff.md` (same headings, same order).
 3. Move conclusions out of `.agents/work/scratch/<issue>/` into this file or the plan. Delete scratch files that only held findings.
-4. Run `.agents/bin/repeats`. On CANDIDATES, add one line under Memories: "script candidate: <command>", and suggest it to the user.
+4. Run `.agents/bin/repeats` and list `.agents/bin/playground/`. On CANDIDATES or drafts, add one line under Memories: "script candidate: <kind>", and offer it in the picker (step 7).
 4b. If `.agents/work/harness-events.log` has lines, add a `## Harness gaps` section at the end (max 4 lines): what was blocked or could not be followed (hook, tool, numbers) and a suggested fix each. Omit it when there are no events. Count it in the 30 lines.
 5. Print the file in chat so the user sees what carries over.
 6. Lasting facts go to AGENTS.md or memory, not here. Feedback on how agents work goes to the harness repo (a change proposal), not local memory; if it cannot change now, list it under Harness gaps.
-7. Carry-over picker: only if at least 2 items are worth a decision (open choices, unapplied findings, harness gaps, optional follow-ups), ask ONE AskUserQuestion with multiSelect true and 2-4 short options, most important first. Do not add "Other"; the tool does. Clients without AskUserQuestion: print a numbered list and accept numbers or free text. With fewer than 2 items, skip it.
+7. Carry-over picker. Candidates include script promotions: `.agents/bin/repeats` output and unpromoted drafts in `.agents/bin/playground/`; picking one means verify, move to `.agents/bin/`, add a test, run selftest. Ask only if at least 2 items are worth a decision (open choices, unapplied findings, harness gaps, optional follow-ups), ask ONE AskUserQuestion with multiSelect true and 2-4 short options, most important first. Do not add "Other"; the tool does. Clients without AskUserQuestion: print a numbered list and accept numbers or free text. With fewer than 2 items, skip it.
 8. Put the picks (and free text) at the top of the Plan; unticked ones go on one "Parked:" line, never dropped. Re-print the file.
 9. If background agents or unpushed/uncommitted work would be affected, say so. End with one line: the file path and that it is safe to run /clear (you cannot run it). After clearing, the session-context hook loads this file.
 
