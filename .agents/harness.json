@@ -1,5 +1,5 @@
 {
-  "_comment": "The one place for project values. Hooks and .agents/bin scripts read it with jq. Edit freely; run .agents/bin/selftest after.",
+  "_comment": "The one place for project values. Hooks and .agents/bin scripts read it with jq. Edit freely; run .agents/bin/lint after.",
   "project": "<PROJECT NAME>",
   "checks": {
     "_comment": "name -> {stage, os, cmd}. stage: lint | commit | platform | acceptance | release. os: any | macos | linux | windows. cmd runs from the repo root. Run: .agents/bin/check <name> or --stage <stage>."
