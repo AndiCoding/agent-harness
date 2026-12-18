@@ -4,6 +4,20 @@
 
 Agents start every session from zero, so you repeat yourself, they improvise shell pipelines, and decisions get lost. This puts the rules in the repo instead: one `AGENTS.md` every agent reads, verified scripts that end in a fixed `STATUS` code, hooks that block what you never want, and small gates with a handoff between them. Each job goes to the right model: Haiku for lookups and mechanical work, Sonnet for building, Opus only for architecture and review, so you don't pay top-tier prices for grep. It works with any project, new or already under way.
 
+## Discover the path before you build it
+
+Prompting until something works sends you down a street, and you only find out it was the wrong one after the code exists. The harness works in short stages instead, like agile iterations: each one makes the cheapest artifact that can prove you wrong, and you decide whether to go on before more is spent.
+
+| Stage | What you get | What it settles |
+|---|---|---|
+| Intake | a one-page brief | the actual problem, users and non-goals |
+| Options | 2–3 approaches with trade-offs | which path to take, and what stays open |
+| Cheap artifact | a mockup, a flow or interface stubs | whether the shape is right, before any real code |
+| Plan | tasks with files and a verify command | what "done" means for each step |
+| Build, verify, ship | code, test evidence, a PR | that it works, shown, not claimed |
+
+Each stage ends with a file and your OK, then a handoff, so the next session starts fresh from the decision rather than from a long chat. A good harness makes this the default: the gates and skills ask the right question at the right time, checks and reviewers (grader, ui-critic) push back early, and anything that changes direction gets surfaced as a choice for you instead of being quietly coded around. Small, reversible changes take a fast lane and skip the early stages.
+
 ## Quick start
 
 ```sh
@@ -56,6 +70,8 @@ Git hooks and CI back up every agent.
 - `.agents/hooks/` and `.agents/githooks/`: guards for agents and for git
 - `.agents/agents/` and `.agents/skills/`: subagents with fixed verdicts, and skills
 - `.agents/harness.json`: the one config file
+
+UI work starts with `/design`: a short brief and a mockup, reviewed by the ui-critic before any code.
 
 For day-to-day work agents use `check` and `lint`. `selftest` only tests the harness itself: you can skip it, or run it once by hand after an upgrade.
 
