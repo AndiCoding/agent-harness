@@ -10,4 +10,9 @@ check    "handoff cmd"  ""                 "$(p '/handoff')"
 check    "plain prompt" ""                 "$(p 'rename the variable')"
 echo 45 > .agents/work/.context-pct
 contains "context high" "context is at 45%" "$(p 'rename the variable')"
+rm -f .agents/work/.context-pct
+contains "clear chat"   "handoff skill" "$(p 'I want to clear the chat')"
+contains "fresh chat"   "handoff skill" "$(p "let's continue in a new chat")"
+check    "clear cache"  ""   "$(p 'clear the cache before the build')"
+check    "text clear"   ""   "$(p 'make the text clear')"
 done_

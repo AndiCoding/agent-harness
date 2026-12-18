@@ -16,7 +16,7 @@ Fresh clone or worktree: if `git config core.hooksPath` is not `.agents/githooks
 1. **No ad hoc commands.** Use a `.agents/bin/` script when one exists; never retype its command by hand (`.agents/bin/help` lists them).
    No script yet? Draft it in `.agents/bin/playground/`, make its output deterministic, verify it, promote it, then use it.
 2. **Broken script or hook = fix the script.** Re-verify with `.agents/bin/selftest`, commit as `fix(bin): …`. Never work around it with a one-off command.
-3. **New task = hand off, then clear.** When a prompt starts a new task or a gate passes, run `/handoff` first (status, plan, memories to `.agents/work/<issue>.md`, shown in chat), then suggest `/clear` in one line.
+3. **New task = hand off, then clear.** When a prompt starts a new task, a gate passes, or the user says they want to clear, reset or continue in a new chat (invoke the handoff skill yourself), run `/handoff` first (status, plan, memories to `.agents/work/<issue>.md`, shown in chat), then suggest `/clear` in one line.
 4. **Done means proven.** Show command output, screenshots or test results. No "should work".
 5. **Ask before one-way doors:** force push, push to main, deleting data, publishing a release, writing to the board, anything that leaves the repo. Two-way doors (branches, PRs, local edits) just go.
 6. **No secrets in files.** Reference env vars or the secret manager by name.
