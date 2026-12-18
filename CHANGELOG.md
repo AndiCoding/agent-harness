@@ -9,6 +9,9 @@
 - **Delegation limits.** The lead gets a warning after 15 calls, 40 KB of tool output, or one result over 15 KB, and is stopped at 80 KB until it delegates to an agent or reports to you. Adjust: `nudgeAfter`, `nudgeKB`, `nudgeResultKB`, `stopAfter`, `stopKB` (0 = off).
 - **Handoff asks what to take along.** Say "I want to clear this chat and continue after"; the agent saves first, then offers a picker. You still type `/clear`.
 - `scout` and `board-scout` can use MCP connectors, read-only (a hook denies write actions).
+- **Fewer prompts.** Commands that pass every check are approved outright, so Claude Code no longer prompts for them; file work and clean draft or scratch scripts confined to `.agents/work/` and `.agents/bin/playground/` run without asking (edits there too). Playground drafts that use network, git push/reset, `rm -r`, `sudo` or paths outside the repo still ask. Adjust: `policy.autoAllow` (`off` restores Claude Code's own prompts).
+- **Designs and diagrams live in the repo.** Mockups, briefs and design decisions go in `docs/design/` (README with reading rules and a mockup index, `decisions.md`, nested `CLAUDE.md`), architecture diagrams beside the architecture docs (`docs/architecture/` by default, Mermaid first). A published artifact is only a copy: `gate-check` 2, 4 and 5 fail on an artifact link with no exported copy in `docs/design/` and on broken relative links in its README or `decisions.md`. The board only gets links to files on main. Adjust: `design.artifactHosts`, `design.ui` in `harness.json`.
+- **Edit files with Edit/Write, not `sed -i`.** AGENTS.md rule; a `sed -i` prompt now points to the Edit tool. Keep Bash calls short so one writing part does not make a whole chain ask.
 
 ### New
 - `repair [--dry-run]` (npx, or `.agents/bin/repair` offline): finds, explains and fixes missing harness files, non-executable scripts, broken `.claude` links and git hooks that are off; reports hooks the settings do not run (a `.new` lands beside your settings) and invalid JSON; lists leftovers of unselected agents. It never overwrites your files, deletes, or changes the installed version. Run it with the version in `.agents/VERSION` (0.5.0 has no tag: use `upgrade` first).
@@ -19,6 +22,7 @@
 - AGENTS.md rule: never skip a hook or skill; stop, report, suggest fixes.
 - AGENTS.md rule: one task per agent. Follow-ups are for corrections to the same work; a new task gets a new agent, and finished parts are delivered as they are ready.
 - Context reminders at 50% and 70%.
+- `gate-check 2` (design gate) and `gate-check artifacts`. Setup creates `docs/design/` files from `.agents/templates/design/` for projects with UI, only when missing; `upgrade` lists artifact links that still need an export.
 
 ### Fixed
 - Harness tests (`agents_select`, `harness_install`) failed in projects without Codex; they now test the clients present, and a new test runs them on client subsets. Upgrading used to overwrite local workarounds in them; none are needed now.

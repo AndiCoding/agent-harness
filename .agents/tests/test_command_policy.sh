@@ -3,13 +3,13 @@
 . "$(dirname "$0")/lib.sh"; mkrepo
 git add -A >/dev/null; git commit -q -m "chore: init"
 d() { decision "$(hook command-policy.sh "$(bashcall "$1")")"; }
-check "read-only git"        ""     "$(d 'git status')"
-check "pipe of allowed"      ""     "$(d 'git log --oneline | head -5')"
-check "env prefix"           ""     "$(d 'LC_ALL=C git diff')"
-check "quoted pipe"          ""     "$(d 'grep "a|b" file')"
-check "harness script"       ""     "$(d '.agents/bin/check harness')"
-check "harness via env path" ""     "$(d '"$CLAUDE_PROJECT_DIR"/.agents/bin/help')"
-check "gh api read"          ""     "$(d 'gh api repos/o/r/pulls')"
+check "read-only git"        "allow"     "$(d 'git status')"
+check "pipe of allowed"      "allow"     "$(d 'git log --oneline | head -5')"
+check "env prefix"           "allow"     "$(d 'LC_ALL=C git diff')"
+check "quoted pipe"          "allow"     "$(d 'grep "a|b" file')"
+check "harness script"       "allow"     "$(d '.agents/bin/check harness')"
+check "harness via env path" "allow"     "$(d '"$CLAUDE_PROJECT_DIR"/.agents/bin/help')"
+check "gh api read"          "allow"     "$(d 'gh api repos/o/r/pulls')"
 check "covered gradle"       "deny" "$(d './gradlew test')"
 check "covered after cd"     "deny" "$(d 'cd app && xcodebuild test')"
 check "force push"           "ask"  "$(d 'git push --force origin feat/x')"
@@ -20,7 +20,7 @@ check "ad hoc"               "ask"  "$(d 'curl https://example.com')"
 check "substitution"         "ask"  "$(d 'echo $(whoami)')"
 check "gh api write"         "ask"  "$(d 'gh api repos/o/r/issues -X POST -f title=x')"
 check "infra warns"          "warn" "$(d 'terraform plan')"
-check "branch push ok"       ""     "$(d 'git push -u origin feat/ABC-1-x')"
+check "branch push ok"       "allow"     "$(d 'git push -u origin feat/ABC-1-x')"
 jq '.policy.adhoc = "deny"' .agents/harness.json > x && mv x .agents/harness.json
 check "adhoc deny mode"      "deny" "$(d 'curl https://example.com')"
 check "no input fails open"  ""     "$(hook command-policy.sh 'not json')"
@@ -30,42 +30,43 @@ G="Show the git state to check the branch"
 check "lead no description"  "deny" "$(w 'git status' - '')"
 check "lead short description" "deny" "$(w 'git status' 'Show status' '')"
 check "subagent no description" "deny" "$(w 'git status' - a1)"
-check "subagent good description" "" "$(w 'git status' "$G" a1)"
-check "lead good description" "" "$(w 'git status' "$G" '')"
+check "subagent good description" "allow" "$(w 'git status' "$G" a1)"
+check "lead good description" "allow" "$(w 'git status' "$G" '')"
 long=$(printf 'echo %s\n' 1 2 3 4 5 6 7 8 9 10 11)
 check "long command denied" "deny" "$(w "$long" "$G" '')"
 check "wide command denied" "deny" "$(w "git log $(head -c 700 /dev/zero | tr '\0' a)" "$G" a1)"
-check "short command ok" "" "$(w 'git status' "$G" '')"
+check "short command ok" "allow" "$(w 'git status' "$G" '')"
 jq '.maxCommandLines = 0 | .maxCommandChars = 0' .agents/harness.json > x && mv x .agents/harness.json
-check "limits off" "" "$(w "$long" "$G" '')"
+check "limits off" "allow" "$(w "$long" "$G" '')"
 check "deny keeps priority" "deny" "$(w './gradlew test' - '')"
 # A: harmless commands pass, risky forms ask
 jq ".policy.adhoc = \"ask\"" .agents/harness.json > x && mv x .agents/harness.json
 for c in 'mkdir -p out' 'printf x' 'test -f a' 'true' 'stat a' 'basename a/b' 'dirname a/b' 'realpath .' 'date' 'du -sh .' 'tree' 'shasum a' 'command -v git' \
-         'find . -name "*.kt"' "sed -n '1,5p' f" "sed -E 's/a/b/' f" 'cat a > out.txt' 'cat a > /tmp/x' 'cat a 2>&1' 'cat a > /dev/null'; do
-  check "allow: $c" "" "$(d "$c")"
+         'find . -name "*.kt"' "sed -n '1,5p' f" "sed -E 's/a/b/' f" 'cat a > /tmp/x' 'cat a 2>&1' 'cat a > /dev/null'; do
+  check "allow: $c" "allow" "$(d "$c")"
 done
 for c in 'find . -exec rm {} \;' 'find . -delete' 'find . -fprint o' 'find . -ok ls {} \;' "sed -i 's/a/b/' f" "sed --in-place s/a/b/ f" "sed -n 'w out' f" "sed 's/a/b/w out' f" "sed 's/a/b/e' f" 'sed -f s.sed f' \
          'rm file' 'python3 x.py' 'node x.js' 'awk 1 f' 'xargs ls' 'tee f' 'env ls' 'curl https://x' \
          'cat a > /etc/hosts' 'cat a > ../x' 'cat a > ~/x' 'echo a >> "$HOME/x"'; do
   check "ask: $c" "ask" "$(d "$c")"
 done
-check "quoted > ignored" "" "$(d 'grep "a>b" f')"
+check "quoted > ignored" "allow" "$(d 'grep "a>b" f')"
 # destructive git asks; plain forms run
 for c in 'git restore f' 'git restore --worktree f' 'git restore --staged --worktree f' 'git checkout -- f' 'git checkout -f main' 'git checkout HEAD f' 'git checkout .' 'git switch --discard-changes main' 'git switch -f main' \
          'git stash drop' 'git stash clear' 'git stash pop' 'git stash apply' 'git branch -D x' 'git push --delete origin x' 'git push origin :x' 'git worktree remove ../w'; do
   check "git asks: $c" "ask" "$(d "$c")"
 done
 for c in 'git restore --staged f' 'git checkout main' 'git checkout feat/x' 'git checkout -b feat/y' 'git checkout -b feat/y main' 'git switch main' 'git switch -c feat/z' 'git stash' 'git branch -d x' 'git branch feat/q' 'git commit -m x' 'git push -u origin feat/ABC-1-x' 'git worktree list'; do
-  check "git runs: $c" "" "$(d "$c")"
+  check "git runs: $c" "allow" "$(d "$c")"
 done
 for c in '.agents/bin/git-task pr "feat: x"' '.agents/bin/work-gc --apply' '.agents/bin/install-statusline --apply' '.agents/bin/harness-install /tmp/x' '.agents/bin/detect --apply'; do
   check "script asks: $c" "ask" "$(d "$c")"
 done
-check "script safe form runs" "" "$(d '.agents/bin/work-gc')"
+check "script safe form runs" "allow" "$(d '.agents/bin/work-gc')"
 # wording the owner reads
 m() { printf '%s' "$(hook command-policy.sh "$(bashcall "$1")")" | jq -r '.hookSpecificOutput.permissionDecisionReason // empty, .systemMessage // empty' 2>/dev/null; }
 contains "known risky" "Asks because \`rm\` deletes files, which cannot be undone." "$(m 'rm a.txt')"
+contains "sed points to Edit" "use the Edit tool instead" "$(m "sed -i 's/a/b/' docs/x.md")"
 contains "unknown" "Asks because \`zzztool\` is not on the list of harmless commands." "$(m 'zzztool --x')"
 contains "several parts" "\`python3\` can run any code" "$(m 'rm a && python3 x.py')"
 contains "deny user text" "Blocked \`./gradlew test\` because a harness script already does this" "$(m './gradlew test')"
@@ -80,11 +81,31 @@ for c in 'git push origin +main' 'git push origin fix/x:main' 'git push origin H
   check "ask: $c" "ask" "$(d "$c")"
 done
 for c in 'ls 2>&1' 'ls &>/dev/null' 'ls >&2' 'ls |& cat' 'LC_ALL=C LANG=C ls' 'NO_COLOR=1 ls' 'gh api repos/o/r' 'gh api -X GET repos/o/r' 'sort a' 'sort -r a' 'date +%s' 'git commit --amend -m x' 'git diff --stat' 'git fetch origin' 'git pull' 'uniq a' 'tree -L 2'; do
-  check "runs: $c" "" "$(d "$c")"
+  check "runs: $c" "allow" "$(d "$c")"
 done
 # order: a long or undescribed command is denied before it can ask
 jq ".maxCommandLines = 10 | .maxCommandChars = 600" .agents/harness.json > x && mv x .agents/harness.json
 check "long with risky part denied" "deny" "$(w "rm a
 $(printf 'echo %s\n' $(seq 1 15))" "$G" '')"
 check "risky without description denied" "deny" "$(w 'rm a.txt' - '')"
+# work areas: file work confined to .agents/work/ or .agents/bin/playground/ runs without a prompt
+jq '.policy.adhoc = "ask"' .agents/harness.json > x && mv x .agents/harness.json
+mkdir -p .agents/work/scratch; printf 'print(1)\n' > .agents/work/scratch/t.py; printf 'curl https://x\n' > .agents/work/scratch/net.sh
+for c in 'rm .agents/work/scratch/x' 'rm -rf .agents/work/scratch/old' "sed -i 's/a/b/' .agents/work/scratch/f" 'mv .agents/work/scratch/a .agents/work/scratch/b' \
+         'cp README.md .agents/work/scratch/r' 'touch .agents/bin/playground/n.sh' 'python3 .agents/work/scratch/t.py' 'echo x > .agents/work/scratch/o' 'echo x > /tmp/o' \
+         "rm $T/repo/.agents/work/scratch/x"; do
+  check "work allow: $c" "allow" "$(d "$c")"
+done
+for c in 'rm src/a' 'rm .agents/work/../src/a' 'mv .agents/work/scratch/a src/a' 'rm .agents/work/scratch/a src/b' 'bash .agents/work/scratch/net.sh' 'rm -rf .agents/work/*' 'git push origin main' 'sudo ls'; do
+  check "work still asks: $c" "ask" "$(d "$c")"
+done
+ln -s /etc/hosts .agents/work/scratch/link
+for c in "sed -i 's/a/b/w /etc/x' .agents/work/scratch/f" "sed -i 's/a/b/e' .agents/work/scratch/f" "sed -i -f s.sed .agents/work/scratch/f" 'tee .agents/work/scratch/link' 'ln -s /etc .agents/work/scratch/e'; do
+  check "work still asks: $c" "ask" "$(d "$c")"
+done
+check "work allow: BSD sed" "allow" "$(d "sed -i '' 's/a/b/g' .agents/work/scratch/f")"
+check "redirect into repo no allow" "" "$(d 'echo x > src.txt')"
+jq '.policy.autoAllow = "off"' .agents/harness.json > x && mv x .agents/harness.json
+check "autoAllow off is silent" "" "$(d 'git status')"
+check "autoAllow off keeps asks" "ask" "$(d 'git push origin main')"
 done_

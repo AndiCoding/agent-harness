@@ -9,6 +9,10 @@
     "padding": 0
   },
   "permissions": {
+    "allow": [
+      "Edit(/.agents/work/**)",
+      "Edit(/.agents/bin/playground/**)"
+    ],
     "deny": [
       "Read(./.env)",
       "Read(./.env.*)",

@@ -6,18 +6,23 @@ description: Design before code. Writes a one-page design brief and the cheapest
 
 Lightweight, not a hard gate: it makes the shape cheap to change before code exists. Skip it for copy tweaks or a change inside one existing screen (fast lane).
 
+The repo is the source of truth. A published artifact is only a copy for viewing: it is often private to one person, so board links to it fail for others and agents cannot compare the build with it. Read `docs/design/README.md` first (missing? copy the three files from `.agents/templates/design/`, never over existing ones).
+
 ## Steps
 1. **Brief.** Copy `.agents/templates/design-brief.md` to `docs/design/<ISSUE>/brief.md` and fill it (≤ 1 page). Ask the user one question at a time for what is missing (skill `intake-qa` style).
 2. **Mockup, cheapest first.** Stop at the first one that answers the open question:
    - ASCII wireframe in the brief (layout, hierarchy, one primary action per screen)
    - flow as a Mermaid diagram in the brief (screens and transitions, including error and empty paths)
    - `docs/design/<ISSUE>/mockup.html`: one file, no CDN or external fonts, system font stack, real copy (no lorem ipsum), light and dark via `prefers-color-scheme`, each state from the brief visible (use `<section id="state-…">`). For native apps, follow HIG or Material 3 in spirit; it is a sketch, not the build.
-   If the agent can publish a private artifact (for example a Claude artifact), it may do so as well and put the link in the brief. The files in `docs/design/` stay the source.
+   A board shared by several issues goes in `docs/design/mockups/<name>.html` with a PNG beside it.
+   User flows (screens and steps) are design and stay here; architecture diagrams go beside the architecture docs (see the `architect` agent).
+   **Artifacts.** Made or changed a mockup as a published artifact? In the same task, export it to `docs/design/`: the exact source files plus a PNG (`mockup.png`). Do not commit the platform's own runtime files (loaders, bundles, its manifest). In the brief, put the link on the same line as the copy: `Artifact: <url> · copy: docs/design/<ISSUE>/mockup.html`. `gate-check 2` fails on an artifact link with no copy and names the file.
 3. **Screenshots.** With a browser MCP (Playwright or Chrome DevTools, see `.agents/bin/detect --mcp`), save light, dark and 200 % text screenshots of the mockup to `.agents/work/scratch/<ISSUE>/design/`. Without one, ask the user to open the file.
 4. **Review.** Brief the `ui-critic` agent (gate 2 mode) with the brief, the mockup and the screenshots. On `FIX`, apply the TOP3 and review once more; after two rounds, show the user whatever is left. `BLOCK` (WCAG or platform fit < 2) goes to the user before anything else.
 5. **Show the user.** Paths, the verdict line, TOP3. The user accepts the shape or asks for changes. That OK closes gate 2.
-6. **Board.** Ask board-scout to `propose` a comment on the issue linking the brief and mockup (paths or PR link). Write it only after the user's yes.
-7. **Hand off.** `/handoff` records the design paths; the build (gate 3–4) references the brief, and gate 5's ui-critic compares the built screens with it.
+6. **Record it.** Add or update the mockup's row in `docs/design/README.md` (picture, issue, status: proposed, chosen, rejected, built). Put each decision in `docs/design/decisions.md` (date, decision, reason, issue; open choices at the top) and link it from the brief instead of repeating it. Never hand-edit an exported mockup: change the original and export again. Run `.agents/bin/gate-check 2`.
+7. **Board.** Links only, to files on the main branch, never copies. When the PR opens, board-scout `pr-impact` proposes them; write them after the merge and the user's yes.
+8. **Hand off.** `/handoff` records the design paths; the build (gate 3–4) references the brief, and gate 5's ui-critic compares the built screens with it.
 
 ## Output
-`docs/design/<ISSUE>/brief.md` and, if made, `docs/design/<ISSUE>/mockup.html`, committed with the feature branch so the PR shows design and code together.
+`docs/design/<ISSUE>/brief.md`, the mockup with its PNG if made, the updated `docs/design/README.md` row and `docs/design/decisions.md`, committed with the feature branch so the PR shows design and code together. Build only from mockups marked chosen.
