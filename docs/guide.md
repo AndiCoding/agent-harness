@@ -46,7 +46,7 @@ Installing into a repo with its own setup is safe. Anything that exists and diff
 
 ## Upgrade and uninstall
 
-Run `init` again. With the same version it does nothing; with an older one it waits for `--upgrade`, then updates the harness files and writes `.new` for the ones that are yours. It refuses to downgrade.
+Run `init --upgrade`; the [README](../README.md#upgrade) has the steps and what is kept or overwritten. Without `--upgrade`, `init` stops at `UPGRADE_AVAILABLE` when the project has an older version number. When the version number is the same, it still updates any harness files that differ. It refuses to downgrade.
 
 To remove it: `git config --unset core.hooksPath`, delete `.agents/`, `.claude/skills` and `.claude/agents`, and take the harness parts out of `AGENTS.md`, `CLAUDE.md`, `.claude/settings.json`, `.gemini/settings.json`, `.codex/hooks.json` and `.github/workflows/`.
 
