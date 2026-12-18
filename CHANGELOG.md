@@ -17,5 +17,8 @@
 - Context reminders at 50% and 70%.
 
 ### Fixed
+- Harness tests (`agents_select`, `harness_install`) failed in projects without Codex; they now test the clients present, and a new test runs them on client subsets. Upgrading used to overwrite local workarounds in them; none are needed now.
+- `git-task start` puts worktrees inside the repo (`.claude/worktrees/`, git-ignored; set `worktreeDir` in `harness.json`). Worktrees in the old `../<repo>-worktrees/` folder are still found by `finish`.
+- `git-task pr` shows the last 3 lines of gh's error and uses the remote's real default branch when `origin/HEAD` is stale.
 - `.agents/bin/repeats` never found candidates because the command key was too fine-grained; it now groups by program and subcommand.
 - Denies for long or undescribed commands now come before the ask prompt.

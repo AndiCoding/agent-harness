@@ -2,7 +2,9 @@
 
 **Take your AI coding from ad hoc prompting to an engineered, multi-agent harness: faster workflow, fewer tokens, better results. Deterministic scripts and guards keep agents predictable; scripts, skills, hooks and agents make it easy to extend.**
 
-Agents start every session from zero, so you repeat yourself, they improvise shell pipelines, and decisions get lost. This puts the rules in the repo instead: one `AGENTS.md` every agent reads, verified scripts that end in a fixed `STATUS` code, hooks that block what you never want, and small gates with a handoff between them. Each job goes to the right model: Haiku for lookups and mechanical work, Sonnet for building, Opus only for architecture and review, so you don't pay top-tier prices for grep. It works with any project, new or already under way.
+Agents start every session from zero, so you repeat yourself and decisions get lost. This puts the rules in the repo: one `AGENTS.md` every agent reads, verified scripts that end in a fixed `STATUS` code, hooks, and small gates with a handoff between them. Each job goes to the right model (Haiku for lookups, Sonnet for building, Opus for architecture and review). It works with any project, new or already under way.
+
+**You stay in control.** Each stage waits for your OK. Every command the agent runs says what it does and why. Anything that can lose work or leave your machine asks first, every time, with the reason. When a hook stops the agent, you see it with suggested fixes, so you can close gaps as you go. It is not a sandbox, and the explanations are checked for presence, not truth.
 
 ## Discover the path before you build it
 
