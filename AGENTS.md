@@ -14,7 +14,7 @@ Fresh clone or worktree: if `git config core.hooksPath` is not `.agents/githooks
 
 ## Hard rules
 1. **No ad hoc commands.** Use a `.agents/bin/` script when one exists; never retype its command by hand (`.agents/bin/help` lists them).
-   Big multi-step command with no script yet? Draft it in `.agents/bin/playground/`, make its output deterministic, verify it, promote it. A simple one-off command just asks. The allow lists in `harness.json` prevent accidents; they are not a sandbox, and anything that can discard work or leave the machine always asks.
+   Big multi-step command with no script yet? Draft it in `.agents/bin/playground/`, make its output deterministic, verify it, promote it. A simple one-off command just asks. Clean commands and file work inside `.agents/work/` or `.agents/bin/playground/` run without a prompt (`policy.autoAllow`). The allow lists in `harness.json` prevent accidents; they are not a sandbox, and anything that can discard work or leave the machine always asks.
 2. **Broken script or hook = fix the script.** Re-verify with `.agents/bin/selftest`, commit as `fix(bin): …`. Never work around it with a one-off command.
 3. **New task = hand off, then clear.** When a prompt starts a new task, a gate passes, or the user says they want to clear, reset or continue in a new chat (invoke the handoff skill yourself), run `/handoff` first (status, plan, memories to `.agents/work/<issue>.md`, shown in chat), then suggest `/clear` in one line.
 4. **Done means proven.** Show command output, screenshots or test results. No "should work".

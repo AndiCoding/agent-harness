@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # usage: PreToolUse hook (Bash). Reads the tool call JSON on stdin.
-# output: nothing (allow), or permission JSON: deny (script exists), ask (ad hoc / destructive), warn (infra).
+# output: permission JSON: allow (clean or confined to the work areas, see policy.autoAllow), deny (script exists), ask (ad hoc / destructive), warn (infra); or nothing.
 # verify: .agents/tests/test_command_policy.sh
 . "$(dirname "$0")/lib.sh"
 set -f   # no globbing when splitting words below
@@ -21,7 +21,7 @@ segments=$(printf '%s\n' "$cmd" | awk -v sq="'" '
       buf = buf c } }
   END { if (buf != "") print buf }')
 
-redir=""; deny=""; ask=""; warnmsg=""; adhoc=""
+redir=""; deny=""; ask=""; warnmsg=""; adhoc=""; noauto=""
 case "$cmd" in *'$('*|*'`'*) adhoc="command substitution" ;; esac
 
 starts() { # segment prefix -> 0 if segment is prefix or starts with "prefix "
@@ -79,11 +79,48 @@ risky_option() { # segment -> label, empty when fine
   esac
 }
 
+# Work areas: .agents/work/ (scratch, logs) and .agents/bin/playground/ (drafts). Work confined to them needs no prompt.
+hcwd=$(inp '.cwd // empty'); [ -n "$hcwd" ] || hcwd=$PWD
+in_work() { # path -> 0 when it is inside a work area of this repo
+  p=$(printf '%s' "$1" | tr -d "\"'")
+  case "$p" in ''|*..*|'$'*|'~'*|'`'*|*'*'*) return 1 ;; esac
+  case "$p" in /*) ;; ./*) p="$hcwd/${p#./}" ;; *) p="$hcwd/$p" ;; esac
+  [ -L "$p" ] && return 1 # a link can point anywhere
+  for b in "$ROOT" "$rr"; do case "$p" in "$b"/.agents/work/*|"$b"/.agents/bin/playground/*) return 0 ;; esac; done
+  return 1
+}
+risky_text() { # file -> the first risky thing a draft or scratch script does, empty when it stays local
+  sed '1{/^#!/d;}' "$1" 2>/dev/null | grep -Eo -m1 'sudo|git[[:space:]]+(push|reset|clean|checkout|restore|stash|rebase|filter-branch|branch[[:space:]]+-[a-zA-Z]*[dDf])|rm[[:space:]]+-[a-zA-Z]*[rR]|curl|wget|gh[[:space:]]+[a-z]|npm[[:space:]]+publish|ssh|scp|rsync|\.\./|~/|\$HOME|/etc/|/usr/' | head -n 1
+}
+work_segment() { # segment -> "ok", "ask:<why>", or empty when it is not confined to the work areas (runs in a subshell)
+  set -f; set -- $1; prog=$1; shift; pos=""; expr=""
+  for a in "$@"; do
+    case "$a" in -*) [ "$prog" = sed ] && case "$a" in -i|-E|-r|-n|-i.bak) ;; *) return 0 ;; esac; continue ;; esac
+    [ "$prog" = sed ] && case "$a" in "''"|'""') continue ;; esac # BSD sed -i ''
+    [ "$prog" = sed ] && [ -z "$expr" ] && { expr=$a; continue; }
+    pos="$pos $a"
+  done
+  # sed: only a plain s/// substitution; its w and e flags could write or run elsewhere
+  [ "$prog" = sed ] && { printf '%s' "$expr" | tr -d "\"'" | grep -Eq '^s/([^/\\]|\\.)*/([^/\\]|\\.)*/[gIp0-9]*$' || return 0; }
+  set -- $pos; [ $# -gt 0 ] || return 0
+  case "$prog" in
+    rm|mv|touch|mkdir|chmod|tee|sed|truncate) for a in "$@"; do in_work "$a" || return 0; done; echo ok ;;
+    cp) eval "last=\${$#}"; in_work "$last" && echo ok ;;
+    bash|sh|zsh|python|python3|node|ruby|perl)
+      in_work "$1" || return 0
+      f=$(printf '%s' "$1" | tr -d "\"'"); case "$f" in /*) ;; *) f="$hcwd/$f" ;; esac
+      k=$(risky_text "$f"); [ -n "$k" ] && echo "ask:\`$1\` uses \`$k\`, which can reach outside the work area" || echo ok ;;
+  esac
+}
+
 # Output redirects: outside the repo, .agents/work and the temp dir ask .
 tmpd="${TMPDIR:-/tmp}"; rr=$(cd "$ROOT" 2>/dev/null && pwd -P)
 for t in $(printf '%s' "$cmd" | sed -E -e "s/(>>?[[:space:]]*)\"([^\"]*)\"/\1\2/g" -e "s/(>>?[[:space:]]*)'([^']*)'/\1\2/g" -e 's/"[^"]*"//g' -e "s/'[^']*'//g" | grep -Eo '[0-9]*>>?[[:space:]]*[^[:space:];&|<>]+' | sed -E 's/^[0-9]*>>?[[:space:]]*//'); do
   case "$t" in
     /dev/null|/dev/stderr|/dev/stdout|\&*) continue ;;
+    *) in_work "$t" && continue; case "$t" in "$tmpd"/*|/tmp/*|/private/tmp/*) ;; *) noauto="writes to $t" ;; esac ;;
+  esac
+  case "$t" in
     *..*|'$'*|'~'*|'`'*) redir="${redir:+$redir, }$t"; continue ;;
     /*) case "$t" in "$ROOT"/*|"$rr"/*|"$tmpd"/*|/tmp/*|/private/tmp/*) ;; *) redir="${redir:+$redir, }$t" ;; esac ;;
   esac
@@ -105,11 +142,12 @@ while IFS= read -r seg; do
     sp=$(script_path "$seg")
     if [ -z "$sp" ]; then adhoc="${adhoc:+$adhoc, }script outside .agents/"; continue; fi
     st=$(script_state "$sp")
+    [ "$st" = draft ] && { k=$(risky_text "$sp"); [ -z "$k" ] && st=free || draftwhy="it uses \`$k\`, which can reach outside the work area"; }
     case "$st" in
       free) ;;
       *) rel=${sp#"$(cd "$ROOT" && pwd -P)"/}
          case "$st" in
-           draft) w="a draft in the playground folder" ;; new) w="a new script that is not committed yet" ;;
+           draft) w="a draft in the playground folder and $draftwhy" ;; new) w="a new script that is not committed yet" ;;
            changed) w="different from the committed version" ;; *) w="a script git cannot confirm is committed" ;; esac
          ask="$ask \`$rel\` is $w. Open it to see what it does;" ;;
     esac
@@ -130,6 +168,9 @@ while IFS= read -r seg; do
     fi
     continue
   fi
+
+  ws=$(work_segment "$seg")
+  case "$ws" in ok) continue ;; ask:*) ask="$ask ${ws#ask:};"; continue ;; esac
 
   gd=$(git_destructive "$seg")
   if [ -n "$gd" ]; then ask="$ask $gd can discard work or delete things, and git may not be able to bring it back;"; continue; fi
@@ -220,5 +261,10 @@ if [ -n "$adhoc" ]; then
   esac
   exit 0
 fi
-[ -n "$warnmsg" ] && warn PreToolUse "$warnmsg"
+if [ -n "$warnmsg" ]; then warn PreToolUse "$warnmsg"; exit 0; fi
+# Nothing to ask about: approve, so Claude Code does not prompt for allow-listed or work-area commands.
+case "$(cfg '.policy.autoAllow // "clean"')" in
+  off) ;;
+  *) [ -z "$noauto" ] && pre_decide allow "Harness policy: allow-listed, a committed harness script, or confined to .agents/work/ or .agents/bin/playground/." ;;
+esac
 exit 0
