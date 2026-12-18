@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # usage: git pre-push hook (via core.hooksPath). Reads "<local ref> <sha> <remote ref> <sha>" lines on stdin.
-# output: nothing on success; blocks pushes to main/master and runs the commit-stage checks (exit 1 on failure).
+# output: one line naming the checks it runs, then their results; blocks pushes to main/master and runs the commit-stage checks (exit 1 on failure).
 # verify: .agents/tests/test_pre_push.sh
 root=$(git rev-parse --show-toplevel)
 while read -r lref lsha rref rsha; do
@@ -14,4 +14,5 @@ while read -r lref lsha rref rsha; do
   esac
 done
 [ "$HARNESS_SKIP_PREPUSH_CHECKS" = "1" ] && exit 0
+echo "pre-push: running commit checks, this can take a minute (logs: .agents/work/logs/)" >&2
 "$root/.agents/bin/check" --stage commit >&2

@@ -5,13 +5,21 @@
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 export NO_COLOR=1 HARNESS_SRC="$ROOT"
 pass=0; fail=0; failed=""
+# Each test has its own temp repo, so run 8 at a time; results are printed in name order afterwards.
+RES=$(mktemp -d "${TMPDIR:-/tmp}/harness-selftest.XXXXXX") || exit 1
+export RES
+trap 'rm -rf "$RES"' EXIT
 for t in "$ROOT"/.agents/tests/test_*.sh; do
   name=$(basename "$t" .sh); name=${name#test_}
   [ -n "$1" ] && case "$name" in *"$1"*) ;; *) continue ;; esac
-  out=$(bash "$t" 2>&1); rc=$?
-  if [ $rc -eq 0 ]; then echo "ok   $name"; pass=$((pass + 1))
-  else echo "FAIL $name"; printf '%s\n' "$out" | sed 's/^/     /'; fail=$((fail + 1)); failed="$failed $name"; fi
-done
+  printf '%s\0' "$t"
+done > "$RES/list"
+[ -s "$RES/list" ] && xargs -0 -n 1 -P 8 bash -c 'n=$(basename "$1" .sh); bash "$1" > "$RES/$n.out" 2>&1; echo $? > "$RES/$n.rc"' _ < "$RES/list"
+while IFS= read -r -d '' t; do
+  n=$(basename "$t" .sh); name=${n#test_}
+  if [ "$(cat "$RES/$n.rc" 2>/dev/null)" = 0 ]; then echo "ok   $name"; pass=$((pass + 1))
+  else echo "FAIL $name"; sed 's/^/     /' "$RES/$n.out"; fail=$((fail + 1)); failed="$failed $name"; fi
+done < "$RES/list"
 max=$(jq -r '.workMaxFiles // 6' "$ROOT/.agents/harness.json" 2>/dev/null)
 if [ -d "$ROOT/.agents/work" ]; then
   c=$(find "$ROOT/.agents/work" -maxdepth 1 -type f -name '*.md' ! -name board.md | wc -l | tr -d ' ')
