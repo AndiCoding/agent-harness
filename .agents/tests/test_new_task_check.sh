@@ -9,5 +9,15 @@ contains "new task"     "starts new work"  "$(p "ok, next task please")"
 check    "handoff cmd"  ""                 "$(p '/handoff')"
 check    "plain prompt" ""                 "$(p 'rename the variable')"
 echo 45 > .agents/work/.context-pct
-contains "context high" "context is at 45%" "$(p 'rename the variable')"
+check    "45% quiet"      ""                       "$(p 'rename the variable')"
+echo 55 > .agents/work/.context-pct
+contains "50% reminder"   "/compact <what to keep>" "$(p 'rename the variable')"
+check    "once per band"  ""                       "$(p 'rename it again')"
+echo 72 > .agents/work/.context-pct
+contains "70% reminder"   "run /handoff now, then /clear" "$(p 'rename the variable')"
+check    "70% once"       ""                       "$(p 'and again')"
+echo 10 > .agents/work/.context-pct; p 'after clear' >/dev/null
+echo 55 > .agents/work/.context-pct
+contains "resets after clear" "context is at 55%" "$(p 'rename the variable')"
+contains "new task wins" "it names ABC-3" "$(p 'now do ABC-3')"
 done_

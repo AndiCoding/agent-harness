@@ -13,7 +13,7 @@ The handoff file is the only thing a fresh session needs to resume. Keep it at m
 4. Run `.agents/bin/repeats`. On CANDIDATES, add one line under Memories: "script candidate: <command>", and suggest it to the user.
 5. Print the file in chat so the user sees what carries over.
 6. Lasting facts (conventions, preferences) go to AGENTS.md or memory, not here.
-7. Suggest `/clear` in one line. After clearing, the session-context hook loads this file.
+7. Suggest `/clear` in one line, with the context % if the status line shows it. Continuing the same task and only short on room? Suggest `/compact <what to keep>` instead. After clearing, the session-context hook loads this file.
 
 ## Close (after the PR merges)
 1. Draft a closing board comment: decisions, gotchas, follow-ups. Show it; post via the board skill only after a yes.

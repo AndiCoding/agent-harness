@@ -29,6 +29,7 @@ Fresh clone or worktree: if `git config core.hooksPath` is not `.agents/githooks
 - Ask one question at a time, multiple choice where possible.
 - Every correction from the user becomes a test or a check, so it cannot recur.
 - Keep replies short; detail goes in files, the chat gets the path.
+- Context hygiene: at natural breaks (task done, gate passed, after big tool output) tell the user the context use in one line and suggest `/compact <what to keep>` to continue, or `/handoff` then `/clear` for new work. The status line and a hook remind at 50% and 70%.
 - Plain Bash descriptions ("Run Android tests"), not pipelines.
 
 ## Workflow gates
