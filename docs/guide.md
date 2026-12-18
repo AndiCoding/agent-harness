@@ -78,4 +78,6 @@ Keep the lead session lean: MCP lookups that return a lot go to the `scout` or `
 **Skills or agents are missing in Claude.** `.claude/skills` and `.claude/agents` are symlinks: run `npx agent-harness setup`. On Windows, use `--mode=standard`, enable Developer Mode, or use WSL.
 **A command is denied.** The message names the script to use. If that script is broken, fix it and run `selftest`; don't work around it.
 **Nothing happens.** The hooks fail open without `jq`, so install it.
+**Protection looks off, or you want other agents.** `.agents/bin/repair --dry-run` (or `npx github:AndiCoding/agent-harness#vX.Y.Z repair --dry-run`) lists what is broken: missing hooks, hooks the settings do not run, broken `.claude` links, git hooks off, invalid JSON. Without `--dry-run` it fixes what is safe and puts a `.new` beside files of yours. `... agents` shows the project's agents, `... agents claude,codex` switches them.
+
 **Something feels off.** `npx agent-harness test` (or `npm test` here) checks the whole harness in a few seconds.

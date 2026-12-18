@@ -77,6 +77,10 @@ What should the next chat start with?
 
 Pick any, or type your own. What you do not pick is kept under "Parked" in the same file, never dropped. Then you type `/clear` yourself (the agent cannot). The new chat loads the handoff by itself. Claude Code shows the picker; Codex, Gemini CLI and Antigravity print a numbered list, and you answer with numbers or text. `/handoff` does the same, and the status line and hooks remind you when context gets full.
 
+## Change agents, repair a project
+
+`npx github:AndiCoding/agent-harness#vX.Y.Z agents` shows which agents a project uses; add a list (`agents claude,codex`) to switch. It adds or drops each agent's files and never deletes yours. `... repair [--dry-run]` checks what can silently switch protection off (missing hook files, hooks the settings don't run, broken `.claude` links, git hooks off, invalid JSON), explains it, and fixes what is safe. It never overwrites your files (a `.new` lands beside them) or changes the version. Use the version your project has (`.agents/VERSION`). At session start a cheap check warns you in one line if something is off.
+
 ## What's inside
 
 - `AGENTS.md`: the shared rules

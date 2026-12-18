@@ -25,6 +25,8 @@ const usage = `agent-harness ${version}
   init [dir] [claude] [codex] [gemini] [antigravity] [--mode=committed|ignore|standard]
             [--dry-run | --no-setup]                first install; asks for mode and agents when not given
   upgrade [dir] [--dry-run]                         update an installed harness; your files get a .new, never overwritten
+  repair [--dry-run] [dir]                          check and fix what silently disables protection (hooks, links, git hooks, missing files); never changes your files or the version
+  agents [claude,codex,...] [dir]                   show the agents this project uses; with a list, switch to them (same as migrate --agents=)
   migrate [--mode=<mode>] [--agents=<list>] [dir]   switch an installed repo to another mode or set of agents
   test                                              selftest + lint of the harness in this repo
   setup [--force-hooks]                             git hooks and .claude links (idempotent)
@@ -41,6 +43,20 @@ const MODES = `  1) committed  .agents/ + links, committed for the whole team (r
 
 function install(flags, dir) {
   process.exit(run(path.join(pkg, '.agents', 'bin', 'harness-install'), [dir, ...flags]));
+}
+if (cmd === 'repair') {
+  const dir = path.resolve(rest.filter((a) => !a.startsWith('--'))[0] || process.cwd());
+  const bad = rest.filter((a) => a.startsWith('--') && a !== '--dry-run');
+  if (bad.length) { console.log(`STATUS: USAGE repair [--dry-run] [dir] (unknown: ${bad.join(' ')})`); process.exit(2); }
+  process.exit(run(path.join(pkg, '.agents', 'bin', 'repair'), ['--from', pkg, ...rest.filter((a) => a.startsWith('--')), dir]));
+}
+if (cmd === 'agents') {
+  const isList = (a) => /^[a-z,]+$/i.test(a) && a.split(',').every((x) => ['claude', 'codex', 'gemini', 'antigravity'].includes(x.toLowerCase()));
+  const list = rest.filter((a) => !a.startsWith('--') && isList(a))[0];
+  const dir = path.resolve(rest.filter((a) => !a.startsWith('--') && a !== list)[0] || process.cwd());
+  if (!fs.existsSync(path.join(dir, '.agents', 'VERSION'))) { console.log('STATUS: NO_HARNESS (install a release first: https://github.com/AndiCoding/agent-harness/releases)'); process.exit(1); }
+  if (!list) process.exit(run(path.join(dir, '.agents', 'bin', 'agents'), [], dir));
+  install([`--agents=${list.toLowerCase()}`], dir);
 }
 if (cmd === 'upgrade') {
   const dir = path.resolve(rest.filter((a) => !a.startsWith('--'))[0] || process.cwd());

@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# usage: harness-install <target-repo> [--mode=committed|ignore|standard] [--agents=claude,codex,gemini,antigravity] [--dry-run | --upgrade | --no-setup]
+# usage: harness-install <target-repo> [--mode=committed|ignore|standard] [--agents=claude,codex,gemini,antigravity] [--dry-run | --upgrade | --repair | --no-setup]
 # output: one line per change (new / updated / kept -> .new / exclude / migrate), then STATUS: OK_INSTALLED <n> | OK_WITH_NEW <n> | OK_MIGRATED <from> <to> | OK_UP_TO_DATE <v> | TARGET_NEWER <v> | OK_DRY_RUN <n> | ALREADY_INSTALLED <v> | NOT_A_REPO | USAGE.
 # verify: .agents/tests/test_harness_install.sh, .agents/tests/test_modes.sh
 # First install by default. An installed repo needs --upgrade (update harness files), or --mode/--agents (migrate).
 # Modes: committed = .agents/ + .claude links, all committed (default). ignore = same files, kept out of git via .git/info/exclude,
 # hooks in .claude/settings.local.json, no .github/ or docs/. standard = committed, with real copies in .claude/skills and .claude/agents.
 SRC="$(cd "$(dirname "$0")/../.." && pwd)"
-T=""; mode=""; agents=""; mode_arg=""; agents_arg=""; upd=0; added=0; newlist=""; dry=no; upgrade=no; setup=yes
+T=""; mode=""; agents=""; mode_arg=""; agents_arg=""; upd=0; added=0; newlist=""; dry=no; upgrade=no; setup=yes; repair=no
 for a in "$@"; do
   case "$a" in
     --mode=*) mode="${a#--mode=}"; mode_arg=1 ;;
     --agents=*) agents_arg=1; agents=$(printf '%s' "${a#--agents=}" | tr ',' '\n' | sort -u | tr '\n' ',' | sed 's/,$//') ;;
-    --dry-run) dry=yes ;; --upgrade) upgrade=yes ;; --no-setup) setup=no ;;
+    --dry-run) dry=yes ;; --upgrade) upgrade=yes ;; --repair) repair=yes; upgrade=yes ;; --no-setup) setup=no ;;
     -*) echo "STATUS: USAGE unknown option $a"; exit 2 ;;
     *) T="$a" ;;
   esac
@@ -60,6 +60,7 @@ for f in $files; do
     if [ "$f" = .claude/settings.json ]; then cmp -s "$SRC/$f" "$T/$f" && continue; d=.claude/settings.local.json; fi
   fi
   dst="$T/$d"
+  [ $repair = yes ] && [ -e "$dst" ] && continue   # repair only restores what is missing
   if [ -f "$dst" ] && cmp -s "$SRC/$f" "$dst"; then continue; fi
   if [ -f "$dst" ] && { [ $foreign = yes ] || case "$OWNED" in *" $d "*) true ;; *) false ;; esac; }; then
     echo "kept    $d -> $d.new"; newc=$((newc + 1)); newlist="$newlist $d.new"; do_ cp "$SRC/$f" "$dst.new"
