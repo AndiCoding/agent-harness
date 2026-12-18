@@ -1,11 +1,22 @@
 #!/usr/bin/env bash
 # usage: UserPromptSubmit hook. Reads the prompt JSON on stdin.
-# output: one line asking for /handoff then /clear when the prompt starts a new task; once per band, a context reminder for the user (50%: /compact, or say you want to clear; 70%: say you want to clear now); a clear-the-chat phrase gets only the handoff reminder; silent otherwise.
+# output: once per session, a note to start a new session when the harness changed since it started; one line asking for /handoff then /clear when the prompt starts a new task; once per band, a context reminder for the user (50%: /compact, or say you want to clear; 70%: say you want to clear now); a clear-the-chat phrase gets only the handoff reminder; silent otherwise.
 # verify: .agents/tests/test_new_task_check.sh
 . "$(dirname "$0")/lib.sh"
 prompt=$(inp '.prompt // empty')
 [ -n "$prompt" ] || exit 0
 case "$prompt" in /handoff*|/clear*) exit 0 ;; esac
+# Upgraded while this session runs? Hooks and settings only load when a session starts: say so once.
+sid=$(inp '.session_id // empty' | tr -cd 'A-Za-z0-9_-')
+if [ -n "$sid" ] && [ -f "$WORK/.sessions/$sid" ]; then
+  was=$(head -n 1 "$WORK/.sessions/$sid")
+  if [ "$was" != warned ] && [ "$was" != "$(harness_stamp)" ]; then
+    echo warned > "$WORK/.sessions/$sid"
+    msg="[harness] The harness changed since this session started (upgrade or hook edit). Start a new Claude session (quit and reopen; /clear is not enough) so the new hooks and settings load."
+    jq -n --arg m "$msg" '{systemMessage:$m,hookSpecificOutput:{hookEventName:"UserPromptSubmit",additionalContext:($m + " Tell the user in one line, then answer the prompt.")}}'
+    exit 0
+  fi
+fi
 cur=$(issue_id)
 reason=""
 ids=$(printf '%s' "$prompt" | grep -Eo '[A-Z][A-Z0-9]{1,9}-[0-9]+' | sort -u)

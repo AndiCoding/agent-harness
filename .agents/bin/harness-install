@@ -127,7 +127,8 @@ do_ mkdir -p "$T/.agents"; do_ sh -c "echo $mode > '$T/.agents/MODE'"
 
 if [ $upgrade = yes ] && [ -n "$old_v" ]; then
   echo "summary ${old_v} -> ${new_v}: $upd updated, $added new, ${newc} to merge by hand${newlist:+:$newlist}"
-  [ -n "$newlist" ] && echo "summary merge what you want from each .new into the file beside it, then delete the .new"
+  [ -n "$newlist" ] && echo "summary merge what you want from each .new into the file beside it, then delete the .new (each new session reminds you until none are left)"
+  [ $dry = no ] && echo "summary start a new Claude session (quit and reopen, /clear is not enough) so the new hooks and settings load"
   # Design files live in the repo: list artifact links with no exported copy. Moves nothing.
   HARNESS_ROOT="$T" "$SRC/.agents/bin/gate-check" artifacts 2>/dev/null | sed -n 's/^FAIL artifact /design  export /p' |
     sed 's/$/ (skill design: export the source and a PNG to docs\/design\/)/'

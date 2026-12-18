@@ -54,9 +54,10 @@ npx github:AndiCoding/agent-harness#vX.Y.Z upgrade
 
 Then:
 
-1. Read the `summary` line: how many files were updated or added, and which `.new` files need merging. Merge what you want from each `.new` file and delete it. They are gitignored, so `git status` won't list them; the upgrade output does.
-2. Commit the upgrade to your main branch through a PR.
-3. For work already in progress, run `.agents/bin/git-task sync` on each open branch to rebase it onto the new main.
+1. Read the `summary` line: how many files were updated or added, and which `.new` files need merging. Merge what you want from each `.new` file and delete it. They are gitignored, so `git status` won't list them; the upgrade output does, and every new session reminds you until none are left.
+2. Start a new Claude session (quit and reopen; `/clear` is not enough) so the new hooks and settings load. A session that was already running says so once.
+3. Commit the upgrade to your main branch through a PR.
+4. For work already in progress, run `.agents/bin/git-task sync` on each open branch to rebase it onto the new main.
 
 Upgrading from a version that ran the harness self-tests on every push? Delete the `harness` entry under `checks` in `.agents/harness.json` to stop that.
 

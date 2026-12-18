@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # usage: SessionStart hook (startup|resume|clear|compact). Reads session JSON on stdin.
-# output: at most ~40 lines: where you are (branch, worktree, dirty files, issue) + the task handoff (capped at 30 lines).
+# output: at most ~40 lines: where you are (branch, worktree, dirty files, issue) + the task handoff (capped at 30 lines); a reminder while upgrade .new files wait to be merged; records what this session loaded (.agents/work/.sessions/).
 # verify: .agents/tests/test_session_context.sh
 . "$(dirname "$0")/lib.sh"
 body() {
@@ -38,12 +38,32 @@ if [ -f "$WORK/board.md" ]; then
 fi
 }
 text=$(body)
+# Remember what this session loaded, so the prompt hook can tell when an upgrade changed it (hooks only load at startup).
+sid=$(inp '.session_id // empty' | tr -cd 'A-Za-z0-9_-'); src=$(inp '.source // empty')
+if [ -n "$sid" ]; then
+  mkdir -p "$WORK/.sessions" 2>/dev/null
+  case "$src" in startup|resume) harness_stamp > "$WORK/.sessions/$sid" ;; *) [ -f "$WORK/.sessions/$sid" ] || harness_stamp > "$WORK/.sessions/$sid" ;; esac
+  find "$WORK/.sessions" -type f -mtime +7 -exec rm -f {} + 2>/dev/null
+fi
+user=""
+pend=$(pending_new)
+if [ -n "$pend" ]; then
+  line="[harness] Upgrade not finished: merge each .new into the file beside it, then delete the .new: $pend. This reminder goes away once none are left."
+  text="$text
+$line Offer to merge them (show the differences, the user decides each one)."
+  user="$line"
+fi
 # Cheap local check (no network) of what silently disables protection: missing or unwired hooks, broken links, git hooks off.
 health=$("$ROOT/.agents/bin/repair" --check "$ROOT" 2>/dev/null | tail -n 1)
 case "$health" in
   "STATUS: PROBLEMS"*)
     line="[harness] Protection may be off: ${health#STATUS: PROBLEMS * }Run .agents/bin/repair --dry-run to see it, or npx github:AndiCoding/agent-harness#v$(cat "$ROOT/.agents/VERSION" 2>/dev/null) repair to fix it."
-    jq -n --arg t "$text" --arg l "$line" '{systemMessage:$l,hookSpecificOutput:{hookEventName:"SessionStart",additionalContext:($t + "\n" + $l + " Tell the user in one line.")}}' ;;
-  *) printf '%s\n' "$text" ;;
+    text="$text
+$line Tell the user in one line."
+    user="${user:+$user
+}$line" ;;
 esac
+if [ -n "$user" ]; then
+  jq -n --arg t "$text" --arg u "$user" '{systemMessage:$u,hookSpecificOutput:{hookEventName:"SessionStart",additionalContext:$t}}'
+else printf '%s\n' "$text"; fi
 exit 0

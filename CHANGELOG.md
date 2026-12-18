@@ -22,6 +22,7 @@
 - AGENTS.md rule: never skip a hook or skill; stop, report, suggest fixes.
 - AGENTS.md rule: one task per agent. Follow-ups are for corrections to the same work; a new task gets a new agent, and finished parts are delivered as they are ready.
 - Context reminders at 50% and 70%.
+- After `upgrade`, every new session reminds you (and the agent) to merge each `.new` into the file beside it and delete the `.new`; the reminder goes away once none are left. `upgrade` also says to start a new Claude session, and a running session says once when the harness changed since it started (hooks and settings only load at startup; `/clear` is not enough).
 - `gate-check 2` (design gate) and `gate-check artifacts`. Setup creates `docs/design/` files from `.agents/templates/design/` for projects with UI, only when missing; `upgrade` lists artifact links that still need an export.
 
 ### Fixed
