@@ -100,7 +100,8 @@
       "fly deploy",
       "vercel"
     ],
-    "adhoc": "ask",
+    "adhoc": "sandbox",
+    "_comment_adhoc": "adhoc: ask | deny | allow | sandbox. sandbox (default) = ask, unless Claude Code's Bash sandbox is on with auto-allow (/sandbox): then ad hoc commands run inside the sandbox without a prompt. Deleting (rm, find -delete), remote writes (gh api) and scripts outside .agents/ still ask, and so does everything the lists above ask about.",
     "askScripts": [
       "git-task merge",
       "git-task finish",
@@ -112,6 +113,13 @@
     ],
     "autoAllow": "clean",
     "_comment_autoAllow": "autoAllow: clean (default) = commands that pass every check above, and file work confined to .agents/work/ or .agents/bin/playground/, run without a prompt. off = they fall through to Claude Code's own prompt."
+  },
+  "stopCheck": "lint",
+  "_comment_stopCheck": "stop-check.sh, when the agent wants to finish with uncommitted changes: lint = run .agents/bin/lint (with the checks of stage lint), commit = also .agents/bin/check --stage commit, off = nothing. A failure sends the agent back once with the failing lines.",
+  "eval": {
+    "_comment": ".agents/bin/eval: turns and spend allowed per case (claude -p --max-turns / --max-budget-usd). Cases are in .agents/evals/cases.json.",
+    "maxTurns": 8,
+    "maxUsdPerCase": 0.5
   },
   "nudgeAfter": 0,
   "repeatAfter": 3,

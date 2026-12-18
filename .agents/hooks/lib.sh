@@ -19,6 +19,16 @@ issue_id() {
   printf '%s' "$id"
 }
 
+# True when Claude Code's Bash sandbox is on with auto-allow. The first settings file that sets sandbox.enabled decides (local, project, user).
+sandbox_auto() {
+  for s in "$ROOT/.claude/settings.local.json" "$ROOT/.claude/settings.json" "$HOME/.claude/settings.json"; do
+    [ -f "$s" ] || continue
+    v=$(jq -r 'if (.sandbox | type) == "object" and (.sandbox | has("enabled")) then ((.sandbox.enabled == true) and (.sandbox.autoAllowBashIfSandboxed == true)) else "unset" end' "$s" 2>/dev/null)
+    case "$v" in true) return 0 ;; false) return 1 ;; esac
+  done
+  return 1
+}
+
 pre_decide() { # decision reason [user-visible line]
   jq -n --arg d "$1" --arg r "$2" --arg u "${3:-}" \
     '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:$d,permissionDecisionReason:$r}} | if $u != "" then .systemMessage = $u else . end'
