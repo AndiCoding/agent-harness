@@ -20,7 +20,7 @@ Fresh clone or worktree: if `git config core.hooksPath` is not `.agents/githooks
 4. **Done means proven.** Show command output, screenshots or test results. No "should work".
 5. **Ask before one-way doors:** force push, push to main, deleting data, publishing a release, writing to the board, anything that leaves the repo. Two-way doors (branches, PRs, local edits) just go.
 6. **No secrets in files.** Reference env vars or the secret manager by name.
-7. After changing a script or hook, run `.agents/bin/selftest` and show its output.
+7. **Selftest is for the harness only.** Run `.agents/bin/selftest` only after you change a file in `.agents/` (scripts, hooks), and show its output. For project work use `check` and `lint`; never suggest selftest otherwise. After an upgrade the user may run it once by hand.
 8. **Scripts have a fixed output contract.** Last line `STATUS: <CODE> [detail]`; exit 0 = OK_*, 1 = needs action, 2 = usage. The matching skill (`git`, `checks`) maps each CODE to the next step: act on it, do not re-reason it.
 9. **Recurring actions become scripts.** When the same kind of command or step comes up a third time (the repeat-check hook says so, `/handoff` lists `.agents/bin/repeats`), suggest a script in one line: playground, verify, promote. Anything that needs no judgment is a script, not an agent call.
 
@@ -32,13 +32,13 @@ Fresh clone or worktree: if `git config core.hooksPath` is not `.agents/githooks
 - Plain Bash descriptions ("Run Android tests"), not pipelines.
 
 ## Workflow gates
-Each gate ends with a file, the user's OK, `/handoff` and `/clear`. Skills: `intake-qa`, `gate-review`, `handoff`.
+Each gate ends with a file, the user's OK, `/handoff` and `/clear`. Skills: `intake-qa`, `design`, `gate-review`, `handoff`.
 
 | Gate | Output | Exit |
 |---|---|---|
 | 0 Intake | brief (≤ 1 page) | user confirms |
 | 1 Options | 2–3 options + pick | user picks |
-| 2 Cheap artifact | ASCII wireframe / interface stubs | user accepts the shape |
+| 2 Cheap artifact | UI: `design` skill (brief + mockup, ui-critic review); else interface stubs | user accepts the shape |
 | 3 Plan | tasks with files, verify command, agent | `gate-check 3` OK + user approves |
 | 4 Build | code in a worktree (`.agents/bin/git-task start <branch>`) | `gate-check 4` OK |
 | 5 Verify | evidence; `grader` (+ `ui-critic` for UI) | `gate-check 5` OK |
@@ -81,4 +81,4 @@ Local cache `.agents/work/board.md` (≤ 20 lines, related issues only, refreshe
 - Commands: `.agents/bin/help` (check, lint, selftest, detect, triage, gate-check, git-task, board-cache, repeats, work-gc, package); drafts in `.agents/bin/playground/`
 - Config read by hooks and scripts: `.agents/harness.json` (checks, command policy, formatters) · MCP catalog: `.agents/mcp.json`
 - Skills: `.agents/skills/` · Agents: `.agents/agents/` · Claude hooks: `.agents/hooks/` · Git hooks: `.agents/githooks/`
-- Templates (handoff, PR body, agent report): `.agents/templates/` · Board: `.agents/board.md` · Task state: `.agents/work/` · Decisions: `docs/decisions/`
+- Templates (handoff, PR body, agent report, design brief): `.agents/templates/` · Designs: `docs/design/<ISSUE>/` · Board: `.agents/board.md` · Task state: `.agents/work/` · Decisions: `docs/decisions/`

@@ -71,6 +71,8 @@ Git hooks and CI back up every agent.
 - `.agents/agents/` and `.agents/skills/`: subagents with fixed verdicts, and skills
 - `.agents/harness.json`: the one config file
 
+For day-to-day work agents use `check` and `lint`. `selftest` only tests the harness itself: you can skip it, or run it once by hand after an upgrade.
+
 Install modes, existing repos, upgrades, configuration and troubleshooting are in the [guide](docs/guide.md).
 
 ## License

@@ -32,6 +32,10 @@ Say "start ABC-12". The agent pulls the issue, asks a few questions one at a tim
 
 In Claude Code the status line shows how full the context is (`◑ 52% · Opus · feat/ABC-12-x · /handoff?`). To get it in every project, run `.agents/bin/install-statusline --apply`. Every script also runs through npx from anywhere in the repo: `npx agent-harness test`, `npx agent-harness check android`, `npx agent-harness git-task status`; `npx agent-harness help` lists them. In this template repo they are npm scripts too: `npm test`, `npm run lint`, `npm run setup`, `npm run check -- <name>`.
 
+## Design before code
+
+For a new screen, flow or landing page, the `design` skill (or `/design` in Claude Code) runs gate 2: a one-page brief in `docs/design/<ISSUE>/brief.md` from `.agents/templates/design-brief.md`, then the cheapest mockup that answers the open question (ASCII wireframe, Mermaid flow, or a single-file `mockup.html` with no external assets, light and dark, every state shown). The `ui-critic` reviews it against the ui-review rubric, you accept the shape, and the board issue gets a link after your yes. It is not a hard gate: small changes take the fast lane.
+
 ## Install modes
 
 **committed** (the default) puts everything in `.agents/`, with two small links in `.claude/` if you use Claude, all committed, so every clone and teammate gets the same harness. **ignore** is for repos you share but don't want to change, like a work repo: the same files go in but are listed in `.git/info/exclude`, Claude's hooks go in `.claude/settings.local.json`, and no CI files are added, so `git status` stays clean. Worktrees made with `git-task start` get their own copy. **standard** is committed with real copies in `.claude/skills` and `.claude/agents` instead of links, for Windows or tools that don't follow symlinks; setup keeps the copies in sync and lint complains if they drift. You always edit the originals in `.agents/`.
