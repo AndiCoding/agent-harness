@@ -86,6 +86,17 @@ What should the next chat start with?
 
 Pick any, or type your own. What you do not pick is kept under "Parked" in the same file, never dropped. Then you type `/clear` yourself (the agent cannot). The new chat loads the handoff by itself. Claude Code shows the picker; Codex, Gemini CLI and Antigravity print a numbered list, and you answer with numbers or text. `/handoff` does the same, and the status line and hooks remind you when context gets full.
 
+## Saving tokens
+
+A new chat is not empty: Claude Code's own prompt, your MCP servers, plugins, skills and instruction files load before your first word, and every later message pays for them again. Four tools keep that small.
+
+1. **See what loads.** `.agents/bin/context-audit` lists what a session loads from disk, biggest first (instruction files, skill descriptions per plugin, MCP servers), and suggests what to turn off for this project. It only reads. It cannot see tool definitions or claude.ai connectors, so confirm with `/context` in a new session.
+2. **Turn off what this project does not use.** Plugins in `/plugin`, MCP servers and connectors in `/mcp`. A calendar or marketing plugin costs tokens in a code project on every message.
+3. **Keep chats short.** The status line shows how full the context is. At 50% use `/compact <what to keep>` to continue the same task; at 70%, or when the task changes, say "I want to clear this chat" and then `/clear` (see below). One chat per task.
+4. **Measure.** `.agents/bin/cost [branch]` shows the estimated cost and API time of each session and sums them per branch, so you can compare before and after a change.
+
+The harness itself stays small on purpose: `AGENTS.md` is about 1,300 tokens, skills load only when used, and lookups go to cheaper models.
+
 ## Change agents, repair a project
 
 `npx github:AndiCoding/agent-harness#vX.Y.Z agents` shows which agents a project uses; add a list (`agents claude,codex`) to switch. It adds or drops each agent's files and never deletes yours. `... repair [--dry-run]` checks what can silently switch protection off (missing hook files, hooks the settings don't run, broken `.claude` links, git hooks off, invalid JSON), explains it, and fixes what is safe. It never overwrites your files (a `.new` lands beside them) or changes the version. Use the version your project has (`.agents/VERSION`). At session start a cheap check warns you in one line if something is off.

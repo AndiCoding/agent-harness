@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# usage: context-audit   (read-only; Claude Code)
+# output: what a new session loads before the first prompt, as far as it is on disk: "<est tokens> <kind> <name>" rows, biggest first (memory files, skill descriptions per source, MCP servers by name), then "suggest: ..." lines, then STATUS: OK ~<tokens> measured, <n> suggestions. Tokens are bytes / 4. Tool definitions and claude.ai connectors are not on disk: confirm with /context.
+# verify: .agents/tests/test_context_audit.sh
+ROOT="${HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
+command -v jq >/dev/null 2>&1 || { echo "context-audit: install jq"; echo "STATUS: NO_JQ"; exit 1; }
+C="$HOME/.claude"
+rows=$(mktemp "${TMPDIR:-/tmp}/context-audit.XXXXXX") || exit 1
+trap 'rm -f "$rows"' EXIT
+bytes() { [ -f "$1" ] && wc -c < "$1" | tr -d ' ' || echo 0; }
+row() { printf '%s\t%s\t%s\n' "$1" "$2" "$3" >> "$rows"; } # tokens kind name
+# 1. Memory files: loaded whole, every session.
+for f in "$ROOT/AGENTS.md" "$ROOT/CLAUDE.md" "$ROOT/CLAUDE.local.md" "$C/CLAUDE.md"; do
+  n="$f"; case "$f" in "$HOME"/*) n="~${f#"$HOME"}" ;; esac
+  b=$(bytes "$f"); [ "$b" -gt 0 ] && row $((b / 4)) memory "$n"
+done
+# 2. Skill descriptions: only the frontmatter of each SKILL.md is loaded up front.
+front() { awk 'NR==1 && $0!="---"{exit} /^---$/{n++; next} n==1{print} n>=2{exit}' "$1" | wc -c | tr -d ' '; }
+group() { # label dir...: sums the frontmatter of every SKILL.md below the dirs
+  label="$1"; shift; n=0; b=0
+  while IFS= read -r s; do [ -n "$s" ] || continue; n=$((n + 1)); b=$((b + $(front "$s"))); done <<EOF
+$(find -L "$@" -maxdepth 4 -name SKILL.md 2>/dev/null | sort)
+EOF
+  [ "$n" -gt 0 ] && row $((b / 4)) skills "$label ($n skills)"
+}
+if [ -d "$ROOT/.claude/skills" ]; then group project "$ROOT/.claude/skills"; else group project "$ROOT/.agents/skills"; fi
+group user "$C/skills"
+# Plugins: every installed plugin with skills, unless a settings file turns it off (enabledPlugins "<name>@<source>": false).
+off=$(for s in "$C/settings.json" "$ROOT/.claude/settings.json" "$ROOT/.claude/settings.local.json"; do
+  [ -f "$s" ] && jq -r '.enabledPlugins // {} | to_entries[] | select(.value == false) | .key | split("@")[0]' "$s" 2>/dev/null; done)
+while IFS= read -r m; do
+  [ -n "$m" ] || continue
+  name=$(jq -r '.name // empty' "$m" 2>/dev/null); [ -n "$name" ] || continue
+  printf '%s\n' "$off" | grep -qxF "$name" && continue
+  group "plugin:$name" "$(dirname "$(dirname "$m")")/skills"
+done <<EOF
+$(find -L "$C/plugins" -maxdepth 6 -path '*/.claude-plugin/plugin.json' 2>/dev/null | sort)
+EOF
+# 3. MCP servers: names only (their tool definitions are not on disk).
+mcp() { [ -f "$2" ] && jq -r "$3 // {} | keys[]" --arg p "$ROOT" "$2" 2>/dev/null | while IFS= read -r n; do row "?" mcp "$n ($1)"; done; }
+mcp project "$ROOT/.mcp.json" '.mcpServers'
+mcp user "$HOME/.claude.json" '.mcpServers'
+mcp local "$HOME/.claude.json" '.projects[$p].mcpServers'
+[ -s "$rows" ] || { echo "STATUS: OK_NONE"; exit 0; }
+sort -t "$(printf '\t')" -k1,1nr -k3 "$rows" | awk -F'\t' '{printf "%6s %-7s %s\n", ($1=="?" ? "?" : "~" $1), $2, $3}'
+# Suggestions.
+want=" $("$ROOT/.agents/bin/detect" --mcp 2>/dev/null | tail -n 1 | sed 's/^STATUS: [A-Z_]* *//') "
+sug=$(awk -F'\t' -v want="$want" '
+  $2=="skills" && $3 ~ /^plugin:/ && $1 >= 500 { split($3, a, " "); printf "suggest: %s loads ~%d tokens of skill descriptions in every session; if this project does not use it, turn it off for the project in /plugin\n", a[1], $1 }
+  $2=="memory" && $1 >= 2000 { printf "suggest: %s is ~%d tokens in every session; move procedures into skills\n", $3, $1 }
+  $2=="mcp" { split($3, a, " "); if (index(want, " " a[1] " ") == 0) printf "suggest: MCP server %s %s is not in this project'"'"'s recommended set (.agents/bin/detect --mcp); if unused here, disable it in /mcp\n", a[1], a[2] }' "$rows" | sort)
+[ -n "$sug" ] && printf '%s\n' "$sug"
+echo "note: not on disk, so not counted: MCP tool definitions, claude.ai connectors (Drive, Calendar, ...) and Claude Code's own system prompt. Run /context in a new session for exact numbers."
+total=$(awk -F'\t' '$1 != "?" {t += $1} END {print t + 0}' "$rows")
+echo "STATUS: OK ~$total tokens measured, $(printf '%s' "$sug" | grep -c .) suggestions"
