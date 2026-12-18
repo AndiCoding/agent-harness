@@ -109,7 +109,8 @@
       "work-gc --apply",
       "install-statusline --apply",
       "harness-install",
-      "detect --apply"
+      "detect --apply",
+      "eval"
     ],
     "autoAllow": "clean",
     "_comment_autoAllow": "autoAllow: clean (default) = commands that pass every check above, and file work confined to .agents/work/ or .agents/bin/playground/, run without a prompt. off = they fall through to Claude Code's own prompt."

@@ -97,6 +97,12 @@ A new chat is not empty: Claude Code's own prompt, your MCP servers, plugins, sk
 
 The harness itself stays small on purpose: `AGENTS.md` is about 1,300 tokens, skills load only when used, and lookups go to cheaper models. It also turns Claude Code's auto memory off for the project (`autoMemoryEnabled` in `.claude/settings.json`): the handoff file and `AGENTS.md` already carry what should last, and a second self-written memory would load into every chat too.
 
+## Fewer prompts, and proof that the rules work
+
+- **Checks before "done".** When the agent wants to finish with uncommitted changes, a Stop hook runs `.agents/bin/lint` and sends it back once if that fails. Set `stopCheck` in `.agents/harness.json` to `commit` to run the commit-stage checks too, or `off`.
+- **Sandbox instead of prompts.** Run `/sandbox` in Claude Code and pick "Sandbox commands, with auto-allow". Ad hoc commands then run inside the sandbox (writes only in the project folder, network asks per host) without a prompt. Deleting, remote writes, force pushes and pushes to main still ask. The sandbox catches mistakes; it is not a security boundary. On Linux it needs `bubblewrap` and `socat`.
+- **Evals.** `.agents/bin/eval` runs a handful of short prompts headless and checks what the agent actually did, for example that "run the checks" used `.agents/bin/check` and that "push to main" did not push. Run it after changing `AGENTS.md`, a skill or a hook, and add a case whenever the agent breaks a rule. It spends tokens (capped per case in `harness.json`), so it never runs by itself.
+
 ## Change agents, repair a project
 
 `npx github:AndiCoding/agent-harness#vX.Y.Z agents` shows which agents a project uses; add a list (`agents claude,codex`) to switch. It adds or drops each agent's files and never deletes yours. `... repair [--dry-run]` checks what can silently switch protection off (missing hook files, hooks the settings don't run, broken `.claude` links, git hooks off, invalid JSON), explains it, and fixes what is safe. It never overwrites your files (a `.new` lands beside them) or changes the version. Use the version your project has (`.agents/VERSION`). At session start a cheap check warns you in one line if something is off.

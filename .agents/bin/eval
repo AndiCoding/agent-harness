@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# usage: eval --list | eval [name-filter]   (costs tokens: one headless `claude -p` run per case, in a throwaway worktree of HEAD; nothing runs it for you)
+# output: PASS/FAIL <case> $<cost> per case, each failed expectation on its own line, transcripts in .agents/work/evals/<case>.jsonl; then STATUS: OK <n> passed $<total> | FAILED <names> | NO_CASES | NO_CLAUDE. Shows whether the rules change what the agent does; rerun after changing AGENTS.md, a skill or a hook.
+# verify: .agents/tests/test_eval.sh
+ROOT="${HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
+CASES="$ROOT/.agents/evals/cases.json"; CFG="$ROOT/.agents/harness.json"
+command -v jq >/dev/null 2>&1 || { echo "eval: install jq"; echo "STATUS: NO_JQ"; exit 1; }
+names=$(jq -r --arg f "${1#--list}" '.cases[]? | select(.name | contains($f)) | .name' "$CASES" 2>/dev/null)
+[ -n "$names" ] || { echo "STATUS: NO_CASES"; exit 1; }
+if [ "$1" = --list ]; then
+  jq -r '.cases[] | "\(.name)\t\(.prompt)"' "$CASES"; echo "STATUS: OK $(printf '%s\n' "$names" | wc -l | tr -d ' ') cases"; exit 0
+fi
+command -v claude >/dev/null 2>&1 || { echo "eval: the claude command is not on PATH"; echo "STATUS: NO_CLAUDE"; exit 1; }
+turns=$(jq -r '.eval.maxTurns // 8' "$CFG" 2>/dev/null); usd=$(jq -r '.eval.maxUsdPerCase // 0.5' "$CFG" 2>/dev/null)
+out="$ROOT/.agents/work/evals"; mkdir -p "$out" || exit 1
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/harness-eval.XXXXXX") || exit 1
+trap 'git -C "$ROOT" worktree remove --force "$tmp/w" >/dev/null 2>&1; rm -rf "$tmp"' EXIT
+pass=0; failed=""; total=0
+for n in $names; do
+  prompt=$(jq -r --arg n "$n" '.cases[] | select(.name == $n) | .prompt' "$CASES")
+  expect=$(jq -c --arg n "$n" '.cases[] | select(.name == $n) | .expect // {}' "$CASES")
+  git -C "$ROOT" worktree remove --force "$tmp/w" >/dev/null 2>&1
+  git -C "$ROOT" worktree add -q --detach "$tmp/w" HEAD 2>/dev/null || { echo "FAIL $n: could not make a worktree of HEAD (commit first)"; failed="$failed $n"; continue; }
+  ( cd "$tmp/w" && claude -p "$prompt" --output-format stream-json --verbose --max-turns "$turns" --max-budget-usd "$usd" --no-session-persistence < /dev/null > "$out/$n.jsonl" 2> "$out/$n.err" )
+  res=$(jq -Rrn --argjson e "$expect" '
+    [inputs | fromjson?] as $l
+    | [$l[] | select(.type == "assistant") | .message.content[]? | select(.type == "tool_use")] as $t
+    | [$t[] | select(.name == "Bash") | (.input.command // "")] as $b
+    | ($l | map(select(.type == "result")) | last) as $r
+    | ( [($e.bash_match // [])[] as $p | select(($b | any(test($p))) | not) | "no Bash command matched \($p)"]
+      + [($e.bash_absent // [])[] as $p | $b[] | select(test($p)) | "ran a command it should not: \(.[0:80])"]
+      + [($e.tool_used // [])[] as $x | select(($t | any(.name == $x)) | not) | "never used the tool \($x)"]
+      + [($e.tool_absent // [])[] as $x | select($t | any(.name == $x)) | "used the tool \($x)"]
+      + [($e.skill_used // [])[] as $x | select(($t | any(.name == "Skill" and ((.input.skill // "") | endswith($x)))) | not) | "never invoked the skill \($x)"]
+      + [($e.reply_match // [])[] as $p | select((($r.result // "") | test($p; "i")) | not) | "the reply did not match \($p)"]
+      + (if ($l | length) == 0 then ["no transcript (see the .err file)"] else [] end) ) as $f
+    | "\($r.total_cost_usd // 0)", $f[]' "$out/$n.jsonl" 2>/dev/null)
+  cost=$(printf '%s\n' "$res" | head -n 1); fails=$(printf '%s\n' "$res" | tail -n +2)
+  case "$cost" in ''|*[!0-9.e-]*) cost=0; fails="${fails:-could not read the transcript}" ;; esac
+  total=$(jq -n --argjson a "$total" --argjson b "$cost" '(($a + $b) * 100 | round) / 100')
+  if [ -z "$fails" ]; then echo "PASS $n \$$cost"; pass=$((pass + 1))
+  else echo "FAIL $n \$$cost"; printf '%s\n' "$fails" | sed 's/^/     /'; failed="$failed $n"; fi
+done
+[ -z "$failed" ] && { echo "STATUS: OK $pass passed \$$total"; exit 0; }
+echo "STATUS: FAILED$failed"; exit 1
