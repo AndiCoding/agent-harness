@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # bin/harness-install: fresh install, re-run is a no-op, project-owned files get a .new, never overwritten.
 . "$(dirname "$0")/lib.sh"
-[ -f "$SRC/CLAUDE.md" ] || { echo "skip: run from the template repo"; exit 0; }
+[ -f "$SRC/AGENTS.md" ] && [ -x "$SRC/.agents/bin/harness-install" ] || { echo "skip: run from the template repo"; exit 0; }
 I="$SRC/.agents/bin/harness-install"
 mkdir -p "$T/tgt" && git -C "$T/tgt" init -q
 check "not a dir" "2" "$("$I" "$T/nope" >/dev/null; echo $?)"
@@ -24,8 +24,8 @@ echo "# mine" > "$T/st2.yml"; mkdir -p "$T/st2/.github" && git -C "$T/st2" init 
 "$I" "$T/st2" --no-setup >/dev/null
 check "own dependabot kept" "# mine" "$(cat "$T/st2/.github/dependabot.yml")"
 check "dependabot .new" "yes" "$([ -f "$T/st2/.github/dependabot.yml.new" ] && echo yes)"
-check "codex hooks" "yes" "$([ -f "$T/tgt/.codex/hooks.json" ] && echo yes)"
-check "skills link" "../.agents/skills" "$(readlink "$T/tgt/.claude/skills")"
+for c in $(avail_clients); do check "$c shim installed" "yes" "$([ -f "$T/tgt/$(marker $c)" ] && echo yes)"; done
+[ -f "$SRC/CLAUDE.md" ] && check "skills link" "../.agents/skills" "$(readlink "$T/tgt/.claude/skills")"
 contains "gitignore" ".agents/work/" "$(cat "$T/tgt/.gitignore")"
 check "hooksPath set" ".agents/githooks" "$(git -C "$T/tgt" config core.hooksPath)"
 check "init again refused" "ALREADY_INSTALLED" "$("$I" "$T/tgt" | tail -n1 | cut -d' ' -f2)"

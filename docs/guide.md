@@ -58,7 +58,7 @@ To remove it: `git config --unset core.hooksPath`, delete `.agents/`, `.claude/s
 
 ## Configuration and your own scripts
 
-`.agents/harness.json` is the one config file. `checks` maps names to commands and CI stages (`lint`, `commit`, `platform`, `acceptance`, `release`), so `check android` locally and the CI job run the same thing. `policy` decides which commands pass, which are denied because a script covers them, which only warn (infra), and whether everything else asks or is denied. It also holds formatters per file type and a few thresholds.
+`.agents/harness.json` is the one config file. `checks` maps names to commands and CI stages (`lint`, `commit`, `platform`, `acceptance`, `release`), so `check android` locally and the CI job run the same thing. `policy` decides which commands pass, which are denied because a script covers them, which only warn (infra), and whether everything else asks or is denied. It also holds formatters per file type, a few thresholds, and `worktreeDir` (where `git-task start` puts worktrees, default `.claude/worktrees` inside the repo and git-ignored; worktrees in the old `../<repo>-worktrees/` folder are still found).
 
 On first install, `.agents/bin/detect --apply` reads the build files in the repo root and adds checks for what it finds: Gradle (`./gradlew -q check`), npm, pnpm, yarn or bun (`lint` and `test` scripts, if defined), Python (`pytest`, plus `ruff` if configured), Cargo (`clippy`, `test`), Go (`vet`, `test`) and SwiftPM (`swift test`, macOS). Xcode needs a scheme, so it gets a disabled `_xcode-test` entry: set the scheme and drop the `_`. Detection only adds checks that are missing and never changes yours; run it again after you add a stack. Monorepos with build files in subfolders need their checks added by hand.
 
@@ -80,4 +80,6 @@ Keep the lead session lean: MCP lookups that return a lot go to the `scout` or `
 **Skills or agents are missing in Claude.** `.claude/skills` and `.claude/agents` are symlinks: run `npx agent-harness setup`. On Windows, use `--mode=standard`, enable Developer Mode, or use WSL.
 **A command is denied.** The message names the script to use. If that script is broken, fix it and run `selftest`; don't work around it.
 **Nothing happens.** The hooks fail open without `jq`, so install it.
+**Protection looks off, or you want other agents.** `.agents/bin/repair --dry-run` (or `npx github:AndiCoding/agent-harness#vX.Y.Z repair --dry-run`) lists what is broken: missing hooks, hooks the settings do not run, broken `.claude` links, git hooks off, invalid JSON. Without `--dry-run` it fixes what is safe and puts a `.new` beside files of yours. `... agents` shows the project's agents, `... agents claude,codex` switches them.
+
 **Something feels off.** `npx agent-harness test` (or `npm test` here) checks the whole harness in a few seconds.

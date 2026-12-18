@@ -4,3 +4,4 @@
 .envrc
 *.new
 .DS_Store
+.claude/worktrees/

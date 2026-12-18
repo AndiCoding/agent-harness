@@ -3,6 +3,7 @@
 # output: at most ~40 lines: where you are (branch, worktree, dirty files, issue) + the task handoff (capped at 30 lines).
 # verify: .agents/tests/test_session_context.sh
 . "$(dirname "$0")/lib.sh"
+body() {
 # Fresh clone or worktree without setup: run it (idempotent, local only) and say so.
 # Runs once per clone/worktree (marker in gitignored .agents/work/.setup), or when the .claude links are gone.
 stale=no
@@ -35,4 +36,14 @@ if [ -f "$WORK/board.md" ]; then
   age=$(( $(date +%s) - $(stat -c %Y "$WORK/board.md" 2>/dev/null || stat -f %m "$WORK/board.md" 2>/dev/null || date +%s) ))
   [ "$age" -gt 86400 ] && echo "[harness] .agents/work/board.md is over 24 h old: refresh it via the board skill when you need status."
 fi
+}
+text=$(body)
+# Cheap local check (no network) of what silently disables protection: missing or unwired hooks, broken links, git hooks off.
+health=$("$ROOT/.agents/bin/repair" --check "$ROOT" 2>/dev/null | tail -n 1)
+case "$health" in
+  "STATUS: PROBLEMS"*)
+    line="[harness] Protection may be off: ${health#STATUS: PROBLEMS * }Run .agents/bin/repair --dry-run to see it, or npx github:AndiCoding/agent-harness#v$(cat "$ROOT/.agents/VERSION" 2>/dev/null) repair to fix it."
+    jq -n --arg t "$text" --arg l "$line" '{systemMessage:$l,hookSpecificOutput:{hookEventName:"SessionStart",additionalContext:($t + "\n" + $l + " Tell the user in one line.")}}' ;;
+  *) printf '%s\n' "$text" ;;
+esac
 exit 0

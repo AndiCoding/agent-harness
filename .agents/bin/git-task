@@ -7,17 +7,33 @@ export NO_COLOR=1 GIT_TERMINAL_PROMPT=0
 out() { echo "STATUS: $*"; case "$1" in OK*) exit 0 ;; USAGE) exit 2 ;; *) exit 1 ;; esac; }
 ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || out NOT_A_REPO
 MAIN_WT=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
-WT_BASE="$(dirname "$MAIN_WT")/$(basename "$MAIN_WT")-worktrees"
+# New worktrees go inside the repo (harness.json worktreeDir, default .claude/worktrees); the old sibling folder is still found.
+wtd=$(jq -r '.worktreeDir // ".claude/worktrees"' "$MAIN_WT/.agents/harness.json" 2>/dev/null); wtd=${wtd:-.claude/worktrees}
+case "$wtd" in /*) WT_BASE="$wtd" ;; *) WT_BASE="$MAIN_WT/$wtd" ;; esac
+OLD_BASE="$(dirname "$MAIN_WT")/$(basename "$MAIN_WT")-worktrees"
 TYPES='feat|fix|refactor|perf|test|docs|build|ci|chore|style|revert'
 has_remote() { git remote get-url origin >/dev/null 2>&1; }
 main_branch() {
-  b=$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null); b=${b#origin/}
+  [ -n "${MB:-}" ] && { echo "$MB"; return; }
+  # The remote's real default branch wins: origin/HEAD can be stale or name a branch that is gone.
+  b=$(has_remote && git ls-remote --symref origin HEAD 2>/dev/null | sed -n 's#^ref: refs/heads/\(.*\)[[:space:]]HEAD$#\1#p' | head -n1)
+  [ -n "$b" ] || { b=$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null); b=${b#origin/}
+    [ -z "$b" ] || ! has_remote || git show-ref --verify --quiet "refs/remotes/origin/$b" || b=""; }
   [ -n "$b" ] || { git show-ref --verify --quiet refs/heads/main && b=main || b=master; }
-  echo "$b"
+  MB="$b"; echo "$b"
 }
 dirty() { [ -n "$(git status --porcelain --untracked-files=no)" ]; }
 cur() { git branch --show-current; }
-wt_dir() { printf '%s/%s' "$WT_BASE" "$(printf '%s' "$1" | tr '/' '-')"; }
+wt_dir() { # existing worktree for a branch (new or old location), else the new path
+  n=$(printf '%s' "$1" | tr '/' '-')
+  for base in "$WT_BASE" "$OLD_BASE"; do [ -d "$base/$n" ] && { printf '%s/%s' "$base" "$n"; return; }; done
+  printf '%s/%s' "$WT_BASE" "$n"
+}
+keep_ignored() { # keep worktrees out of git status
+  git -C "$MAIN_WT" check-ignore -q "$WT_BASE/x" 2>/dev/null && return 0
+  ex="$(git -C "$MAIN_WT" rev-parse --git-common-dir)/info/exclude"; mkdir -p "$(dirname "$ex")"
+  rel=${WT_BASE#"$MAIN_WT"/}; case "$WT_BASE" in "$MAIN_WT"/*) printf '/%s/\n' "$rel" >> "$ex" ;; esac
+}
 need_gh() { command -v gh >/dev/null 2>&1 || out NO_GH "install gh and run gh auth login"; }
 
 case "$1" in
@@ -29,7 +45,7 @@ case "$1" in
     base="${3:-$(main_branch)}"
     has_remote && git fetch -q origin "$base" 2>/dev/null && git show-ref --verify --quiet "refs/remotes/origin/$base" && base="origin/$base"
     git rev-parse --verify -q "$base^{commit}" >/dev/null || out NO_BASE "$base"
-    mkdir -p "$WT_BASE"
+    mkdir -p "$WT_BASE"; keep_ignored
     if git show-ref --verify --quiet "refs/heads/$br"; then git worktree add -q "$d" "$br" 2>/dev/null || out FAILED "worktree add $d"
     else git worktree add -q --no-track -b "$br" "$d" "$base" 2>/dev/null || out FAILED "worktree add $d"; fi
     if [ "$(cat "$ROOT/.agents/MODE" 2>/dev/null)" = ignore ]; then
@@ -76,9 +92,11 @@ case "$1" in
     git push -q -u origin HEAD >/dev/null 2>"${TMPDIR:-/tmp}/git-task-push.$$" || { tail -n 3 "${TMPDIR:-/tmp}/git-task-push.$$"; rm -f "${TMPDIR:-/tmp}/git-task-push.$$"; out PUSH_REJECTED "see lines above"; }
     rm -f "${TMPDIR:-/tmp}/git-task-push.$$"
     url=$(gh pr view --json url -q .url 2>/dev/null) && [ -n "$url" ] && out OK_PR_EXISTS "$url"
-    if [ -n "$3" ]; then url=$(gh pr create --base "$m" --title "$title" --body-file "$3" 2>/dev/null)
-    else url=$(gh pr create --base "$m" --title "$title" --body "" 2>/dev/null); fi
-    [ -n "$url" ] || out GH_FAILED "gh pr create"
+    ge="${TMPDIR:-/tmp}/git-task-gh.$$"
+    if [ -n "$3" ]; then url=$(gh pr create --base "$m" --title "$title" --body-file "$3" 2>"$ge")
+    else url=$(gh pr create --base "$m" --title "$title" --body "" 2>"$ge"); fi
+    [ -n "$url" ] || { tail -n 3 "$ge"; rm -f "$ge"; out GH_FAILED "gh pr create (base $m; see lines above)"; }
+    rm -f "$ge"
     out OK_PR_CREATED "$url" ;;
   merge)
     need_gh
