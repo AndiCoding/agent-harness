@@ -51,6 +51,7 @@ Superpowers skills fit the gates: brainstorming (0–1), writing-plans (3), suba
 
 ## Orchestration
 - The lead session orchestrates and talks to the user. Self-contained work goes to an agent from `.agents/agents/` with a full brief: goal, files it owns, files it may only read, constraints, verify command, what to report.
+- **One task per agent.** Send a running agent follow-ups only for corrections to the same work. A new task gets a new agent; if it touches the same files, start it once the first is done and committed. Deliver finished parts as they are ready, do not hold them back for the next one.
 - Models: `scout` / `board-scout` = haiku (lookups, collation), `coder` = sonnet (implementation, tests), `architect` / `grader` / `ui-critic` = opus (judgment). A general subagent must name a model (agent-guard enforces). Using these agents as described here is standing user permission to start them.
 - MCP: recommended servers per project come from `.agents/bin/detect --mcp` (catalog `.agents/mcp.json`); added per user, tokens only in env vars. Big MCP lookups go to `scout` / `board-scout`, which inherit MCP tools read-only (a hook denies writes) and return a summary, not raw results. The delegation hooks warn at 15 calls / 40 KB of tool output (or one 15 KB result) and stop the lead at 80 KB (`harness.json`).
 - Scan cheap, reason expensive: tools + haiku collect findings with file:line into `.agents/work/scratch/<issue>/`; opus judges; the lead gets a summary.

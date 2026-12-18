@@ -17,6 +17,7 @@
 - Hook events are logged to `.agents/work/harness-events.log` and shown to you; the handoff lists them as "Harness gaps".
 - Ad hoc multi-step commands that repeat three times get a reminder to draft a script in `.agents/bin/playground/`.
 - AGENTS.md rule: never skip a hook or skill; stop, report, suggest fixes.
+- AGENTS.md rule: one task per agent. Follow-ups are for corrections to the same work; a new task gets a new agent, and finished parts are delivered as they are ready.
 - Context reminders at 50% and 70%.
 
 ### Fixed
