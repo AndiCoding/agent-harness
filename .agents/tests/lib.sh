@@ -27,4 +27,7 @@ check() { # description expected actual
 contains() { # description needle haystack
   case "$3" in *"$2"*) ;; *) echo "  $1: missing [$2] in [$3]"; FAILS=$((FAILS + 1)) ;; esac
 }
+# Clients whose shim file this source repo has (a project may have dropped some): tests use what is present.
+marker() { case "$1" in claude) echo CLAUDE.md ;; codex) echo .codex/hooks.json ;; gemini) echo .gemini/settings.json ;; esac; }
+avail_clients() { for c in claude codex gemini; do [ -f "$SRC/$(marker $c)" ] && echo "$c"; done; }
 done_() { exit $FAILS; }
