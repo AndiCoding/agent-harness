@@ -2,7 +2,9 @@
 
 **Take your AI coding from ad hoc prompting to an engineered, multi-agent harness: faster workflow, fewer tokens, better results. Deterministic scripts and guards keep agents predictable; scripts, skills, hooks and agents make it easy to extend.**
 
-Agents start every session from zero, so you repeat yourself, they improvise shell pipelines, and decisions get lost. This puts the rules in the repo instead: one `AGENTS.md` every agent reads, verified scripts that end in a fixed `STATUS` code, hooks that block what you never want, and small gates with a handoff between them. Each job goes to the right model: Haiku for lookups and mechanical work, Sonnet for building, Opus only for architecture and review, so you don't pay top-tier prices for grep. It works with any project, new or already under way.
+Agents start every session from zero, so you repeat yourself and decisions get lost. This puts the rules in the repo: one `AGENTS.md` every agent reads, verified scripts that end in a fixed `STATUS` code, hooks, and small gates with a handoff between them. Each job goes to the right model (Haiku for lookups, Sonnet for building, Opus for architecture and review). It works with any project, new or already under way.
+
+**You stay in control.** Each stage waits for your OK. Every command the agent runs says what it does and why. Anything that can lose work or leave your machine asks first, every time, with the reason. When a hook stops the agent, you see it with suggested fixes, so you can close gaps as you go. It is not a sandbox, and the explanations are checked for presence, not truth.
 
 ## Discover the path before you build it
 
@@ -20,10 +22,14 @@ Each stage ends with a file and your OK, then a handoff, so the next session sta
 
 ## Quick start
 
+Pick a version on the [releases page](https://github.com/AndiCoding/agent-harness/releases) and read its notes. Then, in your project:
+
 ```sh
 cd path/to/your-project
-npx github:AndiCoding/agent-harness init
+npx github:AndiCoding/agent-harness#v0.6.0 init
 ```
+
+(Quote the argument if your shell treats `#` specially: `'github:AndiCoding/agent-harness#v0.6.0'`.) A project stays on the version it was installed with until someone runs `upgrade`; `.agents/VERSION` shows which one.
 
 It asks for an install mode and the agents you use (or name them: `init claude codex`), then sets everything up. It detects your stack (Gradle, npm, Python, Cargo, Go, SwiftPM, Xcode), adds the matching build and test checks, writes a Dependabot config, and recommends MCP servers that fit the project. Needs `git`, `jq`, `bash` and Node 18.
 
@@ -31,12 +37,14 @@ Pick **committed** (the default) if you also run agents in the cloud, like Claud
 
 ## Upgrade
 
-`init` is for the first install only; in a project that already has the harness it stops and points you here. To bring in the latest harness, run this in the project:
+`init` is for the first install only; in a project that already has the harness it stops and points you here. Read the notes of the version you want on the [releases page](https://github.com/AndiCoding/agent-harness/releases), then run this in the project (replace `vX.Y.Z`):
 
 ```sh
-npx github:AndiCoding/agent-harness upgrade --dry-run   # preview, changes nothing
-npx github:AndiCoding/agent-harness upgrade
+npx github:AndiCoding/agent-harness#vX.Y.Z upgrade --dry-run   # preview, changes nothing
+npx github:AndiCoding/agent-harness#vX.Y.Z upgrade
 ```
+
+**Latest from main, or your own fork.** The same commands without `#vX.Y.Z` fetch the newest `main`, which may change or break between runs. A fork or branch works the same way: `npx github:<you>/agent-harness#<branch> init`.
 
 | Files | What happens |
 |---|---|
@@ -46,9 +54,10 @@ npx github:AndiCoding/agent-harness upgrade
 
 Then:
 
-1. Read the `summary` line: how many files were updated or added, and which `.new` files need merging. Merge what you want from each `.new` file and delete it. They are gitignored, so `git status` won't list them; the upgrade output does.
-2. Commit the upgrade to your main branch through a PR.
-3. For work already in progress, run `.agents/bin/git-task sync` on each open branch to rebase it onto the new main.
+1. Read the `summary` line: how many files were updated or added, and which `.new` files need merging. Merge what you want from each `.new` file and delete it. They are gitignored, so `git status` won't list them; the upgrade output does, and every new session reminds you until none are left.
+2. Start a new Claude session (quit and reopen; `/clear` is not enough) so the new hooks and settings load. A session that was already running says so once.
+3. Commit the upgrade to your main branch through a PR.
+4. For work already in progress, run `.agents/bin/git-task sync` on each open branch to rebase it onto the new main.
 
 Upgrading from a version that ran the harness self-tests on every push? Delete the `harness` entry under `checks` in `.agents/harness.json` to stop that.
 
@@ -76,6 +85,10 @@ What should the next chat start with?
 ```
 
 Pick any, or type your own. What you do not pick is kept under "Parked" in the same file, never dropped. Then you type `/clear` yourself (the agent cannot). The new chat loads the handoff by itself. Claude Code shows the picker; Codex, Gemini CLI and Antigravity print a numbered list, and you answer with numbers or text. `/handoff` does the same, and the status line and hooks remind you when context gets full.
+
+## Change agents, repair a project
+
+`npx github:AndiCoding/agent-harness#vX.Y.Z agents` shows which agents a project uses; add a list (`agents claude,codex`) to switch. It adds or drops each agent's files and never deletes yours. `... repair [--dry-run]` checks what can silently switch protection off (missing hook files, hooks the settings don't run, broken `.claude` links, git hooks off, invalid JSON), explains it, and fixes what is safe. It never overwrites your files (a `.new` lands beside them) or changes the version. Use the version your project has (`.agents/VERSION`). At session start a cheap check warns you in one line if something is off.
 
 ## What's inside
 

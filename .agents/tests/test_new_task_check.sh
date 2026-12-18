@@ -29,4 +29,14 @@ echo 80 > .agents/work/.context-pct; echo 0 > .agents/work/.context-nudged
 out=$(p 'I want to clear this chat and continue after')
 contains "clear phrase at 80%" "handoff skill" "$out"
 check    "only one message"    "no" "$(case "$out" in *"Context is at"*) echo yes ;; *) echo no ;; esac)"
+# harness changed while the session runs: say once to start a new session
+rm -f .agents/work/.context-pct
+hook session-context.sh '{"source":"startup","session_id":"s2"}' >/dev/null
+p() { hook new-task-check.sh "$(jq -nc --arg p "$1" '{prompt:$p,session_id:"s2"}')"; }
+check "unchanged is quiet" "" "$(p 'fix the label')"
+echo '# changed' >> .agents/hooks/format.sh
+contains "changed says new session" "Start a new Claude session" "$(p 'fix the label')"
+check "only once" "" "$(p 'fix the label')"
+hook session-context.sh '{"source":"clear","session_id":"s2"}' >/dev/null
+check "clear keeps warned state" "warned" "$(cat .agents/work/.sessions/s2)"
 done_

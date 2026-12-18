@@ -13,4 +13,14 @@ contains "issue"   "issue: ABC-12" "$out"
 contains "handoff" "line 30" "$out"
 case "$out" in *"line 31"*) echo "  handoff not capped"; FAILS=$((FAILS + 1)) ;; esac
 check "line count" "33" "$(printf '%s\n' "$out" | wc -l | tr -d ' ')"
+# upgrade leftovers: reminded at every session start until merged
+printf 'x\n' > AGENTS.md.new; mkdir -p .claude; printf '{}' > .claude/settings.json.new
+out=$(hook session-context.sh '{"source":"startup","session_id":"s1"}')
+contains "names pending .new" "Upgrade not finished: merge each .new" "$out"
+contains "lists files" ".claude/settings.json.new AGENTS.md.new" "$(printf '%s' "$out" | jq -r .systemMessage)"
+rm AGENTS.md.new .claude/settings.json.new
+out=$(hook session-context.sh '{"source":"startup","session_id":"s1"}')
+case "$out" in *"Upgrade not finished"*) echo "  reminder did not go away"; FAILS=$((FAILS + 1)) ;; esac
+touch .agents/work/x.new; case "$(hook session-context.sh '{"source":"startup"}')" in *x.new*) echo "  work .new not ignored"; FAILS=$((FAILS + 1)) ;; esac
+check "session stamp saved" "yes" "$([ -s .agents/work/.sessions/s1 ] && echo yes)"
 done_

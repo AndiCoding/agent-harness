@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# usage: agents
+# output: the agents this project uses (.agents/CLIENTS) and the command that changes them, then STATUS: OK_AGENTS <list>.
+# verify: .agents/tests/test_repair.sh
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+c=$(cat "$ROOT/.agents/CLIENTS" 2>/dev/null); c=${c:-antigravity,claude,codex,gemini}
+echo "agents  $c"
+echo "change  npx github:AndiCoding/agent-harness#v$(cat "$ROOT/.agents/VERSION" 2>/dev/null) agents claude,codex   (adds or drops files per agent; never deletes yours)"
+echo "STATUS: OK_AGENTS $c"

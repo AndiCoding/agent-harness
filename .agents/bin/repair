@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# usage: repair [--dry-run] [--check] [--from <package-dir>] [dir]
+# output: one line per finding (found / fixed / kept / todo / note), then STATUS: OK_HEALTHY | OK_REPAIRED <n> | OK_DRY_RUN <n> | PROBLEMS <n> (needs you) | VERSION_MISMATCH <installed> <running> | NO_HARNESS | USAGE. --check prints only the status (used at session start).
+# verify: .agents/tests/test_repair.sh
+# Fixes what silently disables protection: missing harness files, scripts that are not executable, missing .claude links, a wrong core.hooksPath.
+# Never rewrites a file you changed or invalid JSON, never changes the installed version, never deletes (leftovers of unselected agents are only listed).
+# Without --from it only looks at this project; with --from (npx passes it) it can also restore missing files from that package, which must have the installed version.
+out() { echo "STATUS: $*"; case "$1" in OK*) exit 0 ;; USAGE) exit 2 ;; *) exit 1 ;; esac; }
+dry=no; check=no; from=""; T=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --dry-run) dry=yes ;; --check) check=yes ;;
+    --from) shift; from="$1" ;;
+    -*) out USAGE "repair [--dry-run] [--from <package-dir>] [dir] (unknown: $1)" ;;
+    *) T="$1" ;;
+  esac; shift
+done
+command -v jq >/dev/null 2>&1 || out USAGE "jq is required"
+[ -n "$T" ] || T=$(git rev-parse --show-toplevel 2>/dev/null) || out NO_HARNESS "not in a git repo"
+T=$(cd "$T" 2>/dev/null && pwd) || out USAGE "no such folder"
+[ -f "$T/.agents/VERSION" ] || out NO_HARNESS "no .agents/VERSION here; install a release first: https://github.com/AndiCoding/agent-harness/releases"
+inst=$(cat "$T/.agents/VERSION")
+SRC=""; [ -n "$from" ] && SRC=$(cd "$from" && pwd)
+say() { [ $check = yes ] || echo "$@"; }
+if [ -n "$SRC" ] && [ "$(cat "$SRC/.agents/VERSION")" != "$inst" ]; then
+  say "found   this project has harness $inst but the running package is $(cat "$SRC/.agents/VERSION"); repair never changes the version"
+  say "todo    run the same version: npx github:AndiCoding/agent-harness#v$inst repair   (0.5.0 was never tagged: if that fails, use upgrade to move to a tagged release)"
+  out VERSION_MISMATCH "$inst $(cat "$SRC/.agents/VERSION")"
+fi
+clients=$(cat "$T/.agents/CLIENTS" 2>/dev/null); clients=${clients:-antigravity,claude,codex,gemini}
+uses() { case ",$clients," in *",$1,"*) return 0 ;; esac; return 1; }
+wired_in() { # client -> settings files holding its hooks
+  case "$1" in claude) ls "$T/.claude/settings.json" "$T/.claude/settings.local.json" 2>/dev/null ;; codex) ls "$T/.codex/hooks.json" 2>/dev/null ;; esac
+}
+hooks_of() { jq -r '.hooks[][]?.hooks[]?.command' "$1" 2>/dev/null | sed -n 's#.*\(\.agents/hooks/[A-Za-z0-9_-]*\.sh\).*#\1#p' | sort -u; }
+
+# scan: lines "F|text" (repair can fix) and "U|text" (needs you).
+scan() {
+  for f in .agents/harness.json .claude/settings.json .claude/settings.local.json .gemini/settings.json .codex/hooks.json; do
+    [ -f "$T/$f" ] && ! jq -e . "$T/$f" >/dev/null 2>&1 && echo "U|invalid JSON in $f (fix it by hand; repair never rewrites it)"
+  done
+  for f in "$T"/.agents/bin/* "$T"/.agents/hooks/*.sh "$T"/.agents/githooks/* "$T"/.agents/setup "$T"/.agents/statusline.sh; do
+    [ -f "$f" ] && [ ! -x "$f" ] && case "$f" in */lib.sh) ;; *) echo "F|not executable: ${f#$T/}" ;; esac
+  done
+  [ "$(git -C "$T" config core.hooksPath)" = .agents/githooks ] || echo "F|git hooks are off: core.hooksPath is not .agents/githooks"
+  if uses claude; then for d in skills agents; do [ -e "$T/.claude/$d" ] || echo "F|missing or broken link .claude/$d"; done; fi
+  for c in claude codex; do
+    uses $c || continue
+    for s in $(wired_in $c); do
+      for h in $(hooks_of "$s"); do [ -f "$T/$h" ] || echo "F|${s#$T/} points to a missing hook file: $h"; done
+    done
+  done
+  if [ -n "$SRC" ]; then
+    [ $check = yes ] || (cd "$SRC" && "$SRC/.agents/bin/harness-install" "$T" --repair --dry-run 2>/dev/null) | sed -n 's/^new     \(.*\)$/F|missing harness file: \1/p'
+  fi
+  # Hooks the harness has but the settings do not run (settings are yours: a .new is written beside them, never an edit).
+  if uses claude; then
+    have=$(for s in $(wired_in claude); do hooks_of "$s"; done | sort -u)
+    if [ -n "$have" ]; then
+      for h in .agents/hooks/*.sh; do case "$h" in */lib.sh) continue ;; esac
+        printf '%s\n' "$have" | grep -qx "$h" || echo "U|hook not wired in the Claude settings: $h"
+      done
+    fi
+  fi
+  if uses codex && [ -n "$SRC" ] && [ -f "$SRC/.codex/hooks.json" ] && [ -f "$T/.codex/hooks.json" ]; then
+    for h in $(hooks_of "$SRC/.codex/hooks.json"); do hooks_of "$T/.codex/hooks.json" | grep -qx "$h" || echo "U|hook not wired in .codex/hooks.json: $h"; done
+  fi
+}
+before=$(scan)
+if [ $check = yes ]; then
+  [ -z "$before" ] && out HEALTHY
+  out PROBLEMS "$(printf '%s\n' "$before" | wc -l | tr -d ' ') $(printf '%s' "$before" | cut -d'|' -f2 | tr '\n' ';')"
+fi
+for c in claude codex gemini; do
+  uses $c && continue
+  for f in $(case $c in claude) echo CLAUDE.md .claude/settings.json ;; codex) echo .codex/hooks.json ;; gemini) echo .gemini/settings.json ;; esac); do
+    [ -e "$T/$f" ] && say "note    $f is left over from $c, which this project does not use (delete it if you like; repair never deletes)"
+  done
+done
+[ -z "$before" ] && { say "ok      nothing to repair"; out OK_HEALTHY; }
+printf '%s\n' "$before" | cut -d'|' -f2 | sed 's/^/found   /'
+n=$(printf '%s\n' "$before" | wc -l | tr -d ' ')
+[ $dry = yes ] && out OK_DRY_RUN "$n"
+if printf '%s\n' "$before" | grep -q '^F|'; then
+  [ -n "$SRC" ] && "$SRC/.agents/bin/harness-install" "$T" --repair --no-setup | sed -n 's/^new     /fixed   restored /p'
+  (cd "$T" && .agents/setup --quick >/dev/null 2>&1)
+fi
+# Unwired hooks: put the package's settings beside yours as .new.
+if printf '%s\n' "$before" | grep -q 'not wired in the Claude settings' && [ -n "$SRC" ]; then
+  s=$(wired_in claude | head -n1); sm="$SRC/.claude/settings.json"
+  [ -f "$s" ] && [ -f "$sm" ] && cp "$sm" "$s.new" && echo "kept    ${s#$T/}.new has the package's settings; merge the missing hooks by hand, then delete it"
+fi
+after=$(scan)
+printf '%s\n' "$before" | grep '^F|' | while IFS= read -r l; do printf '%s\n' "$after" | grep -qxF -- "$l" || echo "fixed   ${l#F|}"; done
+rest=$(printf '%s\n' "$after" | grep -c '^')
+[ -z "$after" ] && out OK_REPAIRED "$n"
+printf '%s\n' "$after" | cut -d'|' -f2 | sed 's/^/todo    /'
+out PROBLEMS "$rest left (see todo lines)"
