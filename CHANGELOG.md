@@ -6,9 +6,10 @@
 - **AGENTS.md is less than half as long** (10.8 KB to 5 KB, 89 lines to 52). It keeps project facts, eight hard rules and the working rules. Rules a hook already enforces are one line each (Bash descriptions, command length, commit format, nesting depth); the gate table, gate details and CI notes moved into the `gate-review`, `board` and `checks` skills, which load only when used. A new `Build and test` line under "This project" asks for the commands and anything non-standard about the repo. After `upgrade`, merge `AGENTS.md.new` by hand.
 - **The fast lane is the default.** A change with no new screen, flow or public interface that fits one session goes build, `check` and `lint`, PR, one handoff, with `grader` only for criteria the checks cannot prove. The full gates stay for a new screen or flow, a new interface, or work that spans sessions.
 - **Delegation is triggered by output size only.** The warning after 15 direct tool calls is off (`nudgeAfter: 0`); the 40 KB warning, the 15 KB single-result warning and the 80 KB stop stay. `harness.json` is yours, so set `nudgeAfter` to 0 there to get this, or keep 15.
+- **Claude Code's auto memory is off in new installs** (`"autoMemoryEnabled": false` in `.claude/settings.json`). The handoff file carries task state and AGENTS.md, tests and checks carry what lasts, so a third, self-written store only adds tokens to every session and can disagree with them. Existing notes are not deleted. To keep it, remove the line; to get this in an installed project, add the line to your own `.claude/settings.json`.
 
 ### New
-- `.agents/bin/context-audit`: lists what a new Claude Code session loads from disk, biggest first (instruction files, skill descriptions per plugin, MCP servers by name), and suggests what to turn off for this project. Read-only; tool definitions and claude.ai connectors are not on disk, so confirm with `/context`.
+- `.agents/bin/context-audit`: lists what a new Claude Code session loads from disk, biggest first (instruction files, auto memory, skill descriptions per plugin, MCP servers by name), and suggests what to turn off for this project. Read-only; tool definitions and claude.ai connectors are not on disk, so confirm with `/context`.
 - README section "Saving tokens": how `context-audit`, `/plugin` and `/mcp`, the context reminders and `cost` fit together.
 
 ## 0.6.1

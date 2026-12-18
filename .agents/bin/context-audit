@@ -14,6 +14,16 @@ for f in "$ROOT/AGENTS.md" "$ROOT/CLAUDE.md" "$ROOT/CLAUDE.local.md" "$C/CLAUDE.
   n="$f"; case "$f" in "$HOME"/*) n="~${f#"$HOME"}" ;; esac
   b=$(bytes "$f"); [ "$b" -gt 0 ] && row $((b / 4)) memory "$n"
 done
+# Auto memory: Claude's own notes for this project; the first 200 lines or 25 KB of MEMORY.md load in every session.
+# The folder is named after the main repository, so worktrees share it. Skipped when a settings file turns auto memory off.
+main=$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null); main=${main%/.git}; [ -d "$main" ] || main="$ROOT"
+mem="$C/projects/$(printf '%s' "$main" | sed 's#[^A-Za-z0-9]#-#g')/memory/MEMORY.md"
+memoff=$(for s in "$C/settings.json" "$ROOT/.claude/settings.json" "$ROOT/.claude/settings.local.json"; do
+  [ -f "$s" ] && jq -r 'select(.autoMemoryEnabled == false) | "off"' "$s" 2>/dev/null; done)
+if [ -f "$mem" ] && [ -z "$memoff" ]; then
+  b=$(head -n 200 "$mem" | head -c 25600 | wc -c | tr -d ' ')
+  row $((b / 4)) memory "auto memory MEMORY.md ($(find "$(dirname "$mem")" -type f | wc -l | tr -d ' ') files, loaded part)"
+fi
 # 2. Skill descriptions: only the frontmatter of each SKILL.md is loaded up front.
 front() { awk 'NR==1 && $0!="---"{exit} /^---$/{n++; next} n==1{print} n>=2{exit}' "$1" | wc -c | tr -d ' '; }
 group() { # label dir...: sums the frontmatter of every SKILL.md below the dirs
@@ -47,6 +57,7 @@ sort -t "$(printf '\t')" -k1,1nr -k3 "$rows" | awk -F'\t' '{printf "%6s %-7s %s\
 want=" $("$ROOT/.agents/bin/detect" --mcp 2>/dev/null | tail -n 1 | sed 's/^STATUS: [A-Z_]* *//') "
 sug=$(awk -F'\t' -v want="$want" '
   $2=="skills" && $3 ~ /^plugin:/ && $1 >= 500 { split($3, a, " "); printf "suggest: %s loads ~%d tokens of skill descriptions in every session; if this project does not use it, turn it off for the project in /plugin\n", a[1], $1 }
+  $2=="memory" && $3 ~ /^auto memory/ && $1 >= 1000 { printf "suggest: auto memory is ~%d tokens in every session; prune it in /memory, or turn it off for this project with \"autoMemoryEnabled\": false in .claude/settings.json (the handoff file and AGENTS.md already carry what lasts)\n", $1; next }
   $2=="memory" && $1 >= 2000 { printf "suggest: %s is ~%d tokens in every session; move procedures into skills\n", $3, $1 }
   $2=="mcp" { split($3, a, " "); if (index(want, " " a[1] " ") == 0) printf "suggest: MCP server %s %s is not in this project'"'"'s recommended set (.agents/bin/detect --mcp); if unused here, disable it in /mcp\n", a[1], a[2] }' "$rows" | sort)
 [ -n "$sug" ] && printf '%s\n' "$sug"
