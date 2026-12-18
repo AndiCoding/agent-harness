@@ -7,7 +7,9 @@ git init -q "$T/app" && cd "$T/app" && git config user.email t@example.com && gi
 check "version" "$(cat "$SRC/.agents/VERSION")" "$(node "$C" version)"
 check "init" "OK_INSTALLED" "$(node "$C" init | tail -n1 | cut -d' ' -f2)"
 mkdir -p sub && cd sub
-contains "pass-through from subfolder" "harness" "$(node "$C" check --list)"
+contains "pass-through from subfolder" "git-task" "$(node "$C" help)"
+check "no harness self-tests in a project's checks" "" "$(node "$C" check --list | grep selftest)"
+check "template-only workflow not installed" "no" "$([ -e ../.github/workflows/selftest.yml ] && echo yes || echo no)"
 check "unknown" "2" "$(node "$C" bogus >/dev/null; echo $?)"
 check "outside a repo" "STATUS: NO_HARNESS (run: npx agent-harness init)" "$(cd "$T" && node "$C" lint)"
 git init -q "$T/pos"

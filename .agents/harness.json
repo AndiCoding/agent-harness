@@ -2,12 +2,7 @@
   "_comment": "The one place for project values. Hooks and .agents/bin scripts read it with jq. Edit freely; run .agents/bin/selftest after.",
   "project": "<PROJECT NAME>",
   "checks": {
-    "_comment": "name -> {stage, os, cmd}. stage: lint | commit | platform | acceptance | release. os: any | macos | linux | windows. cmd runs from the repo root. Run: .agents/bin/check <name> or --stage <stage>.",
-    "harness": {
-      "stage": "commit",
-      "os": "any",
-      "cmd": ".agents/bin/selftest"
-    }
+    "_comment": "name -> {stage, os, cmd}. stage: lint | commit | platform | acceptance | release. os: any | macos | linux | windows. cmd runs from the repo root. Run: .agents/bin/check <name> or --stage <stage>."
   },
   "policy": {
     "_comment": "command-policy.sh. covered: raw commands a script already wraps (denied, with the script to use). allow: command prefixes that pass silently (read-only + everyday git). warn: infra/deploy, one-line warning, never blocks. adhoc: ask | deny | allow for anything else. askScripts: harness scripts that are one-way doors (ask even though scripts normally pass).",
