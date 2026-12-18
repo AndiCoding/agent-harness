@@ -5,7 +5,7 @@ git add -A >/dev/null; git commit -q -m "chore: init"
 d() { decision "$(hook command-policy.sh "$(bashcall "$1")")"; }
 check "read-only git"        ""     "$(d 'git status')"
 check "pipe of allowed"      ""     "$(d 'git log --oneline | head -5')"
-check "env prefix"           ""     "$(d 'FOO=1 git diff')"
+check "env prefix"           ""     "$(d 'LC_ALL=C git diff')"
 check "quoted pipe"          ""     "$(d 'grep "a|b" file')"
 check "harness script"       ""     "$(d '.agents/bin/check harness')"
 check "harness via env path" ""     "$(d '"$CLAUDE_PROJECT_DIR"/.agents/bin/help')"
@@ -53,10 +53,10 @@ done
 check "quoted > ignored" "" "$(d 'grep "a>b" f')"
 # destructive git asks; plain forms run
 for c in 'git restore f' 'git restore --worktree f' 'git restore --staged --worktree f' 'git checkout -- f' 'git checkout -f main' 'git checkout HEAD f' 'git checkout .' 'git switch --discard-changes main' 'git switch -f main' \
-         'git stash drop' 'git stash clear' 'git branch -D x' 'git push --delete origin x' 'git push origin :x' 'git worktree remove ../w'; do
+         'git stash drop' 'git stash clear' 'git stash pop' 'git stash apply' 'git branch -D x' 'git push --delete origin x' 'git push origin :x' 'git worktree remove ../w'; do
   check "git asks: $c" "ask" "$(d "$c")"
 done
-for c in 'git restore --staged f' 'git checkout main' 'git checkout feat/x' 'git checkout -b feat/y' 'git checkout -b feat/y main' 'git switch main' 'git switch -c feat/z' 'git stash' 'git stash pop' 'git branch -d x' 'git branch feat/q' 'git commit -m x' 'git push -u origin feat/ABC-1-x' 'git worktree list'; do
+for c in 'git restore --staged f' 'git checkout main' 'git checkout feat/x' 'git checkout -b feat/y' 'git checkout -b feat/y main' 'git switch main' 'git switch -c feat/z' 'git stash' 'git branch -d x' 'git branch feat/q' 'git commit -m x' 'git push -u origin feat/ABC-1-x' 'git worktree list'; do
   check "git runs: $c" "" "$(d "$c")"
 done
 for c in '.agents/bin/git-task pr "feat: x"' '.agents/bin/work-gc --apply' '.agents/bin/install-statusline --apply' '.agents/bin/harness-install /tmp/x' '.agents/bin/detect --apply'; do
@@ -71,5 +71,20 @@ contains "several parts" "\`python3\` can run any code" "$(m 'rm a && python3 x.
 contains "deny user text" "Blocked \`./gradlew test\` because a harness script already does this" "$(m './gradlew test')"
 printf '#!/bin/sh\n' > .agents/bin/fresh-script; chmod +x .agents/bin/fresh-script
 contains "new script" "is a new script that is not committed yet. Open it to see what it does." "$(m .agents/bin/fresh-script)"
-contains "force push" "can overwrite commits on the remote, which cannot be undone" "$(m 'git push --force origin x')"
+contains "force push" "git push that rewrites or deletes remote branches can discard work" "$(m 'git push --force origin x')"
+# bypasses found in review: all must ask
+for c in 'git push origin +main' 'git push origin fix/x:main' 'git push origin HEAD:refs/heads/main' 'git push --mirror' 'git push --all' 'git push --prune' 'git push -uf origin x' 'git push -ud origin x' \
+         'ls & rm a.txt' 'cat <(rm a.txt)' 'cat >(rm a.txt)' 'gh api --method=DELETE repos/o/r' 'gh api graphql -fquery=x' 'gh api -Fa=b x' 'gh api --field=a=b x' 'gh api --input=f x' 'gh api -XPOST x' \
+         'sort -o f a' 'sort --output=f a' 'sort -ro f a' 'rg --pre ./x foo' 'git diff --output=f' 'git log --output=f' 'git show --output=f' 'git rebase --exec "x" main' 'git rebase -x x main' \
+         'LD_PRELOAD=x ls' 'FOO=1 git diff' 'sudo ls' 'date -s 10:00' 'tree -o f' 'git branch -f x HEAD' 'git fetch origin +a:b' 'git pull -f' 'uniq a b' 'file -C'; do
+  check "ask: $c" "ask" "$(d "$c")"
+done
+for c in 'ls 2>&1' 'ls &>/dev/null' 'ls >&2' 'ls |& cat' 'LC_ALL=C LANG=C ls' 'NO_COLOR=1 ls' 'gh api repos/o/r' 'gh api -X GET repos/o/r' 'sort a' 'sort -r a' 'date +%s' 'git commit --amend -m x' 'git diff --stat' 'git fetch origin' 'git pull' 'uniq a' 'tree -L 2'; do
+  check "runs: $c" "" "$(d "$c")"
+done
+# order: a long or undescribed command is denied before it can ask
+jq ".maxCommandLines = 10 | .maxCommandChars = 600" .agents/harness.json > x && mv x .agents/harness.json
+check "long with risky part denied" "deny" "$(w "rm a
+$(printf 'echo %s\n' $(seq 1 15))" "$G" '')"
+check "risky without description denied" "deny" "$(w 'rm a.txt' - '')"
 done_
