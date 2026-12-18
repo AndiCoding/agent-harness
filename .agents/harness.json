@@ -109,7 +109,9 @@
       "install-statusline --apply",
       "harness-install",
       "detect --apply"
-    ]
+    ],
+    "autoAllow": "clean",
+    "_comment_autoAllow": "autoAllow: clean (default) = commands that pass every check above, and file work confined to .agents/work/ or .agents/bin/playground/, run without a prompt. off = they fall through to Claude Code's own prompt."
   },
   "nudgeAfter": 15,
   "repeatAfter": 3,
@@ -126,5 +128,14 @@
   "stopKB": 80,
   "nudgeResultKB": 15,
   "maxCommandLines": 10,
-  "maxCommandChars": 600
+  "maxCommandChars": 600,
+  "design": {
+    "_comment": "Design work lives in docs/design/ (mockups, briefs, decisions.md); diagrams beside the architecture docs. artifactHosts: links to these hosts are copies for viewing and need an exported copy in docs/design/ (gate-check artifacts). ui: auto | true | false decides whether setup adds docs/design/.",
+    "artifactHosts": [
+      "claude.ai",
+      "claude.site",
+      "v0.dev"
+    ],
+    "ui": "auto"
+  }
 }

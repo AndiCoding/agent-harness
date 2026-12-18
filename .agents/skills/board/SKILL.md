@@ -18,4 +18,5 @@ Always go through the `board-scout` agent (haiku); never call board tools from t
 
 Writes: show the scout's draft to the user. Only after a yes, write it (the board's write tools are on `permissions.ask`).
 
-Briefs, decisions and acceptance criteria live on the issue; long agent detail goes in a collapsed "Agent notes" section there.
+Acceptance criteria live on the issue; long agent detail goes in a collapsed "Agent notes" section there.
+Design files, design decisions and diagrams live in the repo; the board only links to them, on the main branch, never copies. `pr-impact` proposes those links when the PR opens; write them after it merges, with the user's yes. An issue whose only design link is an artifact URL gets flagged: export it (skill `design`).

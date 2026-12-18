@@ -127,6 +127,9 @@ do_ mkdir -p "$T/.agents"; do_ sh -c "echo $mode > '$T/.agents/MODE'"
 if [ $upgrade = yes ] && [ -n "$old_v" ]; then
   echo "summary ${old_v} -> ${new_v}: $upd updated, $added new, ${newc} to merge by hand${newlist:+:$newlist}"
   [ -n "$newlist" ] && echo "summary merge what you want from each .new into the file beside it, then delete the .new"
+  # Design files live in the repo: list artifact links with no exported copy. Moves nothing.
+  HARNESS_ROOT="$T" "$SRC/.agents/bin/gate-check" artifacts 2>/dev/null | sed -n 's/^FAIL artifact /design  export /p' |
+    sed 's/$/ (skill design: export the source and a PNG to docs\/design\/)/'
 fi
 [ $dry = yes ] && { echo "STATUS: OK_DRY_RUN $n"; exit 0; }
 [ $n -eq 0 ] && [ $newc -eq 0 ] && [ -z "$migrated" ] && [ "$old_v" = "$new_v" ] && { echo "STATUS: OK_UP_TO_DATE $new_v"; exit 0; }

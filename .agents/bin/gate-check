@@ -1,16 +1,48 @@
 #!/usr/bin/env bash
-# usage: gate-check <3|4|5> [issue]
-# output: PASS/FAIL <item> per deterministic exit item of the gate, then STATUS: OK | FAILED <n>. Judgment items stay with the user and the grader.
+# usage: gate-check <2|3|4|5|artifacts> [issue]
+# output: PASS/FAIL <item> per deterministic exit item of the gate, then STATUS: OK | FAILED <n>. Judgment items stay with the user and the grader. artifacts: only the design checks (artifact links have an exported copy; relative links in docs/design/README.md and decisions.md exist).
 # verify: .agents/tests/test_gate_check.sh
 ROOT="${HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
 cd "$ROOT" || exit 2
-g="$1"; case "$g" in 3|4|5) ;; *) echo "STATUS: USAGE gate-check <3|4|5> [issue]"; exit 2 ;; esac
+g="$1"; case "$g" in 2|3|4|5|artifacts) ;; *) echo "STATUS: USAGE gate-check <2|3|4|5|artifacts> [issue]"; exit 2 ;; esac
 b=$(git branch --show-current 2>/dev/null)
 id="$2"; [ -n "$id" ] || id=$(printf '%s' "$b" | sed -n 's#^[a-z]*/\([A-Za-z][A-Za-z0-9]*-[0-9][0-9]*\).*#\1#p')
 [ -n "$id" ] || { [ -f .agents/work/current ] && id=$(head -n1 .agents/work/current); }
 h=".agents/work/${id:-none}.md"
 f=0
 item() { if eval "$2" >/dev/null 2>&1; then echo "PASS $1"; else echo "FAIL $1"; f=$((f + 1)); fi; }
+# Design and build gates: every artifact link in docs/design/ needs an exported copy named on the same line.
+artifacts() {
+  hosts=$(jq -r '(.design.artifactHosts // ["claude.ai","claude.site","v0.dev"]) | map(gsub("\\."; "\\.")) | join("|")' .agents/harness.json 2>/dev/null)
+  [ -d docs/design ] && [ -n "$hosts" ] || { echo "PASS no artifact links in docs/design/"; return; }
+  n=0
+  while IFS= read -r hit; do
+    [ -n "$hit" ] || continue
+    file=${hit%%:*}; line=${hit#*:}; n=$((n + 1))
+    url=$(printf '%s' "$line" | grep -Eo "https?://[^ )>\`\"']*($hosts)[^ )>\`\"']*" | head -n 1)
+    ok=no
+    for c in $(printf '%s' "$line" | grep -Eo 'docs/design/[^ )>`"'"'"']+'); do [ -e "$c" ] && ok=yes; done
+    if [ $ok = yes ]; then echo "PASS artifact $url has an exported copy"
+    else echo "FAIL artifact $url in $file has no exported copy (expected $(dirname "$file")/<mockup> plus a PNG, named on the same line)"; f=$((f + 1)); fi
+  done <<EOT
+$(grep -rE --include='*.md' "^.*https?://[^ )>\`\"']*($hosts).*$" docs/design 2>/dev/null)
+EOT
+  [ $n -eq 0 ] && echo "PASS no artifact links in docs/design/"
+  # Relative links in the index and the decisions file must point at files that exist.
+  for idx in docs/design/README.md docs/design/decisions.md; do
+    [ -f "$idx" ] || continue
+    for l in $(sed -e 's/<!--.*-->//g' "$idx" | grep -oE '\]\([^)[:space:]]+' | sed 's/^](//; s/#.*$//' | sort -u); do
+      case "$l" in ''|http:*|https:*|mailto:*|/*) continue ;; esac
+      if [ -e "docs/design/$l" ]; then echo "PASS link $l in $idx"
+      else echo "FAIL link $l in $idx: docs/design/$l is missing"; f=$((f + 1)); fi
+    done
+  done
+}
+if [ "$g" = artifacts ] || [ "$g" = 2 ]; then
+  artifacts
+  [ $f -eq 0 ] && { echo "STATUS: OK"; exit 0; }
+  echo "STATUS: FAILED $f"; exit 1
+fi
 item "handoff file $h exists"            "[ -f '$h' ]"
 item "handoff is at most 30 lines"       "[ \$(wc -l < '$h') -le 30 ]"
 item "plan has steps with a verify:"     "grep -Eq '^[0-9]+\..*verify:' '$h'"
@@ -19,6 +51,7 @@ if [ "$g" -ge 4 ]; then
   item "no uncommitted changes"            "[ -z \"\$(git status --porcelain --untracked-files=no)\" ]"
   item "commit-stage checks pass"          ".agents/bin/check --stage commit"
   item "lint passes"                       ".agents/bin/lint"
+  artifacts
 fi
 if [ "$g" -ge 5 ]; then
   item "grader review says VERDICT: PASS"  "grep -q '^VERDICT: PASS' '.agents/work/scratch/$id/review.md'"

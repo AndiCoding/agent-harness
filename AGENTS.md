@@ -14,7 +14,7 @@ Fresh clone or worktree: if `git config core.hooksPath` is not `.agents/githooks
 
 ## Hard rules
 1. **No ad hoc commands.** Use a `.agents/bin/` script when one exists; never retype its command by hand (`.agents/bin/help` lists them).
-   Big multi-step command with no script yet? Draft it in `.agents/bin/playground/`, make its output deterministic, verify it, promote it. A simple one-off command just asks. The allow lists in `harness.json` prevent accidents; they are not a sandbox, and anything that can discard work or leave the machine always asks.
+   Big multi-step command with no script yet? Draft it in `.agents/bin/playground/`, make its output deterministic, verify it, promote it. A simple one-off command just asks. Clean commands and file work inside `.agents/work/` or `.agents/bin/playground/` run without a prompt (`policy.autoAllow`). The allow lists in `harness.json` prevent accidents; they are not a sandbox, and anything that can discard work or leave the machine always asks.
 2. **Broken script or hook = fix the script.** Re-verify with `.agents/bin/selftest`, commit as `fix(bin): …`. Never work around it with a one-off command.
 3. **New task = hand off, then clear.** When a prompt starts a new task, a gate passes, or the user says they want to clear, reset or continue in a new chat (invoke the handoff skill yourself), run `/handoff` first (status, plan, memories to `.agents/work/<issue>.md`, shown in chat), then suggest `/clear` in one line.
 4. **Done means proven.** Show command output, screenshots or test results. No "should work".
@@ -31,6 +31,7 @@ Fresh clone or worktree: if `git config core.hooksPath` is not `.agents/githooks
 - Every correction from the user becomes a test or a check, so it cannot recur. Corrections about how agents work (hooks, skills, commands, approvals, reports) are proposed as a change to the agent-harness repo, with a hook or test where possible; local memory is only for facts about the user or one project. If the harness cannot change now, list it under "Harness gaps" in the handoff.
 - Keep replies short; detail goes in files, the chat gets the path.
 - Context hygiene: at natural breaks (task done, gate passed, after big tool output) tell the user the context use in one line and suggest `/compact <what to keep>` to continue, or for new work tell the user to say "I want to clear this chat" (saves their picks), then `/clear`. The status line and a hook remind at 50% and 70%.
+- Change project files with the Edit/Write tools, never `sed -i`, `perl -pi` or redirects: edits keep the normal permissions and show a clean diff. Keep Bash calls short and single-purpose; one writing part in a chain makes the whole line ask.
 - Every Bash call needs a `description`: what, why, and the effect (changes files where, deletes, installs, sends data off this machine); name the script file if you run one. The hook denies a missing one and commands over 10 lines / 600 chars: split them or write a script file. Do not mix read-only steps with changing ones. Example: "Push the fix branch to GitHub so the pull request can be opened".
 
 ## Workflow gates
@@ -46,6 +47,7 @@ Each gate ends with a file, the user's OK, `/handoff` and `/clear`. Skills: `int
 | 5 Verify | evidence; `grader` (+ `ui-critic` for UI) | `gate-check 5` OK |
 | 6 Ship | PR + board update proposal | merged |
 
+Designs live in the repo, never only as an artifact: mockups, briefs and design decisions in `docs/design/` (read `docs/design/README.md` before UI work; decisions in `docs/design/decisions.md`), architecture diagrams beside the architecture docs (default `docs/architecture/`, Mermaid first). The board only links to them on main.
 Fast lane: one file or a small reversible change with no UI or interface change skips gates 1–2. Say you take it and why.
 Superpowers skills fit the gates: brainstorming (0–1), writing-plans (3), subagent-driven-development and TDD (4), verification-before-completion (5), systematic-debugging for bugs.
 
@@ -83,4 +85,4 @@ Local cache `.agents/work/board.md` (≤ 20 lines, related issues only, refreshe
 - Commands: `.agents/bin/help` (check, lint, selftest, detect, triage, gate-check, git-task, board-cache, repeats, work-gc, package); drafts in `.agents/bin/playground/`
 - Config read by hooks and scripts: `.agents/harness.json` (checks, command policy, formatters) · MCP catalog: `.agents/mcp.json`
 - Skills: `.agents/skills/` · Agents: `.agents/agents/` · Claude hooks: `.agents/hooks/` · Git hooks: `.agents/githooks/`
-- Templates (handoff, PR body, agent report, design brief): `.agents/templates/` · Designs: `docs/design/<ISSUE>/` · Board: `.agents/board.md` · Task state: `.agents/work/` · Decisions: `docs/decisions/`
+- Templates (handoff, PR body, agent report, design brief): `.agents/templates/` · Designs: `docs/design/` (templates in `.agents/templates/design/`) · Diagrams: `docs/architecture/` · Board: `.agents/board.md` · Task state: `.agents/work/` · Decisions: `docs/decisions/`

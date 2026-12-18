@@ -15,5 +15,7 @@
 ```
 
 ## Links
-- Mockup: `docs/design/<ISSUE>/mockup.html` <and artifact link, if any>
+- Mockup: `docs/design/<ISSUE>/mockup.html` · picture: `docs/design/<ISSUE>/mockup.png` · status: proposed
+- Artifact (copy for viewing, optional): <url> · copy: docs/design/<ISSUE>/mockup.html
+- Decisions: `docs/design/decisions.md`
 - Review: VERDICT <PASS|FIX|BLOCK>, round <n>
