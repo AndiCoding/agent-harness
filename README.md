@@ -31,11 +31,11 @@ Pick **committed** (the default) if you also run agents in the cloud, like Claud
 
 ## Upgrade
 
-To bring the latest harness into a project that already has it, run this in the project:
+`init` is for the first install only; in a project that already has the harness it stops and points you here. To bring in the latest harness, run this in the project:
 
 ```sh
-npx github:AndiCoding/agent-harness init --upgrade --dry-run   # preview, changes nothing
-npx github:AndiCoding/agent-harness init --upgrade
+npx github:AndiCoding/agent-harness upgrade --dry-run   # preview, changes nothing
+npx github:AndiCoding/agent-harness upgrade
 ```
 
 | Files | What happens |
@@ -46,7 +46,7 @@ npx github:AndiCoding/agent-harness init --upgrade
 
 Then:
 
-1. Merge what you want from each `.new` file and delete it. They are gitignored, so `git status` won't list them; the upgrade output does.
+1. Read the `summary` line: how many files were updated or added, and which `.new` files need merging. Merge what you want from each `.new` file and delete it. They are gitignored, so `git status` won't list them; the upgrade output does.
 2. Commit the upgrade to your main branch through a PR.
 3. For work already in progress, run `.agents/bin/git-task sync` on each open branch to rebase it onto the new main.
 

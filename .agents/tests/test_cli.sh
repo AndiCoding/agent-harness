@@ -6,6 +6,12 @@ C="$SRC/bin/agent-harness.js"
 git init -q "$T/app" && cd "$T/app" && git config user.email t@example.com && git config user.name t
 check "version" "$(cat "$SRC/.agents/VERSION")" "$(node "$C" version)"
 check "init" "OK_INSTALLED" "$(node "$C" init | tail -n1 | cut -d' ' -f2)"
+check "init again points to upgrade" "ALREADY_INSTALLED" "$(node "$C" init | tail -n1 | cut -d' ' -f2)"
+contains "init again names upgrade" "agent-harness upgrade" "$(node "$C" init | tail -n1)"
+check "upgrade up to date" "OK_UP_TO_DATE" "$(node "$C" upgrade | tail -n1 | cut -d' ' -f2)"
+check "upgrade dry run" "OK_DRY_RUN" "$(node "$C" upgrade --dry-run | tail -n1 | cut -d' ' -f2)"
+check "upgrade bad flag" "USAGE" "$(node "$C" upgrade --mode=ignore | tail -n1 | cut -d' ' -f2)"
+check "upgrade without harness" "NO_HARNESS" "$(mkdir -p "$T/bare" && git init -q "$T/bare" && node "$C" upgrade "$T/bare" | tail -n1 | cut -d' ' -f2)"
 mkdir -p sub && cd sub
 contains "pass-through from subfolder" "git-task" "$(node "$C" help)"
 check "no harness self-tests in a project's checks" "" "$(node "$C" check --list | grep selftest)"
