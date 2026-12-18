@@ -1,6 +1,6 @@
 ---
 name: checks
-description: Run builds, tests, lint, selftest, triage and gate checks through .agents/bin scripts, and act on their STATUS line by a fixed table. Use whenever you verify work, a check fails, or a gate needs proof.
+description: Run builds, tests, lint, triage and gate checks through .agents/bin scripts, and act on their STATUS line by a fixed table. Use whenever you verify work, a check fails, or a gate needs proof.
 ---
 # Checks and their outcomes
 
@@ -18,7 +18,7 @@ Every `.agents/bin` script ends with `STATUS: <CODE> [detail]`. Act on the code;
 | | FLAKY | passed on rerun: propose a board issue (after a yes); never count it as green |
 | | UNKNOWN | read the last 40 lines of the log, then decide |
 | `lint` | OK / PROBLEMS `<n>` | fix each listed line |
-| `selftest` | OK / FAILED `<tests>` | fix the script or hook, never the call site; rerun selftest |
+| `selftest` (only after editing `.agents/` files; never for project work) | OK / FAILED `<tests>` | fix the script or hook, never the call site; rerun selftest |
 | `gate-check <3\|4\|5>` | OK | ask the user for the gate OK |
 | | FAILED `<n>` | fix each FAIL line, rerun |
 | `board-cache` | FRESH | use the lines shown; no board call |

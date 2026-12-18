@@ -20,7 +20,7 @@ Fresh clone or worktree: if `git config core.hooksPath` is not `.agents/githooks
 4. **Done means proven.** Show command output, screenshots or test results. No "should work".
 5. **Ask before one-way doors:** force push, push to main, deleting data, publishing a release, writing to the board, anything that leaves the repo. Two-way doors (branches, PRs, local edits) just go.
 6. **No secrets in files.** Reference env vars or the secret manager by name.
-7. After changing a script or hook, run `.agents/bin/selftest` and show its output.
+7. **Selftest is for the harness only.** Run `.agents/bin/selftest` only after you change a file in `.agents/` (scripts, hooks), and show its output. For project work use `check` and `lint`; never suggest selftest otherwise. After an upgrade the user may run it once by hand.
 8. **Scripts have a fixed output contract.** Last line `STATUS: <CODE> [detail]`; exit 0 = OK_*, 1 = needs action, 2 = usage. The matching skill (`git`, `checks`) maps each CODE to the next step: act on it, do not re-reason it.
 9. **Recurring actions become scripts.** When the same kind of command or step comes up a third time (the repeat-check hook says so, `/handoff` lists `.agents/bin/repeats`), suggest a script in one line: playground, verify, promote. Anything that needs no judgment is a script, not an agent call.
 
