@@ -66,6 +66,7 @@ check "script safe form runs" "allow" "$(d '.agents/bin/work-gc')"
 # wording the owner reads
 m() { printf '%s' "$(hook command-policy.sh "$(bashcall "$1")")" | jq -r '.hookSpecificOutput.permissionDecisionReason // empty, .systemMessage // empty' 2>/dev/null; }
 contains "known risky" "Asks because \`rm\` deletes files, which cannot be undone." "$(m 'rm a.txt')"
+contains "sed points to Edit" "use the Edit tool instead" "$(m "sed -i 's/a/b/' docs/x.md")"
 contains "unknown" "Asks because \`zzztool\` is not on the list of harmless commands." "$(m 'zzztool --x')"
 contains "several parts" "\`python3\` can run any code" "$(m 'rm a && python3 x.py')"
 contains "deny user text" "Blocked \`./gradlew test\` because a harness script already does this" "$(m './gradlew test')"

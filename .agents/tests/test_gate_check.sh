@@ -16,4 +16,32 @@ check "gate 5"        "STATUS: OK" "$(last 5)"
 echo "VERDICT: BLOCK" > .agents/work/scratch/ABC-4/ui-review.md
 check "ui blocks"     "STATUS: FAILED 1" "$(last 5)"
 .agents/bin/gate-check 9 >/dev/null; check "usage" 2 "$?"
+# design: artifact links need an exported copy in docs/design/
+check "no designs passes" "STATUS: OK" "$(last 2)"
+check "no designs artifacts" "STATUS: OK" "$(last artifacts)"
+mkdir -p docs/design/ABC-4
+printf '# brief\n- Mockup: https://claude.ai/public/artifacts/abc · copy: docs/design/ABC-4/mockup.html\n' > docs/design/ABC-4/brief.md
+out=$(.agents/bin/gate-check 2)
+check "missing copy fails" "STATUS: FAILED 1" "$(printf '%s' "$out" | tail -n1)"
+contains "names the file" "https://claude.ai/public/artifacts/abc in docs/design/ABC-4/brief.md has no exported copy" "$out"
+rm -rf .agents/work/scratch/ABC-4/ui-review.md
+contains "build gate fails too" "FAIL artifact" "$(.agents/bin/gate-check 4)"
+printf '<html></html>\n' > docs/design/ABC-4/mockup.html
+check "copy exists passes" "STATUS: OK" "$(last 2)"
+printf 'Board: https://v0.dev/chat/x\n' >> docs/design/ABC-4/brief.md
+check "other host fails" "STATUS: FAILED 1" "$(last artifacts)"
+printf 'See https://example.com/x\n' > docs/design/ABC-4/notes.md
+check "other links ignored" "STATUS: FAILED 1" "$(last artifacts)"
+# index and decisions: relative links must exist
+rm docs/design/ABC-4/notes.md; printf -- '- Mockup: docs/design/ABC-4/mockup.html\n' > docs/design/ABC-4/brief.md
+cp .agents/templates/design/README.md .agents/templates/design/decisions.md docs/design/
+check "template links pass" "STATUS: OK" "$(last 2)"
+printf '| ![](ABC-4/mockup.png) | ABC-4 | chosen | [src](ABC-4/mockup.html#state-empty) |\n[web](https://x.dev/a)\n' >> docs/design/README.md
+out=$(.agents/bin/gate-check 2)
+check "missing png fails" "STATUS: FAILED 1" "$(printf '%s' "$out" | tail -n1)"
+contains "names the missing path" "FAIL link ABC-4/mockup.png in docs/design/README.md: docs/design/ABC-4/mockup.png is missing" "$out"
+contains "anchor link ok" "PASS link ABC-4/mockup.html in docs/design/README.md" "$out"
+printf 'png' > docs/design/ABC-4/mockup.png
+printf -- '- [brief](ABC-9/brief.md)\n' >> docs/design/decisions.md
+contains "decisions checked" "FAIL link ABC-9/brief.md in docs/design/decisions.md" "$(.agents/bin/gate-check artifacts)"
 done_

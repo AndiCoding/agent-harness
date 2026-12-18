@@ -48,6 +48,21 @@ for d in $(case ",$clients," in *,claude,*) echo skills agents ;; esac); do
     [ "$status" = OK ] && status=SKILLS_DIR_TAKEN; detail="${detail:+$detail }.claude/$d"
   else ln -s "../.agents/$d" ".claude/$d" && echo "fixed   .claude/$d -> ../.agents/$d"; fi
 done
+# Design folder: only for projects with UI work, only the files that are missing; never overwrites.
+ui=$(jq -r '.design.ui // "auto"' .agents/harness.json 2>/dev/null)
+if [ "$ui" = auto ]; then
+  ui=false
+  { [ -d docs/design ] || ls ./*.xcodeproj >/dev/null 2>&1 || [ -n "$(find . -maxdepth 5 -name AndroidManifest.xml -not -path './.git/*' -not -path '*/node_modules/*' 2>/dev/null | head -n 1)" ] ||
+    grep -Eqs '"(react|vue|next|svelte|@angular/core|vite|astro|react-native|expo)"' package.json ||
+    grep -rqsE 'import SwiftUI|import UIKit' --include='*.swift' . 2>/dev/null; } && ui=true
+fi
+if [ "$ui" = true ]; then
+  made=""
+  for t in README.md CLAUDE.md decisions.md; do
+    [ -e "docs/design/$t" ] || { mkdir -p docs/design && cp ".agents/templates/design/$t" "docs/design/$t" && made="$made $t"; }
+  done
+  [ -n "$made" ] && echo "fixed   docs/design/:$made (from .agents/templates/design/)" || echo "ok      docs/design/"
+fi
 chmod +x .agents/bin/* .agents/hooks/*.sh .agents/githooks/* .agents/statusline.sh .agents/tests/*.sh .agents/setup 2>/dev/null
 echo "ok      scripts executable"
 for t in git jq; do command -v $t >/dev/null 2>&1 && echo "ok      $t" || echo "missing $t (required; macOS: brew install $t)"; done

@@ -231,7 +231,7 @@ if [ -n "$adhoc" ]; then
       "gh api write") w="this \`gh api\` call changes something on GitHub" ;;
       "script outside .agents/") w="it runs a script that is not part of the harness" ;;
       "find that runs or deletes") w="this \`find\` can run commands or delete files" ;;
-      "sed that may write or run") w="this \`sed\` may write files or run commands" ;;
+      "sed that may write or run") w="this \`sed\` may write files or run commands (to change a file, use the Edit tool instead)" ;;
       *) w="\`$a\` is not on the list of harmless commands" ;;
     esac
     adhoc_why="$adhoc_why $w;"
