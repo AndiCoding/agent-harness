@@ -93,7 +93,7 @@
       "git-task finish"
     ]
   },
-  "nudgeAfter": 8,
+  "nudgeAfter": 15,
   "repeatAfter": 3,
   "agentsMdMaxLines": 150,
   "workMaxFiles": 6,
@@ -102,5 +102,11 @@
     "kt": "ktlint -F",
     "kts": "ktlint -F",
     "swift": "swift-format -i"
-  }
+  },
+  "nudgeKB": 40,
+  "stopAfter": 0,
+  "stopKB": 80,
+  "nudgeResultKB": 15,
+  "maxCommandLines": 10,
+  "maxCommandChars": 600
 }

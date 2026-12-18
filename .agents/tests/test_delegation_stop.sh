@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# delegation-stop.sh: denies after stopAfter calls or stopKB; allow list; handoff writes; resets; subagents exempt; 0 = off.
+. "$(dirname "$0")/lib.sh"; mkrepo
+export TMPDIR="$T"
+jq '.nudgeAfter = 0 | .nudgeKB = 0 | .stopAfter = 3 | .stopKB = 10' .agents/harness.json > x && mv x .agents/harness.json
+post() { hook delegation-nudge.sh "$(jq -nc --arg t "${1:-Read}" --arg r "${2:-ok}" --arg s "${3:-s1}" '{session_id:$s,tool_name:$t,tool_response:$r}')"; }
+pre() { hook delegation-stop.sh "$(jq -nc --arg t "$1" --arg s "${2:-s1}" --arg p "${3:-}" '{session_id:$s,hook_event_name:"PreToolUse",tool_name:$t,tool_input:{file_path:$p}}')"; }
+big() { head -c "$1" /dev/zero | tr '\0' x; }
+post >/dev/null; post >/dev/null
+check "under limit" "" "$(pre Read)"
+post >/dev/null
+out=$(pre Read); check "calls deny" "deny" "$(decision "$out")"
+contains "reason" "2-3 solutions" "$out"; contains "user line" "systemMessage" "$out"
+for t in Agent Task AskUserQuestion SendMessage Skill TodoWrite TaskCreate ToolSearch ExitPlanMode mcp__ccd_session__x; do
+  case "$t" in Agent|Task) continue ;; esac; check "allow $t" "" "$(pre $t)"
+done
+check "write handoff" "" "$(pre Write s1 "$T/repo/.agents/work/X-1.md")"
+check "edit relative" "" "$(pre Edit s1 ".agents/work/X-1.md")"
+check "write elsewhere" "deny" "$(decision "$(pre Write s1 "$T/repo/src/a.kt")")"
+check "traversal" "deny" "$(decision "$(pre Write s1 "$T/repo/.agents/work/../../src/a")")"
+check "other session" "" "$(pre Read s2)"
+check "subagent exempt" "" "$(hook delegation-stop.sh '{"session_id":"s1","agent_id":"a","tool_name":"Read"}')"
+contains "event log" "stop	Read" "$(cat .agents/work/harness-events.log)"
+check "Agent allowed" "" "$(pre Agent)"; check "reset by Agent" "" "$(pre Read)"
+post >/dev/null; post >/dev/null; post >/dev/null; check "again deny" "deny" "$(decision "$(pre Read)")"
+hook delegation-stop.sh '{"session_id":"s1","hook_event_name":"UserPromptSubmit","prompt":"hi"}' >/dev/null
+check "reset by prompt" "" "$(pre Read)"
+post Read "$(big 12000)" k >/dev/null; check "kb deny" "deny" "$(decision "$(pre Read k)")"
+jq '.stopKB = 0' .agents/harness.json > x && mv x .agents/harness.json
+check "kb off" "" "$(pre Read k)"
+jq '.stopAfter = 0' .agents/harness.json > x && mv x .agents/harness.json
+post >/dev/null; post >/dev/null; post >/dev/null; post >/dev/null
+check "calls off" "" "$(pre Read)"
+check "malformed" "" "$(hook delegation-stop.sh 'not json')"
+check "no session" "" "$(hook delegation-stop.sh '{"tool_name":"Read"}')"
+# wiring
+S="$SRC/.claude/settings.json"
+if [ -f "$S" ]; then
+  check "pre wired" 1 "$(jq '[.hooks.PreToolUse[]|select(.matcher=="*")|.hooks[].command|select(endswith("delegation-stop.sh"))]|length' "$S")"
+  check "prompt wired" 1 "$(jq '[.hooks.UserPromptSubmit[].hooks[].command|select(endswith("delegation-stop.sh"))]|length' "$S")"
+  check "post wired" 1 "$(jq '[.hooks.PostToolUse[]|select(.matcher=="*")|.hooks[].command|select(endswith("delegation-nudge.sh"))]|length' "$S")"
+  check "mcp wired" 1 "$(jq '[.hooks.PreToolUse[]|select(.matcher=="mcp__.*")|.hooks[].command|select(endswith("mcp-readonly-guard.sh"))]|length' "$S")"
+fi
+done_

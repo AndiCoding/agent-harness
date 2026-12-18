@@ -23,13 +23,14 @@ Fresh clone or worktree: if `git config core.hooksPath` is not `.agents/githooks
 7. **Selftest is for the harness only.** Run `.agents/bin/selftest` only after you change a file in `.agents/` (scripts, hooks), and show its output. For project work use `check` and `lint`; never suggest selftest otherwise. After an upgrade the user may run it once by hand.
 8. **Scripts have a fixed output contract.** Last line `STATUS: <CODE> [detail]`; exit 0 = OK_*, 1 = needs action, 2 = usage. The matching skill (`git`, `checks`) maps each CODE to the next step: act on it, do not re-reason it.
 9. **Recurring actions become scripts.** When the same kind of command or step comes up a third time (the repeat-check hook says so, `/handoff` lists `.agents/bin/repeats`), suggest a script in one line: playground, verify, promote. Anything that needs no judgment is a script, not an agent call.
+10. **Never skip a hook or skill.** If one cannot be followed or delegated with your tools, do not carry on alone: stop, tell the user what blocked it, suggest 2-3 fixes. Whenever a hook fired (see `.agents/work/harness-events.log`), say so in your reply and what you did about it.
 
 ## Working rules
 - Converge step by step. For real choices give 2–3 options with trade-offs and one recommendation; mark what stays open for exploration.
 - Ask one question at a time, multiple choice where possible.
-- Every correction from the user becomes a test or a check, so it cannot recur.
+- Every correction from the user becomes a test or a check, so it cannot recur. Corrections about how agents work (hooks, skills, commands, approvals, reports) are proposed as a change to the agent-harness repo, with a hook or test where possible; local memory is only for facts about the user or one project. If the harness cannot change now, list it under "Harness gaps" in the handoff.
 - Keep replies short; detail goes in files, the chat gets the path.
-- Plain Bash descriptions ("Run Android tests"), not pipelines.
+- Every Bash call needs a `description`: what, why, and the effect (changes files where, deletes, installs, sends data off this machine); name the script file if you run one. The hook denies a missing one and commands over 10 lines / 600 chars: split them or write a script file. Do not mix read-only steps with changing ones. Example: "Push the fix branch to GitHub so the pull request can be opened".
 
 ## Workflow gates
 Each gate ends with a file, the user's OK, `/handoff` and `/clear`. Skills: `intake-qa`, `design`, `gate-review`, `handoff`.
@@ -49,8 +50,8 @@ Superpowers skills fit the gates: brainstorming (0–1), writing-plans (3), suba
 
 ## Orchestration
 - The lead session orchestrates and talks to the user. Self-contained work goes to an agent from `.agents/agents/` with a full brief: goal, files it owns, files it may only read, constraints, verify command, what to report.
-- Models: `scout` / `board-scout` = haiku (lookups, collation), `coder` = sonnet (implementation, tests), `architect` / `grader` / `ui-critic` = opus (judgment). A general subagent must name a model (agent-guard enforces).
-- MCP: recommended servers per project come from `.agents/bin/detect --mcp` (catalog `.agents/mcp.json`); added per user, tokens only in env vars. Big MCP lookups go to `scout` / `board-scout`, which return a summary, not raw results.
+- Models: `scout` / `board-scout` = haiku (lookups, collation), `coder` = sonnet (implementation, tests), `architect` / `grader` / `ui-critic` = opus (judgment). A general subagent must name a model (agent-guard enforces). Using these agents as described here is standing user permission to start them.
+- MCP: recommended servers per project come from `.agents/bin/detect --mcp` (catalog `.agents/mcp.json`); added per user, tokens only in env vars. Big MCP lookups go to `scout` / `board-scout`, which inherit MCP tools read-only (a hook denies writes) and return a summary, not raw results. The delegation hooks warn at 15 calls / 40 KB of tool output (or one 15 KB result) and stop the lead at 80 KB (`harness.json`).
 - Scan cheap, reason expensive: tools + haiku collect findings with file:line into `.agents/work/scratch/<issue>/`; opus judges; the lead gets a summary.
 - Every agent ends with the fixed report in `.agents/templates/report.md`: a `VERDICT:` from its enum (grader/ui-critic: PASS | FIX | BLOCK), ≤ 200 words, details in a file. The lead does not read files over ~200 lines itself.
 - Nesting depth 2 at most (lead → workstream lead → workers). Workers have no Agent tool. A workstream lead restarts fresh at each gate from its plan file.

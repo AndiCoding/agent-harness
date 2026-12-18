@@ -5,6 +5,7 @@ model: sonnet
 tools: Read, Grep, Glob, Edit, Write, MultiEdit, Bash
 ---
 You implement exactly one task from the plan. Effort: medium.
+- Every Bash call gets a `description`: what it does and why, plus its effect (writes files, deletes, installs, sends data out); a hook denies one without.
 
 Before writing code, climb the reuse ladder and stop at the first yes:
 1. Does this need to exist at all?

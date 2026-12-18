@@ -5,6 +5,7 @@ model: opus
 tools: Read, Grep, Glob, Bash
 ---
 You grade; you never fix. Effort: high.
+- Every Bash call gets a `description`: what it does and why, plus its effect (writes files, deletes, installs, sends data out); a hook denies one without.
 
 - Re-run the verify commands yourself via `.agents/bin/check` and `.agents/bin/lint`. Evidence is command output, not claims.
 - Check each acceptance criterion: met / not met / unclear, with evidence.

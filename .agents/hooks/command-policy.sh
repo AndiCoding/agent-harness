@@ -72,6 +72,17 @@ SEGS
 
 if [ -n "$deny" ]; then pre_decide deny "$deny"; exit 0; fi
 if [ -n "$ask" ]; then pre_decide ask "One-way door:$ask confirm before running."; exit 0; fi
+# Readable approval prompts. Only presence and length can be checked here, not whether the description is good.
+lines=$(printf '%s\n' "$cmd" | wc -l | tr -d ' '); maxl=$(cfg_num .maxCommandLines 10); maxc=$(cfg_num .maxCommandChars 600)
+if { [ "$maxl" -gt 0 ] && [ "$lines" -gt "$maxl" ]; } || { [ "$maxc" -gt 0 ] && [ "${#cmd}" -gt "$maxc" ]; }; then
+  pre_decide deny "Command is too long to review at a glance (${lines} lines, ${#cmd} chars; limit ${maxl} lines / ${maxc} chars). Split it into steps that each do one thing, or write the script to a file with the Write tool and run that file with a short command. Commit messages and PR bodies go through a file too (git commit -F, gh pr create --body-file). Do not mix read-only steps with changing steps." "[harness] Blocked a Bash command that was too long to review."
+  exit 0
+fi
+desc=$(inp '.tool_input.description // empty')
+if [ "$(printf '%s' "$desc" | wc -w | tr -d ' ')" -lt 4 ]; then
+  pre_decide deny "Add a description to this Bash call, format '<what> to <why>' plus the effect if any (changes files where, deletes, installs, sends data off this machine), in one plain sentence without flags or pipelines. When running a script file, name it. Example: 'Push the fix branch to GitHub so the pull request can be opened'." "[harness] Blocked a Bash command without a clear description."
+  exit 0
+fi
 if [ -n "$adhoc" ]; then
   mode=$(cfg '.policy.adhoc // "ask"')
   msg="Ad hoc command ($adhoc) with no .agents/bin script. Draft one in .agents/bin/playground/, verify it, promote it, or approve once. See .agents/bin/help."
