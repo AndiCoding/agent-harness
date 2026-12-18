@@ -57,6 +57,8 @@ Git hooks and CI back up every agent.
 - `.agents/agents/` and `.agents/skills/`: subagents with fixed verdicts, and skills
 - `.agents/harness.json`: the one config file
 
+UI work starts with `/design`: a short brief and a mockup, reviewed by the ui-critic before any code.
+
 Install modes, existing repos, upgrades, configuration and troubleshooting are in the [guide](docs/guide.md).
 
 ## License
