@@ -30,6 +30,7 @@ Fresh clone or worktree: if `git config core.hooksPath` is not `.agents/githooks
 - Ask one question at a time, multiple choice where possible.
 - Every correction from the user becomes a test or a check, so it cannot recur. Corrections about how agents work (hooks, skills, commands, approvals, reports) are proposed as a change to the agent-harness repo, with a hook or test where possible; local memory is only for facts about the user or one project. If the harness cannot change now, list it under "Harness gaps" in the handoff.
 - Keep replies short; detail goes in files, the chat gets the path.
+- Context hygiene: at natural breaks (task done, gate passed, after big tool output) tell the user the context use in one line and suggest `/compact <what to keep>` to continue, or for new work tell the user to say "I want to clear this chat" (saves their picks), then `/clear`. The status line and a hook remind at 50% and 70%.
 - Every Bash call needs a `description`: what, why, and the effect (changes files where, deletes, installs, sends data off this machine); name the script file if you run one. The hook denies a missing one and commands over 10 lines / 600 chars: split them or write a script file. Do not mix read-only steps with changing ones. Example: "Push the fix branch to GitHub so the pull request can be opened".
 
 ## Workflow gates

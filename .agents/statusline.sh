@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # usage: Claude Code statusLine command (reads session JSON on stdin). Needs jq.
-# output: one line: context ring + % · model · branch [· /handoff?]; also saves the % to .agents/work/.context-pct.
+# output: one line: context ring + % · model · branch [· /compact? at 50% · /handoff → /clear at 70%]; also saves the % to .agents/work/.context-pct.
 # verify: .agents/tests/test_statusline.sh
 input=$(cat)
 command -v jq >/dev/null 2>&1 || { echo "statusline: install jq"; exit 0; }
@@ -21,5 +21,5 @@ elif [ "$pct" -lt 75 ]; then c=$'\033[33m'; r=$'\033[0m'
 else c=$'\033[31m'; r=$'\033[0m'; fi
 line="${c}${ring} ${pct}%${r} · ${model}"
 [ -n "$branch" ] && line="$line · $branch"
-[ "$pct" -ge 50 ] && line="$line · ${c}/handoff?${r}"
+if [ "$pct" -ge 70 ]; then line="$line · ${c}/handoff → /clear${r}"; elif [ "$pct" -ge 50 ]; then line="$line · ${c}/compact?${r}"; fi
 printf '%s\n' "$line"
