@@ -26,10 +26,10 @@ Pick a version on the [releases page](https://github.com/AndiCoding/agent-harnes
 
 ```sh
 cd path/to/your-project
-npx github:AndiCoding/agent-harness#v0.6.0 init
+npx github:AndiCoding/agent-harness#v0.6.1 init
 ```
 
-(Quote the argument if your shell treats `#` specially: `'github:AndiCoding/agent-harness#v0.6.0'`.) A project stays on the version it was installed with until someone runs `upgrade`; `.agents/VERSION` shows which one.
+(Quote the argument if your shell treats `#` specially: `'github:AndiCoding/agent-harness#v0.6.1'`.) A project stays on the version it was installed with until someone runs `upgrade`; `.agents/VERSION` shows which one.
 
 It asks for an install mode and the agents you use (or name them: `init claude codex`), then sets everything up. It detects your stack (Gradle, npm, Python, Cargo, Go, SwiftPM, Xcode), adds the matching build and test checks, writes a Dependabot config, and recommends MCP servers that fit the project. Needs `git`, `jq`, `bash` and Node 18.
 
