@@ -13,6 +13,8 @@ npx github:AndiCoding/agent-harness init
 
 It asks for an install mode and the agents you use (or name them: `init claude codex`), then sets everything up. It detects your stack (Gradle, npm, Python, Cargo, Go, SwiftPM, Xcode), adds the matching build and test checks, writes a Dependabot config, and recommends MCP servers that fit the project. Needs `git`, `jq`, `bash` and Node 18.
 
+Pick **committed** (the default) if you also run agents in the cloud, like Claude Code on the web: the harness travels with the repo, so cloud sessions get the same rules, hooks and scripts. With **ignore** the harness stays on your machine only, so cloud sessions run without it and you need to run the agents locally.
+
 ## Agents
 
 | Agent | Start | Gets |
