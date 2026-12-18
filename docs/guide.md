@@ -46,7 +46,7 @@ Installing into a repo with its own setup is safe. Anything that exists and diff
 
 ## Upgrade and uninstall
 
-Run `init --upgrade`; the [README](../README.md#upgrade) has the steps and what is kept or overwritten. Without `--upgrade`, `init` stops at `UPGRADE_AVAILABLE` when the project has an older version number. When the version number is the same, it still updates any harness files that differ. It refuses to downgrade.
+`init` only does the first install. In a repo that already has the harness it stops with `ALREADY_INSTALLED` and points to `upgrade`. Run `upgrade` (or `upgrade --dry-run` first); the [README](../README.md#upgrade) has the steps and what is kept or overwritten. It updates harness files even when the version number is the same, ends with a `summary` line (updated, new, `.new` files to merge) and `STATUS: OK_UPGRADED`, and refuses to downgrade. To change the install mode or agents, use `migrate`.
 
 To remove it: `git config --unset core.hooksPath`, delete `.agents/`, `.claude/skills` and `.claude/agents`, and take the harness parts out of `AGENTS.md`, `CLAUDE.md`, `.claude/settings.json`, `.gemini/settings.json`, `.codex/hooks.json` and `.github/workflows/`.
 

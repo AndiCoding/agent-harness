@@ -23,7 +23,8 @@ function run(file, args, cwd) {
 }
 const usage = `agent-harness ${version}
   init [dir] [claude] [codex] [gemini] [antigravity] [--mode=committed|ignore|standard]
-            [--dry-run | --upgrade | --no-setup]    install or upgrade; asks for mode and agents when not given
+            [--dry-run | --no-setup]                first install; asks for mode and agents when not given
+  upgrade [dir] [--dry-run]                         update an installed harness; your files get a .new, never overwritten
   migrate [--mode=<mode>] [--agents=<list>] [dir]   switch an installed repo to another mode or set of agents
   test                                              selftest + lint of the harness in this repo
   setup [--force-hooks]                             git hooks and .claude links (idempotent)
@@ -40,6 +41,13 @@ const MODES = `  1) committed  .agents/ + links, committed for the whole team (r
 
 function install(flags, dir) {
   process.exit(run(path.join(pkg, '.agents', 'bin', 'harness-install'), [dir, ...flags]));
+}
+if (cmd === 'upgrade') {
+  const dir = path.resolve(rest.filter((a) => !a.startsWith('--'))[0] || process.cwd());
+  if (!fs.existsSync(path.join(dir, '.agents', 'VERSION'))) { console.log('STATUS: NO_HARNESS (run: npx github:AndiCoding/agent-harness init)'); process.exit(1); }
+  const bad = rest.filter((a) => a.startsWith('--') && !['--dry-run', '--no-setup'].includes(a));
+  if (bad.length) { console.log(`STATUS: USAGE upgrade [dir] [--dry-run] (unknown: ${bad.join(' ')})`); process.exit(2); }
+  install(['--upgrade', ...rest.filter((a) => a.startsWith('--'))], dir);
 }
 if (cmd === 'init' || cmd === 'migrate') {
   const AGENTS = ['claude', 'codex', 'gemini', 'antigravity'];
