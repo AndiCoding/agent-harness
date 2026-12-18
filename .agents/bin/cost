@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# usage: cost [branch-or-issue]   (sessions whose branch contains the text; none = all)
+# output: per session "<date> $<usd> <api-min>m <model> <branch>", newest first, then STATUS: OK_NONE | OK <n> sessions $<total> <api-min>m. Figures are Claude Code's own list-price estimate per session, saved by the status line (Claude Code only; a session counts for the branch it was last on).
+# verify: .agents/tests/test_cost.sh
+ROOT="${HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
+dir="$ROOT/.agents/work/.cost"
+command -v jq >/dev/null 2>&1 || { echo "cost: install jq"; echo "STATUS: NO_JQ"; exit 1; }
+ls "$dir"/* >/dev/null 2>&1 || { echo "STATUS: OK_NONE"; exit 0; }
+cat "$dir"/* | jq -Rrn --arg f "${1:-}" '
+  [inputs | split("\t") | select(length >= 6) | select(.[1] | contains($f))
+   | {t: (.[0] | tonumber), b: .[1], m: .[2], usd: (.[3] | tonumber), api: ((.[5] | tonumber) / 60000)}]
+  | sort_by(-.t, .b) as $s
+  | def r2: (. * 100 | round) / 100;
+    ($s[] | "\(.t | strftime("%Y-%m-%d")) $\(.usd | r2) \(.api | round)m \(.m) \(.b)"),
+    (if ($s | length) == 0 then "STATUS: OK_NONE"
+     else "STATUS: OK \($s | length) sessions $\($s | map(.usd) | add | r2) \($s | map(.api) | add | round)m" end)'
