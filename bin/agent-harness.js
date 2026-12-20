@@ -22,7 +22,7 @@ function run(file, args, cwd) {
   return r.status === null ? 1 : r.status;
 }
 const usage = `agent-harness ${version}
-  init [dir] [claude] [codex] [gemini] [antigravity] [--mode=committed|ignore|standard]
+  init [dir] [claude] [codex] [gemini] [antigravity] [--mode=committed|ignore|standard] [--owner=<login>] [--license=mit|none]
             [--dry-run | --no-setup]                first install; Claude only unless you name more. In a terminal it asks for the mode and shows the agents as a list (space to toggle)
   upgrade [dir] [--dry-run]                         update an installed harness; your files get a .new, never overwritten
   repair [--dry-run] [dir]                          check and fix what silently disables protection (hooks, links, git hooks, missing files); never changes your files or the version

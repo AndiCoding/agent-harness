@@ -10,6 +10,7 @@
 
 ### New
 - **Every message that stops for you has the same first three lines.** `NEEDS YOU:` (what you must do, or "nothing"), `REVIEW:` (paths or links, most important first) and `RESULT:` (one line), then optional details. The layout is `.agents/templates/stop.md`; `AGENTS.md`, `gate-review` and `handoff` point to it. `AGENTS.md` is yours, so copy the line from `AGENTS.md.new` after `upgrade`.
+- **`init` writes code owners, and a license when asked.** A first install adds `.github/CODEOWNERS` covering `.github/`, `.agents/`, `.claude/`, `AGENTS.md` and `CLAUDE.md`, with the owner from the GitHub remote or `--owner=<login>`; an existing file is kept. `--license=mit` adds a `LICENSE` with your git name and the year; the default is none. `init` also prints the branch rule to set on GitHub. Not in `ignore` mode, and not on `upgrade`.
 - **One small logical change per commit** is now a line in `AGENTS.md` (copy it from `AGENTS.md.new` after `upgrade`).
 - **Home-folder keys cannot be read.** New installs deny `Read(~/.ssh/**)`, `Read(~/.aws/**)` and `Read(~/.gnupg/**)` in `.claude/settings.json`. That file is yours, so add the three lines after `upgrade`.
 - **A plan for the rest.** `docs/article-follow-ups.md` lists what the harness takes from the article "Rethinking Claude Code best practices": done, proposed in order, and left out on purpose.
