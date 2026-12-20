@@ -24,7 +24,7 @@ Fresh clone or worktree: if `git config core.hooksPath` is not `.agents/githooks
 ## Working rules
 - For real choices give 2–3 options with trade-offs and one recommendation. Ask one question at a time.
 - Every correction from the user becomes a test or a check. Corrections about how agents work are proposed as a change to the agent-harness repo, not saved in local memory.
-- Keep replies short; detail goes in files, the chat gets the path.
+- Keep replies short; detail goes in files, the chat gets the path. Every message that stops for the user (gate, handoff, question, done) starts with the three lines of `.agents/templates/stop.md`: `NEEDS YOU:`, `REVIEW:`, `RESULT:`, so what needs them is always in the same place.
 - One chat per task. The status line and a hook remind at 150K tokens (`/compact`) and 250K (handoff, then `/clear`).
 - Edit files with the Edit/Write tools, not `sed -i` or redirects. Bash calls are short, single-purpose and carry a one-sentence `description` (what, why, effect); hooks deny the rest.
 
