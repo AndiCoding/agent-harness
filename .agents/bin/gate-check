@@ -75,6 +75,7 @@ if [ "$g" -ge 4 ]; then
 fi
 if [ "$g" -ge 5 ]; then
   item "grader review says VERDICT: PASS"  "grep -q '^VERDICT: PASS' '.agents/work/scratch/$id/review.md'"
+  item "code review saved for the user"    "[ -s '.agents/work/scratch/$id/code-review.md' ]"
   if ls ".agents/work/scratch/$id/ui-review.md" >/dev/null 2>&1; then
     item "ui review says VERDICT: PASS"    "grep -q '^VERDICT: PASS' '.agents/work/scratch/$id/ui-review.md'"
   fi

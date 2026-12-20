@@ -21,6 +21,8 @@ rm .agents/work/scratch/ABC-4/plan.md
 check "gate 4"        "STATUS: OK" "$(last 4)"
 contains "gate 5 needs review" "FAIL grader review says VERDICT: PASS" "$(.agents/bin/gate-check 5)"
 mkdir -p .agents/work/scratch/ABC-4; echo "VERDICT: PASS" > .agents/work/scratch/ABC-4/review.md
+contains "gate 5 needs a code review" "FAIL code review saved for the user" "$(.agents/bin/gate-check 5)"
+echo "no findings" > .agents/work/scratch/ABC-4/code-review.md
 check "gate 5"        "STATUS: OK" "$(last 5)"
 echo "VERDICT: BLOCK" > .agents/work/scratch/ABC-4/ui-review.md
 check "ui blocks"     "STATUS: FAILED 1" "$(last 5)"
