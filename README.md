@@ -72,6 +72,19 @@ Upgrading from a version that ran the harness self-tests on every push? Delete t
 
 Git hooks and CI back up every agent.
 
+## Safe human-in-the-loop process
+
+The agent stops for your OK at fixed points. At each stop it lists the files you should review, as paths, before it asks to continue.
+
+| Stop | You review | Then |
+|---|---|---|
+| Plan (gate 3) | `.agents/work/scratch/<ISSUE>/plan.md`: each task's files at `path:line`, the change and its tests | you approve the scope and order |
+| Progress (every handoff) | `.agents/work/<ISSUE>.md` and the files changed since the last one | you pick what carries over, then `/clear` |
+| Code review (gate 5) | `.agents/work/scratch/<ISSUE>/code-review.md` (`/code-review` on the diff) and the changed files | you OK the findings or ask for fixes |
+| Pull request | the PR on GitHub | you merge, or say yes when `git-task merge` asks |
+
+One-way doors (force push, push to main, deleting data, a release, writing to the board) ask every time, whatever stage you're at. The fast lane skips the gates, but it still stops at the handoff and the PR.
+
 ## Clear the chat without losing your place
 
 Tell the agent: **"I want to clear this chat and continue after."** It saves the status, next steps and notes to `.agents/work/<issue>.md`, then asks what to take along:
