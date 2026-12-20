@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # usage: gate-check <2|3|4|5|artifacts> [issue]
-# output: PASS/FAIL <item> per deterministic exit item of the gate, then STATUS: OK | FAILED <n>. Judgment items stay with the user and the grader. artifacts: only the design checks (artifact links have an exported copy; relative links in docs/design/README.md and decisions.md exist).
+# output: PASS/FAIL <item> per deterministic exit item of the gate, then STATUS: OK | FAILED <n>. Judgment items stay with the user and the grader. 3 also checks .agents/work/scratch/<issue>/plan.md (template: .agents/templates/plan.md). artifacts: only the design checks (artifact links have an exported copy; relative links in docs/design/README.md and decisions.md exist).
 # verify: .agents/tests/test_gate_check.sh
 ROOT="${HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
 cd "$ROOT" || exit 2
@@ -46,6 +46,26 @@ fi
 item "handoff file $h exists"            "[ -f '$h' ]"
 item "handoff is at most 30 lines"       "[ \$(wc -l < '$h') -le 30 ]"
 item "plan has steps with a verify:"     "grep -Eq '^[0-9]+\..*verify:' '$h'"
+if [ "$g" = 3 ]; then
+  # The full plan (.agents/templates/plan.md): every task names files at a line, the change, its test, a verify command and an agent.
+  p=".agents/work/scratch/${id:-none}/plan.md"
+  item "plan file $p exists" "[ -f '$p' ]"
+  if [ -f "$p" ]; then
+    miss=$(awk '
+      function close_task() { if (t != "") { m = ""; split("files change test verify agent", k, " ")
+          for (i = 1; i <= 5; i++) if (!(k[i] in seen)) m = m " " k[i]
+          if (m != "") print t ":" m }; delete seen }
+      /^## [0-9]+\./ { close_task(); t = substr($0, 4); n++; next }
+      /^- files:.*:[0-9]+/ { seen["files"] = 1 }
+      /^- change:/ { seen["change"] = 1 }
+      /^- test:[[:space:]]*[^[:space:]]/ { seen["test"] = 1 }
+      /^- verify:[[:space:]]*[^[:space:]]/ { seen["verify"] = 1 }
+      /^- agent:[[:space:]]*[^[:space:]]/ { seen["agent"] = 1 }
+      END { close_task(); if (n == 0) print "no tasks (## 1. <task>)" }' "$p")
+    if [ -z "$miss" ]; then echo "PASS every plan task has files at path:line, change, test, verify, agent"
+    else printf '%s\n' "$miss" | while IFS= read -r l; do echo "FAIL plan task $l missing"; done; f=$((f + $(printf '%s\n' "$miss" | wc -l))); fi
+  fi
+fi
 if [ "$g" -ge 4 ]; then
   item "branch name <type>/<ISSUE>-<slug>" "printf '%s' '$b' | grep -Eq '^(feat|fix|refactor|perf|test|docs|build|ci|chore|style|revert)/([A-Za-z][A-Za-z0-9]*-[0-9]+-)?[a-z0-9][a-z0-9-]*$'"
   item "no uncommitted changes"            "[ -z \"\$(git status --porcelain --untracked-files=no)\" ]"
@@ -55,6 +75,7 @@ if [ "$g" -ge 4 ]; then
 fi
 if [ "$g" -ge 5 ]; then
   item "grader review says VERDICT: PASS"  "grep -q '^VERDICT: PASS' '.agents/work/scratch/$id/review.md'"
+  item "code review saved for the user"    "[ -s '.agents/work/scratch/$id/code-review.md' ]"
   if ls ".agents/work/scratch/$id/ui-review.md" >/dev/null 2>&1; then
     item "ui review says VERDICT: PASS"    "grep -q '^VERDICT: PASS' '.agents/work/scratch/$id/ui-review.md'"
   fi

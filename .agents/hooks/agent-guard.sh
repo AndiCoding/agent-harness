@@ -15,7 +15,7 @@ fi
 # Forks already have the conversation; do not footer twice.
 [ "$st" = "fork" ] && exit 0
 printf '%s' "$INPUT" | jq -e '(.tool_input.prompt // "") | contains("[harness]")' >/dev/null 2>&1 && exit 0
-footer="[harness] Rules: use .agents/bin scripts, no ad hoc commands (.agents/bin/help). Use the skills that fit. Never write to the board; list follow-ups in your report. End with the fixed report from .agents/templates/report.md (VERDICT line first, at most 200 words); anything longer goes in .agents/work/scratch/ with the path in EVIDENCE."
+footer="[harness] Rules: use .agents/bin scripts, no ad hoc commands (.agents/bin/help). Use the skills that fit. Never write to the board; list follow-ups in your report. End with the fixed report from .agents/templates/report.md (VERDICT line first, at most 200 words), with the key path:line in REFS so the caller does not search again; anything longer goes in .agents/work/scratch/ with the path in EVIDENCE."
 printf '%s' "$INPUT" | jq --arg f "$footer" \
   '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:"allow",updatedInput:(.tool_input | .prompt = ((.prompt // "") + "\n\n" + $f))}}'
 exit 0

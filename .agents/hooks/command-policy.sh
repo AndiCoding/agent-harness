@@ -57,6 +57,7 @@ git_destructive() { # segment -> label of the first risky part, empty when fine
         *:*) case "${a##*:}" in main|master|refs/heads/main|refs/heads/master) echo "git push to main"; return ;; esac ;;
       esac; done ;;
     worktree) [ "${1:-}" = remove ] && echo "git worktree remove" ;;
+    reflog) case "${1:-}" in delete|expire) echo "git reflog $1" ;; esac ;;
   esac
 }
 # Options that write files, run programs or delete, on programs the allow list otherwise lets through.
@@ -136,6 +137,9 @@ while IFS= read -r seg; do
   seg=$(printf '%s' "$seg" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' \
         -e 's/^\(sudo[[:space:]]\{1,\}\)\{0,1\}\([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]\{1,\}\)*//')
   [ -n "$seg" ] || continue
+  # git -C <path>, --no-pager and --no-optional-locks only change where or how git reads: check the rest as plain git.
+  # Other global options (-c, --git-dir, --exec-path) stay and fall through to a prompt.
+  seg=$(printf '%s' "$seg" | sed -E "s/^git(([[:space:]]+(-C[[:space:]]+(\"[^\"]*\"|'[^']*'|[^[:space:]\"']+)|--no-pager|--no-optional-locks))+)([[:space:]]|$)/git\\5/")
 
   # Harness scripts pass (playground drafts too), except the ones listed as one-way doors.
   if printf '%s' "$seg" | grep -Eq '^((bash|sh)[[:space:]]+)?(\./|"?\$\{?CLAUDE_PROJECT_DIR\}?"?/|'"$ROOT"'/)?\.agents/(bin|hooks|githooks|setup|statusline)'; then

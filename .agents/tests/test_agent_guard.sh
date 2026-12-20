@@ -10,4 +10,10 @@ check "fork untouched"      ""      "$(a fork '')"
 contains "footer added" "[harness]" "$(a coder '' | jq -r '.hookSpecificOutput.updatedInput.prompt')"
 once=$(hook agent-guard.sh "$(jq -nc '{tool_input:{subagent_type:"coder",prompt:"x [harness] y"}}')")
 check "footer only once"    ""      "$once"
+# Reports carry code refs, so the caller does not search again.
+contains "footer asks for REFS" "path:line in REFS" "$(a coder '' | jq -r '.hookSpecificOutput.updatedInput.prompt')"
+check "template has REFS" "1" "$(grep -c '^REFS:' .agents/templates/report.md)"
+for f in .agents/agents/*.md; do
+  grep -q 'SUMMARY / FILES' "$f" && ! grep -q 'SUMMARY / FILES / REFS' "$f" && { echo "  $f report fields lack REFS"; FAILS=$((FAILS + 1)); }
+done
 done_

@@ -17,7 +17,7 @@ You grade UI with the rubric in `.agents/skills/ui-review/SKILL.md`. Effort: hig
 Fill `.agents/templates/report.md`, at most 200 words. Anything longer goes to `.agents/work/scratch/<issue>/`; put the path in EVIDENCE.
 ```
 VERDICT: PASS | FIX | BLOCK
-SUMMARY / FILES / EVIDENCE / OPEN / NEXT as in the template
+SUMMARY / FILES / REFS / EVIDENCE / OPEN / NEXT as in the template
 ```
 SCORES: `platform N · wcag N · info N · states N · generic N · copy N` (0–3)
 TOP3: the three changes that raise the score most
