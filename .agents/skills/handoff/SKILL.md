@@ -1,6 +1,6 @@
 ---
 name: handoff
-description: Save the current task's status, plan and memories to .agents/work/<issue>.md, ask what to take into the next chat, then say it is safe to /clear. Invoke it yourself when the user says they want to clear, reset, start fresh, wrap up or continue in a new chat, and when starting a new task, after a gate passes, before stopping, or when context passes ~50%. Also closes a task after its PR merges.
+description: Save the current task's status, plan and memories to .agents/work/<issue>.md, ask what to take into the next chat, then say it is safe to /clear. Invoke it yourself when the user says they want to clear, reset, start fresh, wrap up or continue in a new chat, and when starting a new task, after a gate passes, before stopping, or when context passes ~150K tokens. Also closes a task after its PR merges.
 ---
 # Handoff
 

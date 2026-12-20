@@ -4,6 +4,11 @@
   "checks": {
     "_comment": "name -> {stage, os, cmd}. stage: lint | commit | platform | acceptance | release. os: any | macos | linux | windows. cmd runs from the repo root. Run: .agents/bin/check <name> or --stage <stage>."
   },
+  "context": {
+    "_comment": "Context reminders (status line and a hook), in tokens, the same for every window size: output quality slips as context grows, so a 1M window needs the same limits as a 200K one. compactAt: suggest /compact or handoff + /clear. clearAt: handoff, then /clear. 0 turns a reminder off.",
+    "compactAt": 150000,
+    "clearAt": 250000
+  },
   "policy": {
     "_comment": "command-policy.sh. covered: raw commands a script already wraps (denied, with the script to use). allow: command prefixes that pass silently (read-only + everyday git). warn: infra/deploy, one-line warning, never blocks. adhoc: ask | deny | allow for anything else. askScripts: harness scripts that are one-way doors (ask even though scripts normally pass). The allow list and askScripts prevent accidents; they are not a sandbox. Commands that can discard work or leave the machine ask every time, even when their prefix is allowed or wrapped in a script (promoted scripts like that go in askScripts).",
     "covered": [
