@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # usage: repair [--dry-run] [--check] [--from <package-dir>] [dir]
+# what: find and fix what silently turns protection off (hooks, links, git hooks); when session start warns or after a bad upgrade
 # output: one line per finding (found / fixed / kept / todo / note), then STATUS: OK_HEALTHY | OK_REPAIRED <n> | OK_DRY_RUN <n> | PROBLEMS <n> (needs you) | VERSION_MISMATCH <installed> <running> | NO_HARNESS | USAGE. --check prints only the status (used at session start).
 # verify: .agents/tests/test_repair.sh
 # Fixes what silently disables protection: missing harness files, scripts that are not executable, missing .claude links, a wrong core.hooksPath.

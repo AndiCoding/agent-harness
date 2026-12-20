@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # usage: check [--list] | check <name> | check --stage <lint|commit|platform|acceptance|release> [--os macos|linux|windows]
+# what: run the project's builds and tests from harness.json; to prove a change works, before a PR
 # output: PASS/FAIL/SKIP <name> per check (FAIL adds up to 15 error lines, full log in .agents/work/logs/<name>.log), last line STATUS: OK | FAILED <names> | NO_CHECKS | UNKNOWN_CHECK
 # verify: .agents/tests/test_check.sh
 ROOT="${HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"

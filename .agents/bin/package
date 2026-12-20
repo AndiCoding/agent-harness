@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # usage: package
+# what: build the release artifact with the release-stage checks; before a release
 # output: the release-stage checks from harness.json (PASS/FAIL lines). Build once here; CI releases this artifact.
 # verify: .agents/tests/test_check.sh (same runner)
 exec "$(dirname "$0")/check" --stage release "$@"

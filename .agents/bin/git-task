@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # usage: git-task start <type>/<ISSUE>-<slug> [base] | status | sync | pr "<conventional title>" [body-file] | merge | finish <branch> | list
+# what: branch, worktree, sync, PR, merge and cleanup; for every git workflow step instead of raw git or gh
 # output: progress lines, then exactly one last line "STATUS: <CODE> [detail]"; the git skill maps each CODE to the next step.
 # verify: .agents/tests/test_git_task.sh
 # exit: 0 = OK_* codes, 1 = an expected outcome that needs action, 2 = usage error.

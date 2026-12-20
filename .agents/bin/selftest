@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # usage: selftest [name-filter]   (harness only: after changing .agents/ files or an upgrade; project work uses check and lint)
+# what: run the harness's own tests; after changing .agents/ files or an upgrade, not for project work
 # output: "ok <test>" or "FAIL <test>" plus its output, a summary, then STATUS: OK | FAILED <tests>; exit 1 on any failure.
 # verify: runs itself in CI; every hook, git hook and bin script has a test in .agents/tests/
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"

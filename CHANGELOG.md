@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### May change how you work
+- **`help` says what each command is for and when to use it.** Every script in `.agents/bin/` has a new `# what:` header line, for example `lint: run the harness and project linters; before every commit and after editing scripts`. `help` prints that line, then the usage line for commands that take arguments, so an agent can pick the right command without opening the scripts. `lint` now requires the `# what:` line in headers on lines 2 to 5, so add one to any script you promoted yourself.
+
 ## 0.7.1
 
 ### May change how you work

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # usage: context-audit   (read-only; Claude Code)
+# what: list what a new session loads before your first prompt, biggest first; when new chats start large
 # output: what a new session loads before the first prompt, as far as it is on disk: "<est tokens> <kind> <name>" rows, biggest first (memory files, skill descriptions per source, MCP servers by name), then "suggest: ..." lines, then STATUS: OK ~<tokens> measured, <n> suggestions. Tokens are bytes / 4. Tool definitions and claude.ai connectors are not on disk: confirm with /context.
 # verify: .agents/tests/test_context_audit.sh
 ROOT="${HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"

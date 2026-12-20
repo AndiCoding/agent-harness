@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # usage: board-cache
+# what: read the cached board summary without calling the board; before asking board-scout, to skip a lookup when the cache is fresh
 # output: the cached lines of .agents/work/board.md when fresh, then STATUS: FRESH | STALE <hours>h | MISSING | TOO_LONG <lines>. No board call: decide whether board-scout is needed.
 # verify: .agents/tests/test_board_cache.sh
 ROOT="${HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"

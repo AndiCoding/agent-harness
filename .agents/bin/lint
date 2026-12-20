@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # usage: lint
+# what: run the harness and project linters; before every commit and after editing scripts
 # output: one line per problem, then STATUS: OK | PROBLEMS <n>; also runs checks with stage "lint" from harness.json.
 # verify: .agents/tests/test_lint.sh
 ROOT="${HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
@@ -13,7 +14,7 @@ for f in $scripts; do
 done
 for f in .agents/bin/*; do
   [ -f "$f" ] || continue
-  for h in usage output verify; do sed -n '2,4p' "$f" | grep -q "^# $h:" || p "missing '# $h:' header (lines 2-4): $f"; done
+  for h in usage what output verify; do sed -n '2,5p' "$f" | grep -q "^# $h:" || p "missing '# $h:' header (lines 2-5): $f"; done
 done
 if command -v shellcheck >/dev/null 2>&1; then
   for f in $scripts; do shellcheck -S error "$f" >/dev/null 2>&1 || p "shellcheck errors: $f"; done
