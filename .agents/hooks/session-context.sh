@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # usage: SessionStart hook (startup|resume|clear|compact). Reads session JSON on stdin.
-# output: at most ~40 lines: where you are (branch, worktree, dirty files, issue) + the task handoff (capped at 30 lines); a reminder while upgrade .new files wait to be merged; records what this session loaded (.agents/work/.sessions/).
+# output: at most ~40 lines: where you are (branch, worktree, dirty files, issue) + the task handoff (capped at 30 lines); a nudge to check the board for the issue (not after compact);a reminder while upgrade .new files wait to be merged; records what this session loaded (.agents/work/.sessions/).
 # verify: .agents/tests/test_session_context.sh
 . "$(dirname "$0")/lib.sh"
 body() {
@@ -32,6 +32,8 @@ if [ -n "$id" ] && [ -f "$WORK/$id.md" ]; then
   echo "[harness] Handoff ($WORK/$id.md, first 30 lines):"
   head -n 30 "$WORK/$id.md"
 fi
+# A fresh or cleared chat checks the board first; the handoff may be older than what changed there.
+[ -n "$id" ] && [ "$(inp '.source // empty')" != compact ] && echo "[harness] Before you start, get $id from the board (board skill) for status or comments newer than the handoff; the board wins."
 if [ -f "$WORK/board.md" ]; then
   age=$(( $(date +%s) - $(stat -c %Y "$WORK/board.md" 2>/dev/null || stat -f %m "$WORK/board.md" 2>/dev/null || date +%s) ))
   [ "$age" -gt 86400 ] && echo "[harness] .agents/work/board.md is over 24 h old: refresh it via the board skill when you need status."

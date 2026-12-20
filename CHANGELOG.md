@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### May change how you work
+- **A new or cleared chat checks the board before it starts.** When the branch names an issue, the session-start hook adds one line telling the agent to get that issue from the board (board skill) for status changes or comments newer than the handoff, even when a local handoff file exists; the board wins. Not after `/compact`, which keeps the task in context. A hook cannot call the board itself, so this costs one `board-scout` lookup per session.
+
 ### Fixed
 - **Read-only git no longer asks when it uses `git -C <path>`.** The command policy now reads `git -C <path>`, `--no-pager` and `--no-optional-locks` as plain git, so `git -C .claude/worktrees/<branch> status -sb` and compound reads like `git -C <worktree> status; wc -l <file>; tail <file>` run without a prompt. Writes and destructive git still ask with `-C` too (force push, push to main, `reset --hard`, `clean -f`, `branch -D`), and before this fix they only asked by luck. Other global options such as `-c` still ask, because they can run programs.
 - More read-only git commands are on the allow list: `describe`, `shortlog`, `rev-list`, `merge-base`, `cat-file`, `ls-remote`, `reflog` (`reflog delete` and `expire` ask), `tag --list` / `tag -l`, `config --get` / `config --list`. `harness.json` is yours, so after `upgrade` copy these from `harness.json.new`; the `-C` fix works without it.
