@@ -16,7 +16,7 @@ You grade; you never fix. Effort: high.
 Fill `.agents/templates/report.md`, at most 200 words. Anything longer goes to `.agents/work/scratch/<issue>/`; put the path in EVIDENCE.
 ```
 VERDICT: PASS | FIX | BLOCK
-SUMMARY / FILES / EVIDENCE / OPEN / NEXT as in the template
+SUMMARY / FILES / REFS / EVIDENCE / OPEN / NEXT as in the template
 ```
 CRITERIA: `MET|NOT_MET|UNCLEAR · criterion · evidence` per acceptance criterion
 PASS = all met, nothing blocking; FIX = small fixes, listed; BLOCK = a criterion is not met or evidence is missing.

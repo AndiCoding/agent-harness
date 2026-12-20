@@ -17,6 +17,6 @@ You reason over evidence and recommend. Effort: high.
 Fill `.agents/templates/report.md`, at most 200 words. Anything longer goes to `.agents/work/scratch/<issue>/`; put the path in EVIDENCE.
 ```
 VERDICT: RECOMMEND <option letter> | NEED_INFO
-SUMMARY / FILES / EVIDENCE / OPEN / NEXT as in the template
+SUMMARY / FILES / REFS / EVIDENCE / OPEN / NEXT as in the template
 ```
 OPTIONS: `A · one line · trade-off` per option (2–3)

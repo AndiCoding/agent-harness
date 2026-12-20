@@ -16,6 +16,6 @@ You collect and list; you do not judge or edit. Effort: low.
 Fill `.agents/templates/report.md`, at most 200 words. Anything longer goes to `.agents/work/scratch/<issue>/`; put the path in EVIDENCE.
 ```
 VERDICT: FOUND | PARTIAL | NOT_FOUND
-SUMMARY / FILES / EVIDENCE / OPEN / NEXT as in the template
+SUMMARY / FILES / REFS / EVIDENCE / OPEN / NEXT as in the template
 ```
 FINDINGS: one line each, sorted by path: `path:line · kind · note` (max 20; more go to the EVIDENCE file)
