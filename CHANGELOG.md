@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- `git-task finish` no longer says `OK_CLEANED` while the worktree and branch are still there. It finds the worktree that has the branch checked out (any folder name), never removes the main checkout, and ends with the new `FAILED` code when the branch could not be deleted.
+- `git-task merge` no longer says `GH_FAILED` when the PR was merged and only a later gh step failed (for example `--delete-branch` cannot check out main because another worktree has it). After a failure it reads the PR's real state first.
+
 ## 0.7.0
 
 ### May change how you work

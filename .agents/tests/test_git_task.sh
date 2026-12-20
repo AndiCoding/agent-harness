@@ -70,4 +70,19 @@ git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
 git -C "$T/origin.git" branch -q -D main
 git fetch -q origin 2>/dev/null; git switch -q -c trunk origin/trunk 2>/dev/null
 check "real default branch" "ON_MAIN" "$(st $g pr 'feat: x')"
+# merge: gh fails after the PR was merged (e.g. --delete-branch cannot check out main): report the real state
+mkdir -p "$T/fakegh"; echo OPEN > "$T/ghstate"
+cat > "$T/fakegh/gh" <<EOF
+#!/bin/sh
+case "\$2" in
+  view) echo "\$(cat "$T/ghstate") MERGEABLE https://example.test/pr/1" ;;
+  checks) exit 0 ;;
+  merge) [ -f "$T/ghmerges" ] && echo MERGED > "$T/ghstate"; exit 1 ;;
+esac
+EOF
+chmod +x "$T/fakegh/gh"
+touch "$T/ghmerges"
+check "merge fails after merging" "OK_MERGED" "$(PATH="$T/fakegh:$PATH" st $g merge)"
+echo OPEN > "$T/ghstate"; rm "$T/ghmerges"
+check "merge really fails" "GH_FAILED" "$(PATH="$T/fakegh:$PATH" st $g merge)"
 done_

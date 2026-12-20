@@ -106,9 +106,16 @@ case "$1" in
     [ "$1" = "OPEN" ] || out NO_PR "state $1"
     [ "$2" = "CONFLICTING" ] && out NOT_MERGEABLE "$3: run git-task sync"
     gh pr checks >/dev/null 2>&1; rc=$?
+    # gh can fail after the merge itself went through (--delete-branch cannot check out main when another
+    # worktree has it), so a failure is only reported once the PR's real state says it is not merged.
+    merged_now() { [ "$(gh pr view --json state -q .state 2>/dev/null | cut -d' ' -f1)" = "MERGED" ]; }
     case $rc in
-      0) gh pr merge --squash --delete-branch >/dev/null 2>&1 && out OK_MERGED "$3"; out GH_FAILED "gh pr merge" ;;
-      8) gh pr merge --squash --auto >/dev/null 2>&1 && out OK_AUTO_MERGE "$3: merges when checks pass"; out GH_FAILED "gh pr merge --auto" ;;
+      0) gh pr merge --squash --delete-branch >/dev/null 2>&1 && out OK_MERGED "$3"
+         merged_now && out OK_MERGED "$3 (gh reported an error after merging; git-task finish cleans up locally)"
+         out GH_FAILED "gh pr merge" ;;
+      8) gh pr merge --squash --auto >/dev/null 2>&1 && out OK_AUTO_MERGE "$3: merges when checks pass"
+         merged_now && out OK_MERGED "$3"
+         out GH_FAILED "gh pr merge --auto" ;;
       *) out CHECKS_FAILING "$3: run gh pr checks, fix, push" ;;
     esac ;;
   finish)
