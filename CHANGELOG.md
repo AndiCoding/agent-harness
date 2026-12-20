@@ -2,7 +2,13 @@
 
 ## Unreleased
 
+### May change how you work
+- **Skipping the git hooks is blocked.** `git commit --no-verify` (or `-n`), `git push --no-verify` and pointing `core.hooksPath` away from `.agents/githooks` are denied in every mode, with a reason. Hard rule 8 said this in prose only.
+- **Publishing a release asks.** Pushing a tag (`--tags`, `--follow-tags`, `refs/tags/…`, `v1.2.3`), `gh release create/delete/edit/upload` and `npm`, `pnpm`, `yarn`, `cargo`, `gem`, `twine` and `pod` publishing ask in every mode. `git push --tags` used to pass without a prompt.
+
 ### New
+- **Home-folder keys cannot be read.** New installs deny `Read(~/.ssh/**)`, `Read(~/.aws/**)` and `Read(~/.gnupg/**)` in `.claude/settings.json`. That file is yours, so add the three lines after `upgrade`.
+- **A plan for the rest.** `docs/article-follow-ups.md` lists what the harness takes from the article "Rethinking Claude Code best practices": done, proposed in order, and left out on purpose.
 - **Unattended mode, for projects that run by themselves.** Set `policy.mode` to `unattended` in `.agents/harness.json`, or start one session with `HARNESS_MODE=unattended`, and run Claude Code in auto mode. The command policy then asks only for what is yours to decide (merge, push to main, force push, `gh api` writes, infra and deploy commands, the scripts in `policy.unattendedAsk`), denies what cannot be undone with a reason so the agent takes another route (`reset --hard`, `clean -f`, checkout or restore of files, `stash drop`, `branch -D`, `sudo`, deleting or writing outside the repo), and leaves everything else to Claude Code's own check. `git-task pr`, `git-task finish`, `work-gc --apply` and `detect --apply` run without asking, gates 3 to 5 pass on `gate-check`, grader and green checks with the evidence in the PR, and the Stop hook runs the commit-stage checks too. The default stays `attended`, where nothing changes. `harness.json` is yours, so after `upgrade` the mode is simply absent (attended) until you add it. See "Let a project run by itself" in the README.
 
 ## 0.7.1
