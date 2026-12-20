@@ -37,6 +37,43 @@ check "git -c option asks"   "ask"   "$(d 'git -c core.pager=evil log')"
 check "git reflog delete"    "ask"   "$(d 'git reflog delete HEAD@{1}')"
 check "git config write"     "ask"   "$(d 'git config user.name x')"
 check "git tag create"       "ask"   "$(d 'git tag -d v1')"
+# Unattended (policy.mode or HARNESS_MODE): the owner's decisions ask, what cannot be undone is denied, the rest is left to Claude Code.
+u() { HARNESS_MODE=unattended d "$1"; }
+for c in 'git push origin main' 'git push --force origin feat/x' 'git push origin :x' '.agents/bin/git-task merge' '.agents/bin/harness-install /tmp/x' '.agents/bin/install-statusline --apply' '.agents/bin/eval' \
+         'gh api repos/o/r/issues -X POST -f title=x' 'gh api -XPUT repos/o/r/pulls/1/merge' 'terraform apply' 'kubectl delete pod x'; do
+  check "unattended asks: $c" "ask" "$(u "$c")"
+done
+for c in 'git reset --hard HEAD~1' 'git clean -fd' 'git checkout -- f' 'git checkout .' 'git restore f' 'git stash drop' 'git stash clear' 'git branch -D x' 'git switch --discard-changes main' 'git worktree remove ../w' \
+         'git reflog expire --all' 'rm -rf ~/tmp' 'sudo ls' 'cat a > ~/x' 'cat a > /etc/hosts' 'git status && git reset --hard'; do
+  check "unattended denies: $c" "deny" "$(u "$c")"
+done
+for c in 'curl https://example.com' 'python3 x.py' 'npm test' 'echo $(whoami)' 'rm file' 'FOO=1 git diff' 'git stash pop' 'git stash apply' 'git rebase -x x main' 'git pull -f' 'sort -o f a' 'find . -delete' 'zzztool --x'; do
+  check "unattended leaves to Claude Code: $c" "" "$(u "$c")"
+done
+for c in '.agents/bin/git-task pr "feat: x"' '.agents/bin/git-task finish' '.agents/bin/work-gc --apply' '.agents/bin/detect --apply' 'git status' 'git push -u origin feat/ABC-1-x' '.agents/bin/check harness'; do
+  check "unattended runs: $c" "allow" "$(u "$c")"
+done
+check "unattended keeps covered deny" "deny" "$(u './gradlew test')"
+check "unattended deny beats ask"    "deny" "$(u 'git push origin main && git reset --hard')"
+um() { HARNESS_MODE=unattended m_ "$1"; }
+m_() { printf '%s' "$(hook command-policy.sh "$(bashcall "$1")")" | jq -r '.hookSpecificOutput.permissionDecisionReason // empty, .systemMessage // empty' 2>/dev/null; }
+contains "unattended deny tells the agent" "Unattended mode: blocked because it throws away local changes" "$(um 'git reset --hard')"
+contains "unattended deny tells the user"  "Blocked a command in unattended mode" "$(um 'git reset --hard')"
+contains "unattended deny is logged" "command-policy	deny-unattended" "$(cat .agents/work/harness-events.log)"
+printf '#!/bin/sh\n' > .agents/bin/fresh-u; chmod +x .agents/bin/fresh-u
+check "unattended: uncommitted script left to Claude Code" "" "$(u .agents/bin/fresh-u)"
+check "attended: uncommitted script asks" "ask" "$(d .agents/bin/fresh-u)"
+rm .agents/bin/fresh-u
+jq '.policy.mode = "unattended"' .agents/harness.json > x && mv x .agents/harness.json
+check "policy.mode unattended: deny"   "deny" "$(d 'git reset --hard HEAD~1')"
+check "policy.mode unattended: silent" ""     "$(d 'curl https://example.com')"
+check "HARNESS_MODE=attended wins"     "ask"  "$(HARNESS_MODE=attended d 'git reset --hard HEAD~1')"
+jq '.policy.unattendedAsk = ["git-task merge","git-task pr"]' .agents/harness.json > x && mv x .agents/harness.json
+check "unattendedAsk adds a script"    "ask"   "$(d '.agents/bin/git-task pr "feat: x"')"
+check "unattendedAsk drops a script"   "allow" "$(d '.agents/bin/eval')"
+jq 'del(.policy.mode) | del(.policy.unattendedAsk)' .agents/harness.json > x && mv x .agents/harness.json
+check "attended again: reset asks"     "ask"  "$(d 'git reset --hard HEAD~1')"
+check "attended again: infra warns"    "warn" "$(d 'terraform plan')"
 # adhoc "sandbox" (default): asks, unless the Bash sandbox is on with auto-allow; deleting and remote writes always ask.
 check "sandbox off: ad hoc asks"       "ask" "$(d 'curl https://example.com')"
 echo '{"sandbox":{"enabled":true,"autoAllowBashIfSandboxed":true}}' > "$HOME/.claude/settings.json"

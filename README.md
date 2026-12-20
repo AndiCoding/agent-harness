@@ -85,6 +85,24 @@ The agent stops for your OK at fixed points. At each stop it lists the files you
 
 One-way doors (force push, push to main, deleting data, a release, writing to the board) ask every time, whatever stage you're at. The fast lane skips the gates, but it still stops at the handoff and the PR.
 
+## Let a project run by itself
+
+For sessions nobody watches, a prompt is a stall: the work waits until you come back. Unattended mode keeps the prompts that are yours to answer and removes the rest.
+
+Turn it on per project with `"policy": { "mode": "unattended" }` in `.agents/harness.json`, or for one session with `HARNESS_MODE=unattended claude`. Run Claude Code in auto mode with it, so its classifier judges the commands the harness no longer asks about. With auto mode off, Claude Code prompts for those itself, so nothing runs unchecked.
+
+| | Attended (default) | Unattended |
+|---|---|---|
+| Merge, push to main, force push, `gh api` writes, `eval`, installs outside the repo | asks | asks |
+| Infra and deploy commands (`policy.warn`) | one-line warning | asks |
+| `reset --hard`, `clean -f`, checkout or restore of files, `stash drop`, `branch -D`, `sudo`, deleting or writing outside the repo | asks | denied with a reason, so the agent takes another route |
+| Ad hoc commands, env assignments, uncommitted scripts, `stash pop` | asks | left to Claude Code (auto mode) |
+| `git-task pr`, `git-task finish`, `work-gc --apply`, `detect --apply` | asks | runs |
+| Gates 3 to 5 (plan, build, verify) | wait for your OK | pass on `gate-check`, grader and green checks; evidence goes in the PR |
+| Stop hook | `stopCheck` as set | commit-stage checks too |
+
+Brief, option pick, design shape and the merge still wait for you in both modes. `policy.unattendedAsk` lists the scripts that keep asking. Hooks only run where the repo's `.claude/settings.json` is loaded; a cloud thread that does not load it is held by CI and branch rules alone, so protect `main` and require the `commit` job before you leave projects alone.
+
 ## Clear the chat without losing your place
 
 Tell the agent: **"I want to clear this chat and continue after."** It saves the status, next steps and notes to `.agents/work/<issue>.md`, then asks what to take along:

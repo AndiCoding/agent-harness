@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### New
+- **Unattended mode, for projects that run by themselves.** Set `policy.mode` to `unattended` in `.agents/harness.json`, or start one session with `HARNESS_MODE=unattended`, and run Claude Code in auto mode. The command policy then asks only for what is yours to decide (merge, push to main, force push, `gh api` writes, infra and deploy commands, the scripts in `policy.unattendedAsk`), denies what cannot be undone with a reason so the agent takes another route (`reset --hard`, `clean -f`, checkout or restore of files, `stash drop`, `branch -D`, `sudo`, deleting or writing outside the repo), and leaves everything else to Claude Code's own check. `git-task pr`, `git-task finish`, `work-gc --apply` and `detect --apply` run without asking, gates 3 to 5 pass on `gate-check`, grader and green checks with the evidence in the PR, and the Stop hook runs the commit-stage checks too. The default stays `attended`, where nothing changes. `harness.json` is yours, so after `upgrade` the mode is simply absent (attended) until you add it. See "Let a project run by itself" in the README.
+
 ## 0.7.1
 
 ### May change how you work

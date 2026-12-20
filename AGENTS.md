@@ -32,6 +32,7 @@ Fresh clone or worktree: if `git config core.hooksPath` is not `.agents/githooks
 Pick the lane by size and say which one you take.
 - **Fast lane (default):** a change with no new screen, flow or public interface that fits one session. Build in a worktree (`.agents/bin/git-task start <branch>`), prove it with `check` and `lint`, open the PR, hand off once at the end. Use `grader` only for criteria the checks cannot prove.
 - **Full gates:** a new screen or flow, a new interface, or work that spans sessions. Follow the `gate-review` skill (intake, options, cheap artifact, plan, build, verify, ship).
+- **Unattended** (`policy.mode` in harness.json or `HARNESS_MODE=unattended`): stop only for decisions that depend on what the user wants; a denied command stays denied (skill `gate-review`).
 - Designs live in the repo, never only as an artifact: read `docs/design/README.md` before UI work (skill `design`).
 
 ## Delegation

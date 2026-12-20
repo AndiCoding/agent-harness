@@ -19,6 +19,11 @@ issue_id() {
   printf '%s' "$id"
 }
 
+# attended (default) or unattended: the HARNESS_MODE environment variable wins over harness.json policy.mode.
+harness_mode() {
+  m=${HARNESS_MODE:-$(cfg '.policy.mode // "attended"')}
+  [ "$m" = unattended ] && echo unattended || echo attended
+}
 # True when Claude Code's Bash sandbox is on with auto-allow. The first settings file that sets sandbox.enabled decides (local, project, user).
 sandbox_auto() {
   for s in "$ROOT/.claude/settings.local.json" "$ROOT/.claude/settings.json" "$HOME/.claude/settings.json"; do

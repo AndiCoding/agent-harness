@@ -28,6 +28,7 @@ dirty=$(git -C "$ROOT" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
 id=$(issue_id)
 echo "[harness] branch: ${branch:-none} · worktree: $ROOT · dirty files: ${dirty:-0} · issue: ${id:-none}"
 echo "[harness] Commands: .agents/bin/help. New task = /handoff, then /clear. Rules: AGENTS.md."
+[ "$(harness_mode)" = unattended ] && echo "[harness] Unattended mode: nobody is watching this session. Stop only for a decision that depends on what the user wants (brief, option pick, design shape, merge, board writes, release, anything live). Gates 3 to 5 pass on gate-check, grader and green checks, with the evidence in the PR. A command the hook denies stays denied: take another route or report it at the end."
 if [ -n "$id" ] && [ -f "$WORK/$id.md" ]; then
   echo "[harness] Handoff ($WORK/$id.md, first 30 lines):"
   head -n 30 "$WORK/$id.md"
