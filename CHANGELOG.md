@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.1
 
 ### May change how you work
 - **Context reminders now trigger at token counts instead of percentages.** They fire at 150K (`/compact?`) and 250K (`/handoff → /clear`), for every window size. Output quality slips as context grows no matter how big the window is. On a 1M window, the old 50% and 70% marks fired at 500K and 700K, far too late. The status line shows tokens used (`◕ 152K · Opus · …`). You can change both numbers under `context` in `harness.json` (`compactAt`, `clearAt`, where 0 turns a reminder off). `harness.json` belongs to you, so after `upgrade` copy the `context` block over from `harness.json.new`. Without it, the defaults apply. If you installed the status line globally, run `.agents/bin/install-statusline --apply` again.
