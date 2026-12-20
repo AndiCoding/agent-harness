@@ -24,7 +24,12 @@ old_mode=$(cat "$T/.agents/MODE" 2>/dev/null)
 [ -n "$mode" ] || mode=${old_mode:-committed}
 case "$mode" in committed|ignore|standard) ;; *) echo "STATUS: USAGE --mode must be committed, ignore or standard"; exit 2 ;; esac
 old_agents=$(cat "$T/.agents/CLIENTS" 2>/dev/null)
-[ -n "$agents" ] || agents=${old_agents:-antigravity,claude,codex,gemini}
+# A first install gets Claude only (add more with --agents=). An installed repo keeps what it has; one from before CLIENTS existed has all four.
+if [ -z "$agents" ]; then
+  if [ -n "$old_agents" ]; then agents=$old_agents
+  elif [ -f "$T/.agents/VERSION" ]; then agents=antigravity,claude,codex,gemini
+  else agents=claude; fi
+fi
 for c in $(printf '%s' "$agents" | tr ',' ' '); do
   case "$c" in claude|codex|gemini|antigravity) ;; *) echo "STATUS: USAGE unknown agent '$c' (claude, codex, gemini, antigravity)"; exit 2 ;; esac
 done

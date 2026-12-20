@@ -26,8 +26,12 @@ check "migrate" "OK_MIGRATED" "$(cd "$T/app" && node "$C" migrate --mode=ignore 
 check "migrate without harness" "1" "$(mkdir -p "$T/empty" && git init -q "$T/empty" && node "$C" migrate --mode=ignore "$T/empty" >/dev/null; echo $?)"
 if command -v script >/dev/null 2>&1 && script -qc true /dev/null >/dev/null 2>&1; then
   git init -q "$T/tty"
-  printf '2\ncodex, claude\n' | script -qc "node '$C' init '$T/tty'" /dev/null >/dev/null 2>&1
+  # Mode 2, then the agent list: Claude is ticked, down + space ticks Codex, enter confirms. The pause lets the list take over the keys.
+  { printf '2\n'; sleep 2; printf 'j \r'; sleep 1; } | timeout 60 script -qc "node '$C' init '$T/tty'" /dev/null >/dev/null 2>&1
   check "prompt picks ignore" "ignore" "$(cat "$T/tty/.agents/MODE" 2>/dev/null)"
-  check "prompt picks agents" "claude,codex" "$(cat "$T/tty/.agents/CLIENTS" 2>/dev/null)"
+  check "list toggles agents" "claude,codex" "$(cat "$T/tty/.agents/CLIENTS" 2>/dev/null)"
+  git init -q "$T/tty2"
+  { printf '\n'; sleep 2; printf '\r'; sleep 1; } | timeout 60 script -qc "node '$C' init '$T/tty2'" /dev/null >/dev/null 2>&1
+  check "list default is claude" "claude" "$(cat "$T/tty2/.agents/CLIENTS" 2>/dev/null)"
 fi
 done_

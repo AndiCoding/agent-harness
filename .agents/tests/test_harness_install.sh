@@ -24,7 +24,18 @@ echo "# mine" > "$T/st2.yml"; mkdir -p "$T/st2/.github" && git -C "$T/st2" init 
 "$I" "$T/st2" --no-setup >/dev/null
 check "own dependabot kept" "# mine" "$(cat "$T/st2/.github/dependabot.yml")"
 check "dependabot .new" "yes" "$([ -f "$T/st2/.github/dependabot.yml.new" ] && echo yes)"
-for c in $(avail_clients); do check "$c shim installed" "yes" "$([ -f "$T/tgt/$(marker $c)" ] && echo yes)"; done
+# A first install is for Claude only; the other agents come with --agents.
+check "default agents" "claude" "$(cat "$T/tgt/.agents/CLIENTS")"
+for c in $(avail_clients); do
+  case "$c" in claude) check "claude shim installed" "yes" "$([ -f "$T/tgt/$(marker $c)" ] && echo yes)" ;;
+    *) check "$c shim not installed by default" "" "$([ -f "$T/tgt/$(marker $c)" ] && echo yes)" ;; esac
+done
+mkdir -p "$T/all" && git -C "$T/all" init -q
+"$I" "$T/all" --agents=claude,codex,gemini,antigravity --no-setup >/dev/null
+for c in $(avail_clients); do check "$c shim installed when named" "yes" "$([ -f "$T/all/$(marker $c)" ] && echo yes)"; done
+# A repo installed before .agents/CLIENTS existed keeps all four.
+rm "$T/all/.agents/CLIENTS"; "$I" "$T/all" --upgrade --no-setup >/dev/null
+check "old install keeps all agents" "antigravity,claude,codex,gemini" "$(cat "$T/all/.agents/CLIENTS")"
 [ -f "$SRC/CLAUDE.md" ] && check "skills link" "../.agents/skills" "$(readlink "$T/tgt/.claude/skills")"
 contains "gitignore" ".agents/work/" "$(cat "$T/tgt/.gitignore")"
 check "hooksPath set" ".agents/githooks" "$(git -C "$T/tgt" config core.hooksPath)"
