@@ -2,7 +2,8 @@
 # bin/detect: stack detection per build file, --apply adds only missing checks, --dependabot is valid and grouped.
 . "$(dirname "$0")/lib.sh"
 D="$SRC/.agents/bin/detect"
-mk() { rm -rf "$T/$1"; mkdir -p "$T/$1/.agents"; cp "$SRC/.agents/harness.json" "$T/$1/.agents/"; }
+# Each test repo starts from this repo's harness.json without its checks, so a project's own checks never leak into the results.
+mk() { rm -rf "$T/$1"; mkdir -p "$T/$1/.agents"; jq '.checks = {}' "$SRC/.agents/harness.json" > "$T/$1/.agents/harness.json"; }
 mk none; check "none" "NONE" "$("$D" "$T/none" | tail -n1 | cut -d' ' -f2)"
 for s in "gradle:build.gradle.kts" "gradle:gradlew" "npm:package.json" "python:pyproject.toml" "python:requirements.txt" "cargo:Cargo.toml" "go:go.mod" "swiftpm:Package.swift"; do
   mk one; touch "$T/one/${s#*:}"; check "detect ${s#*:}" "STATUS: OK ${s%%:*}" "$("$D" "$T/one" | tail -n1)"
