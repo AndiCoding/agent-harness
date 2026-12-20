@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # usage: install-statusline [--apply]
+# what: install the context-ring status line in your user-level Claude Code settings; once per machine, again after an upgrade
 # output: what it would change in your user-level Claude Code settings (dry run), or what it changed (--apply, keeps a .bak).
 # verify: .agents/tests/test_install_statusline.sh
 SRC="$(cd "$(dirname "$0")/.." && pwd)/statusline.sh"

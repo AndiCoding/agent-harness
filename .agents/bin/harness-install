@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # usage: harness-install <target-repo> [--mode=committed|ignore|standard] [--agents=claude,codex,gemini,antigravity] [--owner=<login>] [--license=mit|none] [--dry-run | --upgrade | --repair | --no-setup]
+# what: install, upgrade or repair the harness in another repository; used by npx agent-harness
 # output: one line per change (new / updated / kept -> .new / exclude / migrate), then STATUS: OK_INSTALLED <n> | OK_WITH_NEW <n> | OK_MIGRATED <from> <to> | OK_UP_TO_DATE <v> | TARGET_NEWER <v> | OK_DRY_RUN <n> | ALREADY_INSTALLED <v> | NOT_A_REPO | USAGE.
 # verify: .agents/tests/test_harness_install.sh, .agents/tests/test_modes.sh
 # First install by default. An installed repo needs --upgrade (update harness files), or --mode/--agents (migrate).

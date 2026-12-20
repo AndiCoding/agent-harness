@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
 # usage: help
-# output: every .agents/bin script with its usage line, sorted; generated from the script headers.
+# what: list every command with what it is for and its usage; when unsure which script to use
+# output: every .agents/bin script, sorted: name and what it does and when (the "# what:" header), then its usage line when it takes arguments.
 # verify: .agents/tests/test_help.sh
 dir="$(cd "$(dirname "$0")" && pwd)"
 echo "Commands (.agents/bin/<name>). Draft new ones in .agents/bin/playground/, verify, then promote."
 for f in "$dir"/*; do
   [ -f "$f" ] || continue
+  n=$(basename "$f")
   u=$(sed -n 's/^# usage: //p' "$f" | head -n1)
-  printf '  %-18s %s\n' "$(basename "$f")" "$u"
-done | sort
+  w=$(sed -n 's/^# what: //p' "$f" | head -n1)
+  printf '  %-18s %s\n' "$n" "${w:-$u}"
+  [ -n "$w" ] && [ "$u" != "$n" ] && [ -n "$u" ] && printf '  %-18s   usage: %s\n' "" "$u"
+done

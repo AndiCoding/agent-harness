@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # usage: work-gc [--apply]
+# what: remove leftover task files whose branch is gone; when .agents/work/ fills up
 # output: one line per leftover entry whose issue has no local branch, then STATUS: OK_NOTHING | OK_DRY_RUN <n> | OK_REMOVED <n>; dry run by default.
 # verify: .agents/tests/test_work_gc.sh
 ROOT="${HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"

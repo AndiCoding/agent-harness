@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # usage: cost [branch-or-issue]   (sessions whose branch contains the text; none = all)
+# what: show the estimated cost and API time per session, summed per branch; to compare before and after a change
 # output: per session "<date> $<usd> <api-min>m <model> <branch>", newest first, then STATUS: OK_NONE | OK <n> sessions $<total> <api-min>m. Figures are Claude Code's own list-price estimate per session, saved by the status line (Claude Code only; a session counts for the branch it was last on).
 # verify: .agents/tests/test_cost.sh
 ROOT="${HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
