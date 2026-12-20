@@ -74,6 +74,23 @@ check "unattendedAsk drops a script"   "allow" "$(d '.agents/bin/eval')"
 jq 'del(.policy.mode) | del(.policy.unattendedAsk)' .agents/harness.json > x && mv x .agents/harness.json
 check "attended again: reset asks"     "ask"  "$(d 'git reset --hard HEAD~1')"
 check "attended again: infra warns"    "warn" "$(d 'terraform plan')"
+# Skipping the git hooks is denied in every mode; publishing a release asks in every mode.
+for c in 'git commit --no-verify -m x' 'git commit -n -m x' 'git commit -anm x' 'git push --no-verify origin feat/x' 'git -c core.hooksPath=/dev/null commit -m x' 'git config core.hooksPath /tmp/h' 'git config --unset core.hooksPath'; do
+  check "skip hooks denied: $c" "deny" "$(d "$c")"
+  check "skip hooks denied unattended: $c" "deny" "$(u "$c")"
+done
+for c in 'git commit -m "fix: say why -n and --no-verify are blocked"' 'git push -n origin feat/x' 'git config --get core.hooksPath' 'git log -n 5'; do
+  check "not a hook skip: $c" "allow" "$(d "$c")"
+done
+check "setup value is not a skip" "ask" "$(d 'git config core.hooksPath .agents/githooks')"
+contains "skip hooks wording" "it skips the git hooks (--no-verify)" "$(m_ 'git commit --no-verify -m x')"
+for c in 'git push --tags' 'git push origin v1.2.3' 'git push origin refs/tags/v1' 'git push --follow-tags origin feat/x' 'gh release create v1.2.3' 'gh release delete v1' 'npm publish' 'cargo publish' 'gem push x.gem'; do
+  check "release asks: $c" "ask" "$(d "$c")"
+  check "release asks unattended: $c" "ask" "$(u "$c")"
+done
+check "gh release view is not a release" "ask" "$(d 'gh release view v1')"
+check "gh release view unattended: left to Claude Code" "" "$(u 'gh release view v1')"
+check "branch named like a version is fine" "allow" "$(d 'git push -u origin feat/v2-api')"
 # adhoc "sandbox" (default): asks, unless the Bash sandbox is on with auto-allow; deleting and remote writes always ask.
 check "sandbox off: ad hoc asks"       "ask" "$(d 'curl https://example.com')"
 echo '{"sandbox":{"enabled":true,"autoAllowBashIfSandboxed":true}}' > "$HOME/.claude/settings.json"

@@ -189,6 +189,21 @@ while IFS= read -r seg; do
   ws=$(work_segment "$seg")
   case "$ws" in ok) continue ;; ask:*) note routine "${ws#ask:}"; continue ;; esac
 
+  # Hard rule 8, never skip a hook: denied in every mode. Quoted text (a commit message) is not looked at.
+  bare=$(printf '%s' "$seg" | sed -E -e 's/"[^"]*"//g' -e "s/'[^']*'//g")
+  if starts "$bare" git; then
+    skip=""
+    printf '%s' "$bare" | grep -Eq '[[:space:]]--no-verify([[:space:]]|$)|^git[[:space:]]+commit([[:space:]].*)?[[:space:]]-[a-zA-Z]*n[a-zA-Z]*([[:space:]]|$)' && skip="it skips the git hooks (--no-verify)"
+    if printf '%s' "$bare" | grep -q 'core\.hooksPath' && ! printf '%s' "$bare" | grep -Eq '[[:space:]](--get|--list|-l)([[:space:]]|$)|core\.hooksPath[[:space:]=]+\.agents/githooks([[:space:]]|$)'; then skip="it points git away from the harness hooks (core.hooksPath)"; fi
+    if [ -n "$skip" ]; then
+      deny="Blocked because $skip. The hooks are the project's checks: fix what they report, or tell the user which hook blocks you and why. Do not work around it."
+      denyuser="[harness] Blocked \`${seg%% -*}\` because $skip."; continue; fi
+    # A pushed tag can start a release: the owner's call in every mode.
+    starts "$bare" "git push" && printf '%s' "$bare" | grep -Eq '[[:space:]](--tags|--follow-tags|refs/tags/[^[:space:]]+|v[0-9]+\.[0-9][^[:space:]]*)([[:space:]]|$)' && note own "this pushes a tag, which can publish a release"
+  fi
+  if printf '%s' "$bare" | grep -Eq '^(gh[[:space:]]+release[[:space:]]+(create|delete|edit|upload)|npm[[:space:]]+publish|pnpm[[:space:]]+publish|yarn[[:space:]]+publish|cargo[[:space:]]+publish|gem[[:space:]]+push|twine[[:space:]]+upload|pod[[:space:]]+trunk[[:space:]]+push)([[:space:]]|$)'; then
+    note own "\`${seg%% -*}\` publishes a release, which cannot be taken back"; continue; fi
+
   gd=$(git_destructive "$seg")
   if [ -n "$gd" ]; then
     # Pushes are the owner's call; a stash pop, a forced fetch or an option that runs a program can be judged; the rest loses work.
