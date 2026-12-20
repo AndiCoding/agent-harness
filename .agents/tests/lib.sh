@@ -2,7 +2,7 @@
 # Test helpers, sourced by test_*.sh. Each test runs in a throwaway git repo with a copy of the harness.
 SRC="${HARNESS_SRC:-$(cd "$(dirname "$0")/../.." && pwd)}"
 FAILS=0
-T=$(mktemp -d "${TMPDIR:-/tmp}/harness-test.XXXXXX")
+T=$(mktemp -d "${TMPDIR:-/tmp}/harness-test.XXXXXX"); T=${T//\/\//\/} # macOS TMPDIR ends in "/": a "//" in the path would not match the hook's pwd
 trap 'rm -rf "$T"' EXIT
 mkrepo() {
   mkdir -p "$T/repo" && cd "$T/repo" || exit 1
