@@ -42,7 +42,7 @@ Pick the lane by size and say which one you take.
 
 ## Code and git
 - Before writing code, stop at the first yes: does it need to exist? already in the codebase? standard library? installed dependency? one line? Never cut validation, error handling, security or accessibility. A new boundary gets a short ADR in `docs/decisions/`.
-- Git steps go through `.agents/bin/git-task` (skill `git`). Conventional Commits; branches `<type>/<ISSUE-ID>-<slug>`, small PRs, no direct pushes to main.
+- Git steps go through `.agents/bin/git-task` (skill `git`). Conventional Commits; branches `<type>/<ISSUE-ID>-<slug>`, small PRs, no direct pushes to main. One small logical change per commit, so each commit says what changed.
 - A failing or flaky test is fixed or filed, never skipped or retried to green.
 
 ## Board and task state
