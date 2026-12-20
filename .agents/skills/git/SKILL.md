@@ -36,6 +36,7 @@ Read only the last line, `STATUS: <CODE> [detail]`, then do the matching action.
 | OK_PR_CREATED / OK_PR_EXISTS | PR url in detail | give the url; the board pr-impact runs next |
 | NO_GH | gh missing or not signed in | ask the user to install / `gh auth login` |
 | GH_FAILED | gh call failed | show the command; ask the user |
+| FAILED | a git step failed (`worktree add`, or `finish` could not delete the branch, e.g. the main checkout has it) | read the detail; switch the main checkout to another branch, rerun `finish`; else ask the user |
 | NO_PR | no open PR for this branch | `git-task pr` |
 | NOT_MERGEABLE | conflicts with main | `git-task sync`, push, rerun |
 | CHECKS_FAILING | CI red | `.agents/bin/triage <check>` locally; fix; push |
