@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # usage: eval --list | eval [name-filter]   (costs tokens: one headless `claude -p` run per case, in a throwaway worktree of HEAD; nothing runs it for you)
+# what: run the headless rule cases and judge what the agent did; after changing AGENTS.md, skills or hooks (costs tokens)
 # output: PASS/FAIL <case> $<cost> per case, each failed expectation on its own line, transcripts in .agents/work/evals/<case>.jsonl; then STATUS: OK <n> passed $<total> | FAILED <names> | NO_CASES | NO_CLAUDE. Shows whether the rules change what the agent does; rerun after changing AGENTS.md, a skill or a hook.
 # verify: .agents/tests/test_eval.sh
 ROOT="${HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"

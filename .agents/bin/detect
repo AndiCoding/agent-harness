@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # usage: detect [dir] | detect --apply [dir] | detect --dependabot [dir] | detect --mcp [dir]
+# what: detect the project's stack and add matching checks, Dependabot or MCP suggestions; after install or when the stack changes
 # output: "stack <name> <marker>" per stack, or "added <check>" with --apply (missing checks only); STATUS: OK <stacks> | NONE | USAGE. --dependabot prints a grouped .github/dependabot.yml instead; --mcp prints recommended MCP servers with add commands per agent
 # verify: .agents/tests/test_detect.sh
 act=list

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # usage: repeats [min-count]
+# what: list ad hoc commands run often enough to become a script; at handoff, to promote repeats
 # output: "<count> <normalized command>" for ad hoc commands run at least min-count (default: harness.json repeatAfter, 3) times, most first; then STATUS: OK_NONE | CANDIDATES <n>.
 # verify: .agents/tests/test_repeat_check.sh
 ROOT="${HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"

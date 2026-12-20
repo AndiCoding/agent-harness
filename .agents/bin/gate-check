@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # usage: gate-check <2|3|4|5|artifacts> [issue]
+# what: check a gate's fixed exit items (handoff, plan, checks, reviews); before asking the user to close gate 2-5
 # output: PASS/FAIL <item> per deterministic exit item of the gate, then STATUS: OK | FAILED <n>. Judgment items stay with the user and the grader. 3 also checks .agents/work/scratch/<issue>/plan.md (template: .agents/templates/plan.md). artifacts: only the design checks (artifact links have an exported copy; relative links in docs/design/README.md and decisions.md exist).
 # verify: .agents/tests/test_gate_check.sh
 ROOT="${HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"

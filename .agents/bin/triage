@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # usage: triage <check-name> [--rerun]
+# what: classify a failed check's log as build, environment, real or flaky failure; right after check reports FAILED
 # output: matched evidence lines, then STATUS: BUILD | ENV | REAL_FAIL | FLAKY | UNKNOWN | OK_PASSING; classifies .agents/work/logs/<name>.log by fixed patterns.
 # verify: .agents/tests/test_triage.sh
 ROOT="${HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
