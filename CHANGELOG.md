@@ -4,6 +4,7 @@
 
 ### May change how you work
 - **Skipping the git hooks is blocked.** `git commit --no-verify` (or `-n`), `git push --no-verify` and pointing `core.hooksPath` away from `.agents/githooks` are denied in every mode, with a reason. Hard rule 8 said this in prose only.
+- **No board, no board reminder.** The session-start line "get the issue from the board" now shows only when `.agents/board.md` names a provider other than `none`.
 - **Publishing a release asks.** Pushing a tag (`--tags`, `--follow-tags`, `refs/tags/…`, `v1.2.3`), `gh release create/delete/edit/upload` and `npm`, `pnpm`, `yarn`, `cargo`, `gem`, `twine` and `pod` publishing ask in every mode. `git push --tags` used to pass without a prompt.
 
 ### New
