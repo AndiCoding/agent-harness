@@ -7,6 +7,7 @@
 - **A new or cleared chat checks the board before it starts.** When the branch names an issue, the session-start hook adds one line telling the agent to get that issue from the board (board skill) for status changes or comments newer than the handoff, even when a local handoff file exists; the board wins. Not after `/compact`, which keeps the task in context. A hook cannot call the board itself, so this costs one `board-scout` lookup per session.
 
 ### New
+- **Gate 3 plans name exact lines, changes and tests.** The new template `.agents/templates/plan.md` gives each task its files at `path:line`, the change as a snippet, the test to write or run with its expected result, a verify command and the agent. The plan goes in `.agents/work/scratch/<ISSUE>/plan.md`, and `gate-check 3` fails when the file is missing or a task lacks one of these, naming the task and the missing part. The handoff still lists the steps. This only affects the full gates; the fast lane is unchanged.
 - **Agent reports carry code references.** The report template gains a `REFS:` line with up to 5 `path:line` entries the caller needs next, each with a few words, so the main session does not search for them again. Every agent's report fields and the footer added to subagent prompts ask for it. Use `none` when it does not apply.
 
 ### Fixed
