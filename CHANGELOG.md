@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
 
 ### May change how you work
 - **AGENTS.md is less than half as long** (10.8 KB to 5 KB, 89 lines to 52). It keeps project facts, eight hard rules and the working rules. Rules a hook already enforces are one line each (Bash descriptions, command length, commit format, nesting depth); the gate table, gate details and CI notes moved into the `gate-review`, `board` and `checks` skills, which load only when used. A new `Build and test` line under "This project" asks for the commands and anything non-standard about the repo. After `upgrade`, merge `AGENTS.md.new` by hand.
