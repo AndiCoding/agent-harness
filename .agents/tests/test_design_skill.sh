@@ -6,7 +6,7 @@ for f in .agents/templates/design-brief.md .agents/agents/ui-critic.md .agents/s
   check "exists $f" "yes" "$([ -f "$SRC/$f" ] && echo yes)"
 done
 contains "template path in skill" ".agents/templates/design-brief.md" "$(cat "$S")"
-contains "gate 2 uses design" '`design` skill' "$(grep '^| 2 ' "$SRC/AGENTS.md")"
+contains "gate 2 uses design" '`design` skill' "$(grep '^| 2 ' "$SRC/.agents/skills/gate-review/SKILL.md")"
 contains "ui-critic knows gate 2" "docs/design/<ISSUE>/brief.md" "$(cat "$SRC/.agents/agents/ui-critic.md")"
 contains "no external assets rule" "no CDN" "$(cat "$S")"
 for f in README.md CLAUDE.md decisions.md; do check "design template $f" "yes" "$([ -f "$SRC/.agents/templates/design/$f" ] && echo yes)"; done

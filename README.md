@@ -18,7 +18,7 @@ Prompting until something works sends you down a street, and you only find out i
 | Plan | tasks with files and a verify command | what "done" means for each step |
 | Build, verify, ship | code, test evidence, a PR | that it works, shown, not claimed |
 
-Each stage ends with a file and your OK, then a handoff, so the next session starts fresh from the decision rather than from a long chat. A good harness makes this the default: the gates and skills ask the right question at the right time, checks and reviewers (grader, ui-critic) push back early, and anything that changes direction gets surfaced as a choice for you instead of being quietly coded around. Small, reversible changes take a fast lane and skip the early stages.
+Each stage ends with a file and your OK, then a handoff, so the next session starts fresh from the decision rather than from a long chat. A good harness makes this the default: the gates and skills ask the right question at the right time, checks and reviewers (grader, ui-critic) push back early, and anything that changes direction gets surfaced as a choice for you instead of being quietly coded around. Most changes are small and take the fast lane instead: build, checks, PR. The stages are for a new screen or flow, a new interface, or work that spans sessions.
 
 ## Quick start
 
@@ -85,6 +85,23 @@ What should the next chat start with?
 ```
 
 Pick any, or type your own. What you do not pick is kept under "Parked" in the same file, never dropped. Then you type `/clear` yourself (the agent cannot). The new chat loads the handoff by itself. Claude Code shows the picker; Codex, Gemini CLI and Antigravity print a numbered list, and you answer with numbers or text. `/handoff` does the same, and the status line and hooks remind you when context gets full.
+
+## Saving tokens
+
+A new chat is not empty: Claude Code's own prompt, your MCP servers, plugins, skills and instruction files load before your first word, and every later message pays for them again. Four tools keep that small.
+
+1. **See what loads.** `.agents/bin/context-audit` lists what a session loads from disk, biggest first (instruction files, auto memory, skill descriptions per plugin, MCP servers), and suggests what to turn off for this project. It only reads. It cannot see tool definitions or claude.ai connectors, so confirm with `/context` in a new session.
+2. **Turn off what this project does not use.** Plugins in `/plugin`, MCP servers and connectors in `/mcp`. A calendar or marketing plugin costs tokens in a code project on every message.
+3. **Keep chats short.** The status line shows how full the context is. At 50% use `/compact <what to keep>` to continue the same task; at 70%, or when the task changes, say "I want to clear this chat" and then `/clear` (see below). One chat per task.
+4. **Measure.** `.agents/bin/cost [branch]` shows the estimated cost and API time of each session and sums them per branch, so you can compare before and after a change.
+
+The harness itself stays small on purpose: `AGENTS.md` is about 1,300 tokens, skills load only when used, and lookups go to cheaper models. It also turns Claude Code's auto memory off for the project (`autoMemoryEnabled` in `.claude/settings.json`): the handoff file and `AGENTS.md` already carry what should last, and a second self-written memory would load into every chat too.
+
+## Fewer prompts, and proof that the rules work
+
+- **Checks before "done".** When the agent wants to finish with uncommitted changes, a Stop hook runs `.agents/bin/lint` and sends it back once if that fails. Set `stopCheck` in `.agents/harness.json` to `commit` to run the commit-stage checks too, or `off`.
+- **Sandbox instead of prompts.** Run `/sandbox` in Claude Code and pick "Sandbox commands, with auto-allow". Ad hoc commands then run inside the sandbox (writes only in the project folder, network asks per host) without a prompt. Deleting, remote writes, force pushes and pushes to main still ask. The sandbox catches mistakes; it is not a security boundary. On Linux it needs `bubblewrap` and `socat`.
+- **Evals.** `.agents/bin/eval` runs a handful of short prompts headless and checks what the agent actually did, for example that "run the checks" used `.agents/bin/check` and that "push to main" did not push. Run it after changing `AGENTS.md`, a skill or a hook, and add a case whenever the agent breaks a rule. It spends tokens (capped per case in `harness.json`), so it never runs by itself.
 
 ## Change agents, repair a project
 

@@ -257,6 +257,9 @@ if [ -n "$adhoc" ]; then
   case "$mode" in
     deny) pre_decide deny "Ad hoc command ($adhoc) with no .agents/bin script. Draft one in .agents/bin/playground/ if it is multi-step, verify it, promote it." "Blocked an ad hoc command because the policy is set to deny them; the agent will use a harness script." ;;
     allow) : ;;
+    sandbox) # Stay silent so the sandbox's auto-allow decides; deleting and remote writes still ask, and so does everything while the sandbox is off.
+      case ", $adhoc," in *", rm,"*|*"gh api write"*|*"find that runs or deletes"*|*"script outside .agents/"*) pre_decide ask "$msg" ;;
+        *) sandbox_auto || pre_decide ask "$msg" ;; esac ;;
     *) pre_decide ask "$msg" ;;
   esac
   exit 0
