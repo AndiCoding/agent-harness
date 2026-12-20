@@ -26,6 +26,6 @@ Interfaces only at real boundaries (vendor, platform, I/O) or when a second impl
 Fill `.agents/templates/report.md`, at most 200 words. Anything longer goes to `.agents/work/scratch/<issue>/`; put the path in EVIDENCE.
 ```
 VERDICT: DONE | BLOCKED | NEEDS_DECISION
-SUMMARY / FILES / EVIDENCE / OPEN / NEXT as in the template
+SUMMARY / FILES / REFS / EVIDENCE / OPEN / NEXT as in the template
 ```
 CHECK: the last STATUS line of each verify command you ran

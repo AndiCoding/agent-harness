@@ -6,12 +6,23 @@ jq '.checks = {ok:{stage:"commit",os:"any",cmd:"true"}}' .agents/harness.json > 
 printf '.agents/work/\n' > .gitignore
 git add -A >/dev/null; git commit -q -m "chore: init"; git switch -q -c feat/ABC-4-x
 last() { .agents/bin/gate-check "$@" | tail -n1; }
-check "no handoff" "STATUS: FAILED 3" "$(last 3)"
+check "no handoff" "STATUS: FAILED 4" "$(last 3)"
 cp .agents/templates/handoff.md .agents/work/ABC-4.md
+contains "gate 3 needs the plan file" "FAIL plan file .agents/work/scratch/ABC-4/plan.md exists" "$(.agents/bin/gate-check 3)"
+mkdir -p .agents/work/scratch/ABC-4; cp .agents/templates/plan.md .agents/work/scratch/ABC-4/plan.md
 check "template plan" "STATUS: OK" "$(last 3)"
+# a task without a line number or a test fails, and says which task and what is missing
+printf '\n## 2. second task\n- files: `src/a.kt` add a field\n- change: x\n- verify: .agents/bin/check ok\n- agent: coder\n' >> .agents/work/scratch/ABC-4/plan.md
+contains "names what is missing" "FAIL plan task 2. second task: files test missing" "$(.agents/bin/gate-check 3)"
+check "plan gaps count" "STATUS: FAILED 1" "$(last 3)"
+printf '# plan\nScope: x\n' > .agents/work/scratch/ABC-4/plan.md
+contains "plan without tasks" "FAIL plan task no tasks" "$(.agents/bin/gate-check 3)"
+rm .agents/work/scratch/ABC-4/plan.md
 check "gate 4"        "STATUS: OK" "$(last 4)"
 contains "gate 5 needs review" "FAIL grader review says VERDICT: PASS" "$(.agents/bin/gate-check 5)"
 mkdir -p .agents/work/scratch/ABC-4; echo "VERDICT: PASS" > .agents/work/scratch/ABC-4/review.md
+contains "gate 5 needs a code review" "FAIL code review saved for the user" "$(.agents/bin/gate-check 5)"
+echo "no findings" > .agents/work/scratch/ABC-4/code-review.md
 check "gate 5"        "STATUS: OK" "$(last 5)"
 echo "VERDICT: BLOCK" > .agents/work/scratch/ABC-4/ui-review.md
 check "ui blocks"     "STATUS: FAILED 1" "$(last 5)"
