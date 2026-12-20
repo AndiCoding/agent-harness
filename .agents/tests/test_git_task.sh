@@ -43,6 +43,22 @@ check "old location found" "OK_EXISTS" "$(st $g start feat/ABC-6-old)"
 git merge -q feat/ABC-6-old >/dev/null 2>&1
 check "finish old location" "OK_CLEANED" "$(PATH=/usr/bin:/bin st $g finish feat/ABC-6-old)"
 check "old worktree gone" "no" "$([ -d "$T/repo-worktrees/feat-ABC-6-old" ] && echo yes || echo no)"
+# worktree folder name differs from the branch name: finish still removes it, never fakes OK_CLEANED
+cd "$T/repo"; git branch -q chore/ABC-8-odd; git worktree add -q "$T/repo/.claude/worktrees/ABC-8-odd" chore/ABC-8-odd
+git merge -q chore/ABC-8-odd >/dev/null 2>&1
+check "finish odd folder" "OK_CLEANED" "$(PATH=/usr/bin:/bin st $g finish chore/ABC-8-odd)"
+check "odd worktree gone" "no" "$([ -d "$T/repo/.claude/worktrees/ABC-8-odd" ] && echo yes || echo no)"
+check "odd branch gone" "" "$(git branch --list chore/ABC-8-odd)"
+# a dirty odd-named worktree stays and gives DIRTY
+git branch -q chore/ABC-9-dirty; git worktree add -q "$T/repo/.claude/worktrees/ABC-9-dirty" chore/ABC-9-dirty
+git merge -q chore/ABC-9-dirty >/dev/null 2>&1; echo x >> "$T/repo/.claude/worktrees/ABC-9-dirty/f.txt"
+check "finish odd dirty" "DIRTY" "$(PATH=/usr/bin:/bin st $g finish chore/ABC-9-dirty)"
+git -C "$T/repo/.claude/worktrees/ABC-9-dirty" checkout -q f.txt; git worktree remove "$T/repo/.claude/worktrees/ABC-9-dirty"; git branch -q -D chore/ABC-9-dirty
+# the main checkout is never removed, and the branch still being there is not reported as cleaned
+git switch -q -c chore/ABC-10-main; git merge -q main >/dev/null 2>&1
+check "finish branch of main checkout" "FAILED" "$(PATH=/usr/bin:/bin st $g finish chore/ABC-10-main)"
+check "main checkout kept" "yes" "$([ -d "$T/repo/.git" ] && echo yes || echo no)"
+git switch -q main; git branch -q -D chore/ABC-10-main
 # configurable dir
 jq '.worktreeDir = "wt"' .agents/harness.json > x && mv x .agents/harness.json
 check "custom dir" "OK_CREATED" "$(st $g start feat/ABC-7-cfg)"
@@ -54,4 +70,19 @@ git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
 git -C "$T/origin.git" branch -q -D main
 git fetch -q origin 2>/dev/null; git switch -q -c trunk origin/trunk 2>/dev/null
 check "real default branch" "ON_MAIN" "$(st $g pr 'feat: x')"
+# merge: gh fails after the PR was merged (e.g. --delete-branch cannot check out main): report the real state
+mkdir -p "$T/fakegh"; echo OPEN > "$T/ghstate"
+cat > "$T/fakegh/gh" <<EOF
+#!/bin/sh
+case "\$2" in
+  view) echo "\$(cat "$T/ghstate") MERGEABLE https://example.test/pr/1" ;;
+  checks) exit 0 ;;
+  merge) [ -f "$T/ghmerges" ] && echo MERGED > "$T/ghstate"; exit 1 ;;
+esac
+EOF
+chmod +x "$T/fakegh/gh"
+touch "$T/ghmerges"
+check "merge fails after merging" "OK_MERGED" "$(PATH="$T/fakegh:$PATH" st $g merge)"
+echo OPEN > "$T/ghstate"; rm "$T/ghmerges"
+check "merge really fails" "GH_FAILED" "$(PATH="$T/fakegh:$PATH" st $g merge)"
 done_
