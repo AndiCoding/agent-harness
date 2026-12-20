@@ -13,6 +13,7 @@ The article's point: newer models run for hours, so the human no longer approves
 | A hard rule belongs in a hook, not only in prose | Skipping the git hooks (`--no-verify`, `commit -n`, changing `core.hooksPath`) is denied in every mode (hard rule 8) |
 | Publishing is irreversible | Pushing a tag, `gh release create/delete/edit/upload` and package publishing ask in every mode (hard rule 5) |
 | Keep keys in the home folder unreadable | `Read(~/.ssh/**)`, `Read(~/.aws/**)`, `Read(~/.gnupg/**)` in the deny list of `.claude/settings.json` |
+| Code owners on the checks, so the agent cannot weaken them unseen | `init` writes `.github/CODEOWNERS` for `.github/`, `.agents/`, `.claude/`, `AGENTS.md`, `CLAUDE.md` and prints the branch rule to set |
 | A Stop hook runs the checks | Existed (`stop-check.sh`); unattended mode runs the commit stage too |
 
 ## Proposed, in suggested order
@@ -24,7 +25,6 @@ The article's point: newer models run for hours, so the human no longer approves
 | 3 | CI job checks the branch name against `<type>/<ISSUE-ID>-<slug>` (with an allow list for bot branches) | `ci.yml` template, `git-task start` | Prose only today | small |
 | 4 | Stop hook: up to three rounds before it lets the agent stop, with a line to the user when it gives up | `stop-check.sh`, test | The article's hook retries three times; ours sends back once | small |
 | 5 | `REVIEW.md` template: what counts as blocking, file and line as evidence, at most five nits; `grader` and the gate 5 review read it | `.agents/templates/`, `gate-review`, `grader` | Fresh reviewer steered by a short file, with a cap on rounds | medium |
-| 6 | `CODEOWNERS` template covering `.github/`, `.claude/`, `.agents/` and the acceptance tests, added by `init` | `init`, template | The agent should not be able to weaken its own checks unseen | small |
 | 7 | `repair --check` warns when the default branch has no protection or the `commit` job is not required | `.agents/bin/repair` | Cloud threads do not load the repo's hooks or deny rules; branch rules are what holds there | medium |
 | 8 | Edit deny rules for the acceptance tests folder (path from `harness.json`) | `detect --apply`, `.claude/settings.json` | Tests the agent cannot edit to make them pass | small |
 | 9 | CI: no required job behind a condition; `acceptance` runs on pull requests when it has checks | `ci.yml` template | A skipped job counts as passed | small |
@@ -51,6 +51,6 @@ These live in `~/.claude/settings.json`, which a repo cannot set for you.
 
 ## Left out on purpose
 
-- **Edit deny on hooks and scripts.** Hard rule 2 tells the agent to fix a broken script. A changed script already asks before it runs, and `CODEOWNERS` (item 6) covers review.
+- **Edit deny on hooks and scripts.** Hard rule 2 tells the agent to fix a broken script. A changed script already asks before it runs, and `CODEOWNERS` covers review.
 - **Stop hook only in cloud sessions.** The article limits it to the cloud because hooks run outside the sandbox. Ours runs the project's own committed checks, which the agent runs anyway.
 - **Deny rules instead of the command policy.** A `Bash(...)` deny matches command text only; the policy hook already parses segments, options and quoting, and explains each decision.
