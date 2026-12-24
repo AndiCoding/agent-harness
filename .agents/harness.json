@@ -149,6 +149,8 @@
   },
   "nudgeAfter": 0,
   "repeatAfter": 3,
+  "skipMarkers": ["@Ignore", "@Disabled", "XCTSkip", "it.skip(", "test.skip(", "describe.skip(", "xit(", "xdescribe(", "t.Skip(", "@pytest.mark.skip", "@unittest.skip", "#[ignore]"],
+  "_comment_skipMarkers": "lint fails when a line added on this branch (outside .agents/, docs/ and Markdown) contains one of these: a failing test is fixed or filed, never skipped. A skip that is right carries 'skip-ok: <reason>' on the same line. [] turns the check off.",
   "agentsMdMaxLines": 150,
   "workMaxFiles": 6,
   "formatters": {

@@ -50,6 +50,23 @@ for a in .agents/agents/*.md; do
   [ -f "$a" ] || continue
   for k in name description model; do head -n 8 "$a" | grep -q "^$k:" || p "agent frontmatter needs $k: $a"; done
 done
+# A failing test is fixed or filed, never skipped: a skip marker added on this branch fails lint.
+# Looks at added lines only (branch point from main to the working tree), outside .agents/, docs/ and Markdown.
+# A skip that is right (a platform the test cannot run on) carries "skip-ok: <reason>" on the same line.
+base=$(git merge-base HEAD origin/main 2>/dev/null || git merge-base HEAD main 2>/dev/null || git rev-parse -q --verify HEAD 2>/dev/null)
+marks=$(jq -r '(.skipMarkers // ["@Ignore","@Disabled","XCTSkip","it.skip(","test.skip(","describe.skip(","xit(","xdescribe(","t.Skip(","@pytest.mark.skip","@unittest.skip","#[ignore]"])[]' .agents/harness.json 2>/dev/null)
+if [ -n "$base" ] && [ -n "$marks" ]; then
+  added=$(git diff -U0 "$base" -- . ':(exclude).agents' ':(exclude)docs' ':(exclude)*.md' 2>/dev/null |
+    awk '/^\+\+\+ /{f=substr($0,7); next} /^\+/{print f ": " substr($0,2)}' | grep -v 'skip-ok:')
+  oldifs=$IFS; IFS='
+'
+  for line in $added; do
+    for m in $marks; do
+      case "$line" in *"$m"*) p "new test skip ($m) in ${line%%: *}: fix or file the test, or add 'skip-ok: <reason>' on that line"; break ;; esac
+    done
+  done
+  IFS=$oldifs
+fi
 out=$("$ROOT/.agents/bin/check" --stage lint); rc=$?
 printf '%s\n' "$out" | grep -v '^STATUS:' | grep -v '^$'
 [ $rc -eq 0 ] || p "a lint-stage check failed"
