@@ -25,6 +25,7 @@
 
 ### Fixed
 - **Agent effort is now set.** The six agents said `Effort: low.` (or medium, high) in their text, which Claude Code does not read. Each now has an `effort:` line in its header (scout and board-scout low, coder medium, architect, grader and ui-critic high), and `lint` requires it.
+- **The checks skill matches the scripts again.** Its table now has `gate-check 2` (which the design skill runs) and `gate-check artifacts`, and the eight status codes it lacked: `OK_PASSING` (triage), `OK_NOTHING` and `OK_REMOVED` (work-gc), `OK_NONE` (repeats), `NO_JQ`, `NO_CLAUDE` and `NO_CASES` (eval) and `USAGE`. A selftest fails when a covered script prints a code the table does not have.
 
 ## 0.7.1
 

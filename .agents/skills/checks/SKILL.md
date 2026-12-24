@@ -17,16 +17,24 @@ Every `.agents/bin` script ends with `STATUS: <CODE> [detail]`. Act on the code;
 | | ENV | missing tool/SDK/network: tell the user what is missing; do not work around |
 | | FLAKY | passed on rerun: propose a board issue (after a yes); never count it as green |
 | | UNKNOWN | read the last 40 lines of the log, then decide |
+| | OK_PASSING | the log shows no error: nothing to fix, rerun `check <name>` |
 | `lint` | OK / PROBLEMS `<n>` | fix each listed line |
 | `selftest` (only after editing `.agents/` files; never for project work) | OK / FAILED `<tests>` | fix the script or hook, never the call site; rerun selftest |
-| `gate-check <3\|4\|5>` | OK | ask the user for the gate OK |
+| `gate-check <2\|3\|4\|5>` (2 is run by the design skill) | OK | ask the user for the gate OK (unattended: gates 3–5 pass without asking, see the gate-review skill) |
 | | FAILED `<n>` | fix each FAIL line, rerun |
+| `gate-check artifacts` | OK / FAILED `<n>` | design files only: export each listed artifact to `docs/design/`, fix each broken link, rerun |
 | `board-cache` | FRESH | use the lines shown; no board call |
 | | STALE / MISSING / TOO_LONG | board-scout `related` |
-| `work-gc` | OK_DRY_RUN `<n>` | show the list, `--apply` after a yes |
-| `repeats` | CANDIDATES `<n>` | propose a script for the top one (playground → verify → promote) |
+| `work-gc` | OK_NOTHING | nothing left over; continue |
+| | OK_DRY_RUN `<n>` | show the list, `--apply` after a yes (unattended: `--apply` runs without asking) |
+| | OK_REMOVED `<n>` | done |
+| `repeats` | OK_NONE | no repeated ad hoc command; continue |
+| | CANDIDATES `<n>` | propose a script for the top one (playground → verify → promote) |
 | `eval` (costs tokens: only when the user asks, or after a yes) | OK `<n>` passed | report the cost; nothing else to do |
 | | FAILED `<names>` | read `.agents/work/evals/<name>.jsonl`; fix the rule, skill or hook, not the case; rerun that case |
+| | NO_JQ / NO_CLAUDE | a tool is missing (`jq`, the `claude` command): tell the user; do not work around |
+| | NO_CASES | `.agents/evals/cases.json` has no case by that name: `eval --list` |
+| any script | USAGE | wrong call: the detail shows the right one (`.agents/bin/help`) |
 
 Use `triage --rerun` only to classify. A rerun that passes is FLAKY, not fixed.
 
