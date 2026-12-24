@@ -24,7 +24,7 @@ Fresh clone or worktree: if `git config core.hooksPath` is not `.agents/githooks
 ## Working rules
 - For real choices give 2–3 options with trade-offs and one recommendation. Ask one question at a time.
 - Every correction from the user becomes a test or a check. Corrections about how agents work are proposed as a change to the agent-harness repo, not saved in local memory.
-- Keep replies short; detail goes in files, the chat gets the path.
+- Keep replies short; detail goes in files, the chat gets the path. Every message that stops for the user (gate, handoff, question, done) starts with the three lines of `.agents/templates/stop.md`: `NEEDS YOU:`, `REVIEW:`, `RESULT:`, so what needs them is always in the same place.
 - One chat per task. The status line and a hook remind at 150K tokens (`/compact`) and 250K (handoff, then `/clear`).
 - Edit files with the Edit/Write tools, not `sed -i` or redirects. Bash calls are short, single-purpose and carry a one-sentence `description` (what, why, effect); hooks deny the rest.
 
@@ -32,6 +32,7 @@ Fresh clone or worktree: if `git config core.hooksPath` is not `.agents/githooks
 Pick the lane by size and say which one you take.
 - **Fast lane (default):** a change with no new screen, flow or public interface that fits one session. Build in a worktree (`.agents/bin/git-task start <branch>`), prove it with `check` and `lint`, open the PR, hand off once at the end. Use `grader` only for criteria the checks cannot prove.
 - **Full gates:** a new screen or flow, a new interface, or work that spans sessions. Follow the `gate-review` skill (intake, options, cheap artifact, plan, build, verify, ship).
+- **Unattended** (`policy.mode` in harness.json or `HARNESS_MODE=unattended`): stop only for decisions that depend on what the user wants; a denied command stays denied (skill `gate-review`).
 - Designs live in the repo, never only as an artifact: read `docs/design/README.md` before UI work (skill `design`).
 
 ## Delegation
@@ -41,7 +42,7 @@ Pick the lane by size and say which one you take.
 
 ## Code and git
 - Before writing code, stop at the first yes: does it need to exist? already in the codebase? standard library? installed dependency? one line? Never cut validation, error handling, security or accessibility. A new boundary gets a short ADR in `docs/decisions/`.
-- Git steps go through `.agents/bin/git-task` (skill `git`). Conventional Commits; branches `<type>/<ISSUE-ID>-<slug>`, small PRs, no direct pushes to main.
+- Git steps go through `.agents/bin/git-task` (skill `git`). Conventional Commits; branches `<type>/<ISSUE-ID>-<slug>`, small PRs, no direct pushes to main. One small logical change per commit, so each commit says what changed.
 - A failing or flaky test is fixed or filed, never skipped or retried to green.
 
 ## Board and task state

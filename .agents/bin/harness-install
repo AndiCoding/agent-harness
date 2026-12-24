@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# usage: harness-install <target-repo> [--mode=committed|ignore|standard] [--agents=claude,codex,gemini,antigravity] [--dry-run | --upgrade | --repair | --no-setup]
+# usage: harness-install <target-repo> [--mode=committed|ignore|standard] [--agents=claude,codex,gemini,antigravity] [--owner=<login>] [--license=mit|none] [--dry-run | --upgrade | --repair | --no-setup]
 # what: install, upgrade or repair the harness in another repository; used by npx agent-harness
 # output: one line per change (new / updated / kept -> .new / exclude / migrate), then STATUS: OK_INSTALLED <n> | OK_WITH_NEW <n> | OK_MIGRATED <from> <to> | OK_UP_TO_DATE <v> | TARGET_NEWER <v> | OK_DRY_RUN <n> | ALREADY_INSTALLED <v> | NOT_A_REPO | USAGE.
 # verify: .agents/tests/test_harness_install.sh, .agents/tests/test_modes.sh
@@ -7,11 +7,12 @@
 # Modes: committed = .agents/ + .claude links, all committed (default). ignore = same files, kept out of git via .git/info/exclude,
 # hooks in .claude/settings.local.json, no .github/ or docs/. standard = committed, with real copies in .claude/skills and .claude/agents.
 SRC="$(cd "$(dirname "$0")/../.." && pwd)"
-T=""; mode=""; agents=""; mode_arg=""; agents_arg=""; upd=0; added=0; newlist=""; dry=no; upgrade=no; setup=yes; repair=no
+license=none; owner=""; T=""; mode=""; agents=""; mode_arg=""; agents_arg=""; upd=0; added=0; newlist=""; dry=no; upgrade=no; setup=yes; repair=no
 for a in "$@"; do
   case "$a" in
     --mode=*) mode="${a#--mode=}"; mode_arg=1 ;;
     --agents=*) agents_arg=1; agents=$(printf '%s' "${a#--agents=}" | tr ',' '\n' | sort -u | tr '\n' ',' | sed 's/,$//') ;;
+    --license=*) license=$(printf '%s' "${a#--license=}" | tr 'A-Z' 'a-z') ;; --owner=*) owner="${a#--owner=}"; owner=${owner#@} ;;
     --dry-run) dry=yes ;; --upgrade) upgrade=yes ;; --repair) repair=yes; upgrade=yes ;; --no-setup) setup=no ;;
     -*) echo "STATUS: USAGE unknown option $a"; exit 2 ;;
     *) T="$a" ;;
@@ -24,8 +25,15 @@ git -C "$T" rev-parse --git-dir >/dev/null 2>&1 || { echo "STATUS: NOT_A_REPO $T
 old_mode=$(cat "$T/.agents/MODE" 2>/dev/null)
 [ -n "$mode" ] || mode=${old_mode:-committed}
 case "$mode" in committed|ignore|standard) ;; *) echo "STATUS: USAGE --mode must be committed, ignore or standard"; exit 2 ;; esac
+case "$license" in mit|none) ;; *) echo "STATUS: USAGE --license must be mit or none (add any other license file yourself)"; exit 2 ;; esac
+case "$owner" in *[!A-Za-z0-9/_-]*) echo "STATUS: USAGE --owner must be a GitHub login or org/team"; exit 2 ;; esac
 old_agents=$(cat "$T/.agents/CLIENTS" 2>/dev/null)
-[ -n "$agents" ] || agents=${old_agents:-antigravity,claude,codex,gemini}
+# A first install gets Claude only (add more with --agents=). An installed repo keeps what it has; one from before CLIENTS existed has all four.
+if [ -z "$agents" ]; then
+  if [ -n "$old_agents" ]; then agents=$old_agents
+  elif [ -f "$T/.agents/VERSION" ]; then agents=antigravity,claude,codex,gemini
+  else agents=claude; fi
+fi
 for c in $(printf '%s' "$agents" | tr ',' ' '); do
   case "$c" in claude|codex|gemini|antigravity) ;; *) echo "STATUS: USAGE unknown agent '$c' (claude, codex, gemini, antigravity)"; exit 2 ;; esac
 done
@@ -111,6 +119,30 @@ if [ -z "$old_v" ]; then
     dep="$T/.github/dependabot.yml"; gen=$("$SRC/.agents/bin/detect" --dependabot "$T")
     if [ ! -f "$dep" ]; then echo "new     .github/dependabot.yml"; n=$((n + 1)); do_ mkdir -p "$T/.github"; [ $dry = no ] && printf '%s\n' "$gen" > "$dep"
     elif [ "$(cat "$dep")" != "$gen" ]; then echo "kept    .github/dependabot.yml -> .github/dependabot.yml.new"; newc=$((newc + 1)); newlist="$newlist .github/dependabot.yml.new"; [ $dry = no ] && printf '%s\n' "$gen" > "$dep.new"; fi
+  fi
+  if [ "$mode" != ignore ]; then
+    # Code owners for the files that hold the checks, so a change to them needs the owner's review. Yours from then on: never overwritten.
+    [ -n "$owner" ] || owner=$(git -C "$T" remote get-url origin 2>/dev/null | sed -n 's#^.*github\.com[:/]\([A-Za-z0-9_-]*\)/.*#\1#p')
+    co=""; for f in .github/CODEOWNERS CODEOWNERS docs/CODEOWNERS; do [ -f "$T/$f" ] && co=$f; done
+    if [ -n "$co" ]; then echo "kept    $co"
+    elif [ -z "$owner" ]; then echo "note    no .github/CODEOWNERS written: no GitHub remote to take the owner from (add --owner=<login>)"
+    else
+      echo "new     .github/CODEOWNERS (@$owner)"; n=$((n + 1)); do_ mkdir -p "$T/.github"
+      [ $dry = no ] && printf '%s\n' "# Changes to the checks and agent rules need the owner's review." \
+        "# Takes effect when the default branch requires review from code owners. An organization name is not a valid owner: use a login or org/team." \
+        "/.github/ @$owner" "/.agents/ @$owner" "/.claude/ @$owner" "/AGENTS.md @$owner" "/CLAUDE.md @$owner" > "$T/.github/CODEOWNERS"
+    fi
+    # A license only when asked for: a private project must not become MIT by accident.
+    if [ "$license" = mit ]; then
+      lf=""; for f in LICENSE LICENSE.md LICENSE.txt COPYING; do [ -f "$T/$f" ] && lf=$f; done
+      if [ -n "$lf" ]; then echo "kept    $lf"
+      else
+        holder=$(git -C "$T" config user.name 2>/dev/null); holder=${holder:-${owner:-the authors}}; holder=$(printf '%s' "$holder" | tr -d '/&\\')
+        echo "new     LICENSE (MIT, $holder)"; n=$((n + 1))
+        [ $dry = no ] && sed -e "1,/^Copyright/s/^Copyright.*/Copyright (c) $(date +%Y) $holder/" "$SRC/.agents/templates/LICENSE-MIT" > "$T/LICENSE"
+      fi
+    fi
+    echo "protect on GitHub, give the default branch a rule: pull request required, the ci 'commit' check required, review from code owners"
   fi
   [ $dry = no ] && (cd "$T" && .agents/bin/detect --mcp) | sed -n 's/^mcp \([^:]*\):.*/mcp     recommended: \1/p'
   [ $dry = no ] && echo "mcp     add commands per agent: .agents/bin/detect --mcp"

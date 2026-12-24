@@ -28,12 +28,15 @@ dirty=$(git -C "$ROOT" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
 id=$(issue_id)
 echo "[harness] branch: ${branch:-none} · worktree: $ROOT · dirty files: ${dirty:-0} · issue: ${id:-none}"
 echo "[harness] Commands: .agents/bin/help. New task = /handoff, then /clear. Rules: AGENTS.md."
+[ "$(harness_mode)" = unattended ] && echo "[harness] Unattended mode: nobody is watching this session. Stop only for a decision that depends on what the user wants (brief, option pick, design shape, merge, board writes, release, anything live). Gates 3 to 5 pass on gate-check, grader and green checks, with the evidence in the PR. A command the hook denies stays denied: take another route or report it at the end."
 if [ -n "$id" ] && [ -f "$WORK/$id.md" ]; then
   echo "[harness] Handoff ($WORK/$id.md, first 30 lines):"
   head -n 30 "$WORK/$id.md"
 fi
 # A fresh or cleared chat checks the board first; the handoff may be older than what changed there.
-[ -n "$id" ] && [ "$(inp '.source // empty')" != compact ] && echo "[harness] Before you start, get $id from the board (board skill) for status or comments newer than the handoff; the board wins."
+# Only when .agents/board.md names a board (provider other than none): a project without one pays nothing.
+bp=$(sed -n 's/^provider:[[:space:]]*\([a-z]*\).*/\1/p' "$ROOT/.agents/board.md" 2>/dev/null | head -n 1)
+[ -n "$bp" ] && [ "$bp" != none ] && [ -n "$id" ] && [ "$(inp '.source // empty')" != compact ] && echo "[harness] Before you start, get $id from the board (board skill) for status or comments newer than the handoff; the board wins."
 if [ -f "$WORK/board.md" ]; then
   age=$(( $(date +%s) - $(stat -c %Y "$WORK/board.md" 2>/dev/null || stat -f %m "$WORK/board.md" 2>/dev/null || date +%s) ))
   [ "$age" -gt 86400 ] && echo "[harness] .agents/work/board.md is over 24 h old: refresh it via the board skill when you need status."

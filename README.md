@@ -31,7 +31,7 @@ npx github:AndiCoding/agent-harness#v0.7.1 init
 
 (Quote the argument if your shell treats `#` specially: `'github:AndiCoding/agent-harness#v0.7.1'`.) A project stays on the version it was installed with until someone runs `upgrade`; `.agents/VERSION` shows which one.
 
-It asks for an install mode and the agents you use (or name them: `init claude codex`), then sets everything up. It detects your stack (Gradle, npm, Python, Cargo, Go, SwiftPM, Xcode), adds the matching build and test checks, writes a Dependabot config, and recommends MCP servers that fit the project. Needs `git`, `jq`, `bash` and Node 18.
+It asks for an install mode, then shows the agents as a list with Claude ticked: move with the arrow keys, press space to tick Codex, Gemini or Antigravity, enter to confirm. Without a terminal, or with any flag, it installs for Claude only; name more to skip the questions (`init claude codex`) or add them later (`agents claude,codex`). Then it sets everything up. It also writes `.github/CODEOWNERS` for the files that hold the checks and agent rules, with the owner taken from the GitHub remote (or `--owner=<login>`), and a `LICENSE` only when you ask (`--license=mit`; the default is none, so a private project does not become MIT by accident). Both are yours afterwards and never overwritten. Code owners only bite once the default branch requires their review; `init` prints the rule to set. It detects your stack (Gradle, npm, Python, Cargo, Go, SwiftPM, Xcode), adds the matching build and test checks, writes a Dependabot config, and recommends MCP servers that fit the project. Needs `git`, `jq`, `bash` and Node 18.
 
 Pick **committed** (the default) if you also run agents in the cloud, like Claude Code on the web: the harness travels with the repo, so cloud sessions get the same rules, hooks and scripts. With **ignore** the harness stays on your machine only, so cloud sessions run without it and you need to run the agents locally.
 
@@ -84,6 +84,24 @@ The agent stops for your OK at fixed points. At each stop it lists the files you
 | Pull request | the PR on GitHub | you merge, or say yes when `git-task merge` asks |
 
 One-way doors (force push, push to main, deleting data, a release, writing to the board) ask every time, whatever stage you're at. The fast lane skips the gates, but it still stops at the handoff and the PR.
+
+## Let a project run by itself
+
+For sessions nobody watches, a prompt is a stall: the work waits until you come back. Unattended mode keeps the prompts that are yours to answer and removes the rest.
+
+Turn it on per project with `"policy": { "mode": "unattended" }` in `.agents/harness.json`, or for one session with `HARNESS_MODE=unattended claude`. Run Claude Code in auto mode with it, so its classifier judges the commands the harness no longer asks about. With auto mode off, Claude Code prompts for those itself, so nothing runs unchecked.
+
+| | Attended (default) | Unattended |
+|---|---|---|
+| Merge, push to main, force push, `gh api` writes, `eval`, installs outside the repo | asks | asks |
+| Infra and deploy commands (`policy.warn`) | one-line warning | asks |
+| `reset --hard`, `clean -f`, checkout or restore of files, `stash drop`, `branch -D`, `sudo`, deleting or writing outside the repo | asks | denied with a reason, so the agent takes another route |
+| Ad hoc commands, env assignments, uncommitted scripts, `stash pop` | asks | left to Claude Code (auto mode) |
+| `git-task pr`, `git-task finish`, `work-gc --apply`, `detect --apply` | asks | runs |
+| Gates 3 to 5 (plan, build, verify) | wait for your OK | pass on `gate-check`, grader and green checks; evidence goes in the PR |
+| Stop hook | `stopCheck` as set | commit-stage checks too |
+
+Brief, option pick, design shape and the merge still wait for you in both modes. `policy.unattendedAsk` lists the scripts that keep asking. Hooks only run where the repo's `.claude/settings.json` is loaded; a cloud thread that does not load it is held by CI and branch rules alone, so protect `main` and require the `commit` job before you leave projects alone.
 
 ## Clear the chat without losing your place
 

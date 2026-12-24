@@ -22,8 +22,8 @@ function run(file, args, cwd) {
   return r.status === null ? 1 : r.status;
 }
 const usage = `agent-harness ${version}
-  init [dir] [claude] [codex] [gemini] [antigravity] [--mode=committed|ignore|standard]
-            [--dry-run | --no-setup]                first install; asks for mode and agents when not given
+  init [dir] [claude] [codex] [gemini] [antigravity] [--mode=committed|ignore|standard] [--owner=<login>] [--license=mit|none]
+            [--dry-run | --no-setup]                first install; Claude only unless you name more. In a terminal it asks for the mode and shows the agents as a list (space to toggle)
   upgrade [dir] [--dry-run]                         update an installed harness; your files get a .new, never overwritten
   repair [--dry-run] [dir]                          check and fix what silently disables protection (hooks, links, git hooks, missing files); never changes your files or the version
   agents [claude,codex,...] [dir]                   show the agents this project uses; with a list, switch to them (same as migrate --agents=)
@@ -91,14 +91,41 @@ if (cmd === 'init' || cmd === 'migrate') {
       if (!m) { rl.close(); console.log('STATUS: USAGE choose 1, 2 or 3'); process.exit(2); }
       extra.push(`--mode=${m}`);
     }
-    if (!hasAgents) {
-      const a = await ask('Agents you use, comma-separated (claude, codex, gemini, antigravity) [all]: ');
-      if (a) extra.push(`--agents=${a.replace(/\s+/g, '')}`);
-    }
     rl.close();
+    if (!hasAgents) {
+      const a = await pickAgents(AGENTS, ['claude']);
+      if (a.length) extra.push(`--agents=${a.join(',')}`);
+    }
     install([...flags, ...extra], dir);
   })();
 } else main();
+
+// Checkbox list: Claude is ticked, space ticks more. Nothing ticked means the default (Claude only).
+function pickAgents(all, chosen) {
+  return new Promise((resolve) => {
+    const sel = new Set(chosen); let at = 0;
+    const stdin = process.stdin; const out = process.stdout;
+    const draw = (first) => {
+      if (!first) out.write(`\x1b[${all.length}A`);
+      all.forEach((a, i) => out.write(`\x1b[2K${i === at ? '>' : ' '} [${sel.has(a) ? 'x' : ' '}] ${a}\n`));
+    };
+    out.write('Agents you use (up/down to move, space to toggle, enter to confirm):\n'); draw(true);
+    const onData = (chunk) => {
+      for (const key of String(chunk).match(/\x1b\[[AB]|[\s\S]/g) || []) {
+        if (key === '\x03') { stdin.setRawMode(false); process.exit(130); }
+        if (key === '\r' || key === '\n') {
+          stdin.setRawMode(false); stdin.pause(); stdin.removeListener('data', onData);
+          return resolve(all.filter((a) => sel.has(a)));
+        }
+        if (key === ' ') { if (sel.has(all[at])) sel.delete(all[at]); else sel.add(all[at]); }
+        if (key === '\x1b[A' || key === 'k') at = (at + all.length - 1) % all.length;
+        if (key === '\x1b[B' || key === 'j') at = (at + 1) % all.length;
+      }
+      draw(false);
+    };
+    stdin.setRawMode(true); stdin.resume(); stdin.on('data', onData);
+  });
+}
 
 function main() {
 

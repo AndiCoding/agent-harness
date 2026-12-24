@@ -12,7 +12,12 @@ contains "branch"  "branch: feat/ABC-12-thing" "$out"
 contains "issue"   "issue: ABC-12" "$out"
 contains "handoff" "line 30" "$out"
 case "$out" in *"line 31"*) echo "  handoff not capped"; FAILS=$((FAILS + 1)) ;; esac
-check "line count" "34" "$(printf '%s\n' "$out" | wc -l | tr -d ' ')"
+check "line count" "33" "$(printf '%s\n' "$out" | wc -l | tr -d ' ')"
+# The board line shows only when .agents/board.md names a board.
+case "$out" in *"from the board"*) echo "  board check without a board"; FAILS=$((FAILS + 1)) ;; esac
+sed 's/^provider: none/provider: linear/' .agents/board.md > x && mv x .agents/board.md
+out=$(hook session-context.sh '{"source":"startup"}')
+check "line count with a board" "34" "$(printf '%s\n' "$out" | wc -l | tr -d ' ')"
 contains "board check on start" "get ABC-12 from the board" "$out"
 contains "board check on clear" "get ABC-12 from the board" "$(hook session-context.sh '{"source":"clear"}')"
 case "$(hook session-context.sh '{"source":"compact"}')" in *"from the board"*) echo "  board check after compact"; FAILS=$((FAILS + 1)) ;; esac

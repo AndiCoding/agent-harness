@@ -24,7 +24,36 @@ echo "# mine" > "$T/st2.yml"; mkdir -p "$T/st2/.github" && git -C "$T/st2" init 
 "$I" "$T/st2" --no-setup >/dev/null
 check "own dependabot kept" "# mine" "$(cat "$T/st2/.github/dependabot.yml")"
 check "dependabot .new" "yes" "$([ -f "$T/st2/.github/dependabot.yml.new" ] && echo yes)"
-for c in $(avail_clients); do check "$c shim installed" "yes" "$([ -f "$T/tgt/$(marker $c)" ] && echo yes)"; done
+# Code owners and license: CODEOWNERS from the GitHub remote or --owner, never over an existing one; a LICENSE only with --license=mit.
+check "no remote: no CODEOWNERS" "" "$([ -f "$T/tgt/.github/CODEOWNERS" ] && echo yes)"
+check "no license by default" "" "$([ -f "$T/tgt/LICENSE" ] && echo yes)"
+mkdir -p "$T/co" && git -C "$T/co" init -q && git -C "$T/co" remote add origin git@github.com:some-owner/proj.git && git -C "$T/co" config user.name "Test Person"
+out=$("$I" "$T/co" --license=mit --no-setup)
+contains "codeowners from the remote" "/.agents/ @some-owner" "$(cat "$T/co/.github/CODEOWNERS")"
+contains "license holder and year" "Copyright (c) $(date +%Y) Test Person" "$(cat "$T/co/LICENSE")"
+contains "license text" "Permission is hereby granted" "$(cat "$T/co/LICENSE")"
+contains "branch rule hint" "review from code owners" "$out"
+mkdir -p "$T/co2/.github" && git -C "$T/co2" init -q && echo "* @me" > "$T/co2/.github/CODEOWNERS" && echo mine > "$T/co2/LICENSE"
+"$I" "$T/co2" --owner=@other --license=mit --no-setup >/dev/null
+check "own CODEOWNERS kept" "* @me" "$(cat "$T/co2/.github/CODEOWNERS")"
+check "own LICENSE kept" "mine" "$(cat "$T/co2/LICENSE")"
+mkdir -p "$T/co3" && git -C "$T/co3" init -q && "$I" "$T/co3" --owner=someone --no-setup >/dev/null
+contains "codeowners from --owner" "/.github/ @someone" "$(cat "$T/co3/.github/CODEOWNERS")"
+check "unknown license" "USAGE" "$("$I" "$T/co3" --license=gpl | tail -n1 | cut -d' ' -f2)"
+mkdir -p "$T/co4" && git -C "$T/co4" init -q && git -C "$T/co4" remote add origin https://github.com/some-owner/proj && "$I" "$T/co4" --mode=ignore --no-setup >/dev/null
+check "ignore mode writes no CODEOWNERS" "" "$([ -f "$T/co4/.github/CODEOWNERS" ] && echo yes)"
+# A first install is for Claude only; the other agents come with --agents.
+check "default agents" "claude" "$(cat "$T/tgt/.agents/CLIENTS")"
+for c in $(avail_clients); do
+  case "$c" in claude) check "claude shim installed" "yes" "$([ -f "$T/tgt/$(marker $c)" ] && echo yes)" ;;
+    *) check "$c shim not installed by default" "" "$([ -f "$T/tgt/$(marker $c)" ] && echo yes)" ;; esac
+done
+mkdir -p "$T/all" && git -C "$T/all" init -q
+"$I" "$T/all" --agents=claude,codex,gemini,antigravity --no-setup >/dev/null
+for c in $(avail_clients); do check "$c shim installed when named" "yes" "$([ -f "$T/all/$(marker $c)" ] && echo yes)"; done
+# A repo installed before .agents/CLIENTS existed keeps all four.
+rm "$T/all/.agents/CLIENTS"; "$I" "$T/all" --upgrade --no-setup >/dev/null
+check "old install keeps all agents" "antigravity,claude,codex,gemini" "$(cat "$T/all/.agents/CLIENTS")"
 [ -f "$SRC/CLAUDE.md" ] && check "skills link" "../.agents/skills" "$(readlink "$T/tgt/.claude/skills")"
 contains "gitignore" ".agents/work/" "$(cat "$T/tgt/.gitignore")"
 check "hooksPath set" ".agents/githooks" "$(git -C "$T/tgt" config core.hooksPath)"

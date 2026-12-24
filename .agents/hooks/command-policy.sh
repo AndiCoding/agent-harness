@@ -21,8 +21,17 @@ segments=$(printf '%s\n' "$cmd" | awk -v sq="'" '
       buf = buf c } }
   END { if (buf != "") print buf }')
 
-redir=""; deny=""; ask=""; warnmsg=""; adhoc=""; noauto=""
+redir=""; deny=""; ask=""; warnmsg=""; adhoc=""; noauto=""; undo=""; defer=""
 case "$cmd" in *'$('*|*'`'*) adhoc="command substitution" ;; esac
+
+# policy.mode (HARNESS_MODE wins): attended = every flagged command asks. unattended = nobody is watching, so a
+# prompt stalls the session: only the owner's decisions ask (own), what cannot be undone is denied (undo) and the
+# rest is left to Claude Code's own permission check (auto mode's classifier, or its prompt when auto mode is off).
+mode=$(harness_mode)
+note() { # class (own | undo | routine) reason
+  if [ "$mode" = attended ] || [ "$1" = own ]; then ask="$ask $2;"; return; fi
+  case "$1" in undo) undo="$undo $2;" ;; *) defer=1 ;; esac
+}
 
 starts() { # segment prefix -> 0 if segment is prefix or starts with "prefix "
   case "$1" in "$2"|"$2 "*) return 0 ;; esac; return 1
@@ -126,12 +135,12 @@ for t in $(printf '%s' "$cmd" | sed -E -e "s/(>>?[[:space:]]*)\"([^\"]*)\"/\1\2/
     /*) case "$t" in "$ROOT"/*|"$rr"/*|"$tmpd"/*|/tmp/*|/private/tmp/*) ;; *) redir="${redir:+$redir, }$t" ;; esac ;;
   esac
 done
-[ -n "$redir" ] && ask="$ask it writes output to $redir, outside the repo and the temp folder;"
+[ -n "$redir" ] && note undo "it writes output to $redir, outside the repo and the temp folder"
 while IFS= read -r seg; do
   lead=$(printf '%s' "$seg" | sed -e 's/^[[:space:]]*//')
-  case "$lead" in sudo|"sudo "*) ask="$ask \`sudo\` runs the command with administrator rights;" ;; esac
+  case "$lead" in sudo|"sudo "*) note undo "\`sudo\` runs the command with administrator rights" ;; esac
   for e in $(printf '%s' "$lead" | sed -E 's/^sudo[[:space:]]+//' | grep -Eo '^([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)+' | grep -Eo '[A-Za-z_][A-Za-z0-9_]*='); do
-    case "$e" in LC_*=|LANG=|NO_COLOR=) ;; *) ask="$ask setting \`${e%=}\` can change how the command behaves or load other code;" ;; esac
+    case "$e" in LC_*=|LANG=|NO_COLOR=) ;; *) note routine "setting \`${e%=}\` can change how the command behaves or load other code" ;; esac
   done
   # trim, drop env assignments and sudo
   seg=$(printf '%s' "$seg" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' \
@@ -153,10 +162,14 @@ while IFS= read -r seg; do
          case "$st" in
            draft) w="a draft in the playground folder and $draftwhy" ;; new) w="a new script that is not committed yet" ;;
            changed) w="different from the committed version" ;; *) w="a script git cannot confirm is committed" ;; esac
-         ask="$ask \`$rel\` is $w. Open it to see what it does;" ;;
+         note routine "\`$rel\` is $w. Open it to see what it does" ;;
     esac
     rest=$(printf '%s' "$seg" | sed 's#^.*\.agents/bin/##')
     a=$(cfg '.policy.askScripts[]?' | while IFS= read -r p; do starts "$rest" "$p" && { printf '%s' "$p"; break; }; done)
+    # Unattended: only the scripts in policy.unattendedAsk still ask; the other one-way doors (open a PR, clean up) just run.
+    if [ -n "$a" ] && [ "$mode" = unattended ]; then
+      a=$(cfg '.policy.unattendedAsk // ["git-task merge","harness-install","install-statusline --apply","eval"] | .[]' | while IFS= read -r p; do starts "$rest" "$p" && { printf '%s' "$p"; break; }; done)
+    fi
     if [ -n "$a" ]; then
       case "$a" in
         "git-task merge") w="merges the pull request on GitHub, which cannot be undone" ;;
@@ -168,26 +181,44 @@ while IFS= read -r seg; do
         "detect --apply") w="edits harness.json" ;;
         *) w="is listed in policy.askScripts as a command that can change things outside this session" ;;
       esac
-      ask="$ask \`$a\` $w;"
+      note own "\`$a\` $w"
     fi
     continue
   fi
 
   ws=$(work_segment "$seg")
-  case "$ws" in ok) continue ;; ask:*) ask="$ask ${ws#ask:};"; continue ;; esac
+  case "$ws" in ok) continue ;; ask:*) note routine "${ws#ask:}"; continue ;; esac
+
+  # Hard rule 8, never skip a hook: denied in every mode. Quoted text (a commit message) is not looked at.
+  bare=$(printf '%s' "$seg" | sed -E -e 's/"[^"]*"//g' -e "s/'[^']*'//g")
+  if starts "$bare" git; then
+    skip=""
+    printf '%s' "$bare" | grep -Eq '[[:space:]]--no-verify([[:space:]]|$)|^git[[:space:]]+commit([[:space:]].*)?[[:space:]]-[a-zA-Z]*n[a-zA-Z]*([[:space:]]|$)' && skip="it skips the git hooks (--no-verify)"
+    if printf '%s' "$bare" | grep -q 'core\.hooksPath' && ! printf '%s' "$bare" | grep -Eq '[[:space:]](--get|--list|-l)([[:space:]]|$)|core\.hooksPath[[:space:]=]+\.agents/githooks([[:space:]]|$)'; then skip="it points git away from the harness hooks (core.hooksPath)"; fi
+    if [ -n "$skip" ]; then
+      deny="Blocked because $skip. The hooks are the project's checks: fix what they report, or tell the user which hook blocks you and why. Do not work around it."
+      denyuser="[harness] Blocked \`${seg%% -*}\` because $skip."; continue; fi
+    # A pushed tag can start a release: the owner's call in every mode.
+    starts "$bare" "git push" && printf '%s' "$bare" | grep -Eq '[[:space:]](--tags|--follow-tags|refs/tags/[^[:space:]]+|v[0-9]+\.[0-9][^[:space:]]*)([[:space:]]|$)' && note own "this pushes a tag, which can publish a release"
+  fi
+  if printf '%s' "$bare" | grep -Eq '^(gh[[:space:]]+release[[:space:]]+(create|delete|edit|upload)|npm[[:space:]]+publish|pnpm[[:space:]]+publish|yarn[[:space:]]+publish|cargo[[:space:]]+publish|gem[[:space:]]+push|twine[[:space:]]+upload|pod[[:space:]]+trunk[[:space:]]+push)([[:space:]]|$)'; then
+    note own "\`${seg%% -*}\` publishes a release, which cannot be taken back"; continue; fi
 
   gd=$(git_destructive "$seg")
-  if [ -n "$gd" ]; then ask="$ask $gd can discard work or delete things, and git may not be able to bring it back;"; continue; fi
+  if [ -n "$gd" ]; then
+    # Pushes are the owner's call; a stash pop, a forced fetch or an option that runs a program can be judged; the rest loses work.
+    case "$gd" in "git push"*) cl=own ;; "git stash pop"|"git stash apply"|"git rebase"*|"git option"*|"git fetch"*|"git pull"*) cl=routine ;; *) cl=undo ;; esac
+    note "$cl" "$gd can discard work or delete things, and git may not be able to bring it back"; continue; fi
   # Destructive one-way doors: ask.
   if printf '%s' "$seg" | grep -Eq '^git[[:space:]]+push([[:space:]].*)?[[:space:]](-f|--force|--force-with-lease)([[:space:]=]|$)'; then
-    ask="$ask a force push can overwrite commits on the remote, which cannot be undone;"; continue; fi
+    note own "a force push can overwrite commits on the remote, which cannot be undone"; continue; fi
   if printf '%s' "$seg" | grep -Eq '^git[[:space:]]+push([[:space:]].*)?[[:space:]](HEAD:)?(main|master)([[:space:]]|$)'; then
-    ask="$ask this pushes straight to main, which skips the pull request;"; continue; fi
+    note own "this pushes straight to main, which skips the pull request"; continue; fi
   if printf '%s' "$seg" | grep -Eq '^git[[:space:]]+(reset[[:space:]].*--hard|clean[[:space:]].*-[a-zA-Z]*f)'; then
-    ask="$ask it throws away local changes, which cannot be undone;"; continue; fi
+    note undo "it throws away local changes, which cannot be undone"; continue; fi
   if printf '%s' "$seg" | grep -Eq '^rm[[:space:]]+(-[a-zA-Z]*[rR]|--recursive)' && \
      printf '%s' "$seg" | grep -Eq '[[:space:]](/|~|\.\.|\$HOME|"/|"~)'; then
-    ask="$ask \`rm -r\` deletes files outside the repo, which cannot be undone;"; continue; fi
+    note undo "\`rm -r\` deletes files outside the repo, which cannot be undone"; continue; fi
 
   # Raw command that a script already wraps: deny, point to the script.
   hit=$(cfg '.policy.covered[]? | "\(.pattern)\t\(.use)"' | while IFS="$(printf '\t')" read -r pat use; do
@@ -197,10 +228,14 @@ while IFS= read -r seg; do
 
   # Infra / deploy: warn only.
   w=$(cfg '.policy.warn[]?' | while IFS= read -r p; do starts "$seg" "$p" && { printf '%s' "$p"; break; }; done)
-  if [ -n "$w" ]; then warnmsg="Infra/deploy command ($w): say what it changes and where before relying on it."; continue; fi
+  if [ -n "$w" ]; then
+    # Unattended: nobody reads a warning, and what runs live is the owner's call.
+    if [ "$mode" = unattended ]; then note own "\`$w\` can change infrastructure or start a deploy"
+    else warnmsg="Infra/deploy command ($w): say what it changes and where before relying on it."; fi
+    continue; fi
 
   ro=$(risky_option "$seg")
-  if [ -n "$ro" ]; then ask="$ask $ro;"; continue; fi
+  if [ -n "$ro" ]; then case "$ro" in *"gh api"*) note own "$ro" ;; *) note routine "$ro" ;; esac; continue; fi
   # gh api writes are not read-only.
   if starts "$seg" "gh api" && printf '%s' "$seg" | grep -Eq '[[:space:]](-X|--method)[[:space:]]*(POST|PUT|PATCH|DELETE)|[[:space:]](-f|-F|--field|--raw-field|--input)[[:space:]]'; then
     adhoc="${adhoc:+$adhoc, }gh api write"; continue; fi
@@ -254,11 +289,23 @@ if [ "$(printf '%s' "$desc" | wc -w | tr -d ' ')" -lt 4 ]; then
   pre_decide deny "Add a description to this Bash call, format '<what> to <why>' plus the effect if any (changes files where, deletes, installs, sends data off this machine), in one plain sentence without flags or pipelines. When running a script file, name it. Example: 'Push the fix branch to GitHub so the pull request can be opened'." "[harness] Blocked a Bash command without a clear description."
   exit 0
 fi
+if [ -n "$undo" ]; then
+  u=${undo# }; u=${u%;}
+  harness_event command-policy deny-unattended Bash - -
+  pre_decide deny "[harness] Unattended mode: blocked because $u. Nobody is here to approve it, so do not retry it or reach the same result another way. Take a route that keeps the work (commit first, a new branch, .agents/bin/git-task, files inside the repo), or finish and tell the user what you needed and why." "[harness] Blocked a command in unattended mode because $u."
+  exit 0
+fi
 if [ -n "$ask" ]; then a=${ask# }; a="${a%;}${adhoc_why:+;${adhoc_why%;}}"; pre_decide ask "Asks because $a."; exit 0; fi
+if [ -n "$adhoc" ] && [ "$mode" = unattended ]; then
+  # Remote writes stay the owner's call; everything else is for Claude Code's own check.
+  case ", $adhoc," in *"gh api write"*) msg="Asks because ${adhoc_why# }"; pre_decide ask "${msg%;}." ;; esac
+  exit 0
+fi
+[ -n "$defer" ] && exit 0
 if [ -n "$adhoc" ]; then
-  mode=$(cfg '.policy.adhoc // "ask"')
+  amode=$(cfg '.policy.adhoc // "ask"')
   msg="Asks because ${adhoc_why# }"; msg="${msg%;}."
-  case "$mode" in
+  case "$amode" in
     deny) pre_decide deny "Ad hoc command ($adhoc) with no .agents/bin script. Draft one in .agents/bin/playground/ if it is multi-step, verify it, promote it." "Blocked an ad hoc command because the policy is set to deny them; the agent will use a harness script." ;;
     allow) : ;;
     sandbox) # Stay silent so the sandbox's auto-allow decides; deleting and remote writes still ask, and so does everything while the sandbox is off.

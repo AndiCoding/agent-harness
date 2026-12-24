@@ -7,6 +7,8 @@
 [ -n "$(inp '.agent_id // empty')" ] && exit 0
 mode=$(cfg '.stopCheck // "lint"')
 case "$mode" in lint|commit) ;; *) exit 0 ;; esac
+# Unattended: nobody looks before the next step, so the commit-stage checks run too.
+[ "$(harness_mode)" = unattended ] && mode=commit
 dirty=$(git -C "$ROOT" status --porcelain 2>/dev/null)
 [ -n "$dirty" ] || exit 0
 sig=$( { printf '%s\n' "$dirty"; git -C "$ROOT" diff HEAD 2>/dev/null; } | cksum)
