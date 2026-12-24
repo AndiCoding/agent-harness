@@ -24,7 +24,7 @@ segments=$(printf '%s\n' "$cmd" | awk -v sq="'" '
 redir=""; deny=""; ask=""; warnmsg=""; adhoc=""; noauto=""; undo=""; defer=""
 case "$cmd" in *'$('*|*'`'*) adhoc="command substitution" ;; esac
 
-# policy.mode (HARNESS_MODE wins): attended = every flagged command asks. unattended = nobody is watching, so a
+# policy.mode (HARNESS_MODE wins): attended = every flagged command asks. unattended (default) = nobody is watching, so a
 # prompt stalls the session: only the owner's decisions ask (own), what cannot be undone is denied (undo) and the
 # rest is left to Claude Code's own permission check (auto mode's classifier, or its prompt when auto mode is off).
 mode=$(harness_mode)

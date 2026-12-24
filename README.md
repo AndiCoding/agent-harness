@@ -87,11 +87,11 @@ One-way doors (force push, push to main, deleting data, a release, writing to th
 
 ## Let a project run by itself
 
-For sessions nobody watches, a prompt is a stall: the work waits until you come back. Unattended mode keeps the prompts that are yours to answer and removes the rest.
+For sessions nobody watches, a prompt is a stall: the work waits until you come back. Unattended mode keeps the prompts that are yours to answer and removes the rest. It is the default.
 
-Turn it on per project with `"policy": { "mode": "unattended" }` in `.agents/harness.json`, or for one session with `HARNESS_MODE=unattended claude`. Run Claude Code in auto mode with it, so its classifier judges the commands the harness no longer asks about. With auto mode off, Claude Code prompts for those itself, so nothing runs unchecked.
+Run Claude Code in auto mode with it, so its classifier judges the commands the harness no longer asks about. With auto mode off, Claude Code prompts for those itself, so nothing runs unchecked. To have every flagged command ask you again, set `"policy": { "mode": "attended" }` in `.agents/harness.json`, or start one session with `HARNESS_MODE=attended claude`.
 
-| | Attended (default) | Unattended |
+| | Attended | Unattended (default) |
 |---|---|---|
 | Merge, push to main, force push, `gh api` writes, `eval`, installs outside the repo | asks | asks |
 | Infra and deploy commands (`policy.warn`) | one-line warning | asks |

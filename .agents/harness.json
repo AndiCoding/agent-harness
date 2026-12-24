@@ -129,8 +129,8 @@
       "detect --apply",
       "eval"
     ],
-    "mode": "attended",
-    "_comment_mode": "mode: attended (default) = every flagged command asks you. unattended = for sessions nobody watches (run Claude Code in auto mode): only your decisions still ask (merge, push to main, force push, GitHub writes with gh api, infra/deploy commands from warn, the scripts in unattendedAsk); what cannot be undone is denied with a reason (reset --hard, clean -f, checkout or restore of files, stash drop, branch -D, sudo, deleting or writing outside the repo), so the agent takes another route; everything else is left to Claude Code's own check (auto mode's classifier, or its prompt when auto mode is off). The Stop hook also runs the commit-stage checks. HARNESS_MODE=unattended (or attended) in the environment wins for one session.",
+    "mode": "unattended",
+    "_comment_mode": "mode: unattended (the default, also when this key is missing) = made for Claude Code's auto mode and sessions nobody watches: only your decisions still ask (merge, push to main, force push, GitHub writes with gh api, infra/deploy commands from warn, the scripts in unattendedAsk); what cannot be undone is denied with a reason (reset --hard, clean -f, checkout or restore of files, stash drop, branch -D, sudo, deleting or writing outside the repo), so the agent takes another route; everything else is left to Claude Code's own check (auto mode's classifier, or its prompt when auto mode is off). The Stop hook also runs the commit-stage checks. attended = every flagged command asks you, and gates 3 to 5 wait for your OK. HARNESS_MODE=attended (or unattended) in the environment wins for one session.",
     "unattendedAsk": [
       "git-task merge",
       "harness-install",

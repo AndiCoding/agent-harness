@@ -8,7 +8,7 @@ The article's point: newer models run for hours, so the human no longer approves
 
 | Article point | Change in the harness |
 |---|---|
-| Auto mode approves; the human decides only what is theirs | Unattended mode: `policy.mode` or `HARNESS_MODE=unattended` (README, "Let a project run by itself") |
+| Auto mode approves; the human decides only what is theirs | Unattended mode, the default: `policy.mode` or `HARNESS_MODE` (README, "Let a project run by itself") |
 | What cannot be undone gets a deny, not a prompt | Unattended mode denies `reset --hard`, `clean -f`, checkout or restore of files, `stash drop`, `branch -D`, `sudo`, writes outside the repo |
 | A hard rule belongs in a hook, not only in prose | Skipping the git hooks (`--no-verify`, `commit -n`, changing `core.hooksPath`) is denied in every mode (hard rule 8) |
 | Publishing is irreversible | Pushing a tag, `gh release create/delete/edit/upload` and package publishing ask in every mode (hard rule 5) |

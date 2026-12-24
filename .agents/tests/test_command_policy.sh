@@ -72,6 +72,11 @@ jq '.policy.unattendedAsk = ["git-task merge","git-task pr"]' .agents/harness.js
 check "unattendedAsk adds a script"    "ask"   "$(d '.agents/bin/git-task pr "feat: x"')"
 check "unattendedAsk drops a script"   "allow" "$(d '.agents/bin/eval')"
 jq 'del(.policy.mode) | del(.policy.unattendedAsk)' .agents/harness.json > x && mv x .agents/harness.json
+check "no mode set: unattended"        "deny" "$(d 'git reset --hard HEAD~1')"
+check "template default is unattended" "unattended" "$(jq -r .policy.mode "$SRC/.agents/harness.json")"
+jq '.policy.mode = "atended"' .agents/harness.json > x && mv x .agents/harness.json
+check "a typo in the mode asks"        "ask"  "$(d 'git reset --hard HEAD~1')"
+jq '.policy.mode = "attended"' .agents/harness.json > x && mv x .agents/harness.json
 check "attended again: reset asks"     "ask"  "$(d 'git reset --hard HEAD~1')"
 check "attended again: infra warns"    "warn" "$(d 'terraform plan')"
 # Skipping the git hooks is denied in every mode; publishing a release asks in every mode.

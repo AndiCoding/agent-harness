@@ -19,10 +19,11 @@ issue_id() {
   printf '%s' "$id"
 }
 
-# attended (default) or unattended: the HARNESS_MODE environment variable wins over harness.json policy.mode.
+# unattended (default) or attended: the HARNESS_MODE environment variable wins over harness.json policy.mode.
+# No value means unattended; a value that is neither word means attended, so a typo asks rather than runs.
 harness_mode() {
-  m=${HARNESS_MODE:-$(cfg '.policy.mode // "attended"')}
-  [ "$m" = unattended ] && echo unattended || echo attended
+  m=${HARNESS_MODE:-$(cfg '.policy.mode // "unattended"')}
+  case "$m" in unattended|'') echo unattended ;; *) echo attended ;; esac
 }
 # True when Claude Code's Bash sandbox is on with auto-allow. The first settings file that sets sandbox.enabled decides (local, project, user).
 sandbox_auto() {
