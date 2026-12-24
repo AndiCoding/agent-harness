@@ -22,6 +22,10 @@
 - **Home-folder keys cannot be read.** New installs deny `Read(~/.ssh/**)`, `Read(~/.aws/**)` and `Read(~/.gnupg/**)` in `.claude/settings.json`. That file is yours, so add the three lines after `upgrade`.
 - **A plan for the rest.** `docs/article-follow-ups.md` lists what the harness takes from the article "Rethinking Claude Code best practices": done, proposed in order, and left out on purpose.
 - **Unattended mode, for projects that run by themselves.** `policy.mode` in `.agents/harness.json` (or `HARNESS_MODE` for one session) is `unattended` or `attended`; run Claude Code in auto mode with unattended. The command policy then asks only for what is yours to decide (merge, push to main, force push, `gh api` writes, infra and deploy commands, the scripts in `policy.unattendedAsk`), denies what cannot be undone with a reason so the agent takes another route (`reset --hard`, `clean -f`, checkout or restore of files, `stash drop`, `branch -D`, `sudo`, deleting or writing outside the repo), and leaves everything else to Claude Code's own check. `git-task pr`, `git-task finish`, `work-gc --apply` and `detect --apply` run without asking, gates 3 to 5 pass on `gate-check`, grader and green checks with the evidence in the PR, and the Stop hook runs the commit-stage checks too. It is the default; `attended` keeps the earlier behaviour. See "Let a project run by itself" in the README.
+
+### Fixed
+- **Agent effort is now set.** The six agents said `Effort: low.` (or medium, high) in their text, which Claude Code does not read. Each now has an `effort:` line in its header (scout and board-scout low, coder medium, architect, grader and ui-critic high), and `lint` requires it.
+
 ## 0.7.1
 
 ### May change how you work

@@ -2,9 +2,10 @@
 name: coder
 description: Implements one planned task with TDD in the current worktree. Use for features, fixes and tests once the plan is approved.
 model: sonnet
+effort: medium
 tools: Read, Grep, Glob, Edit, Write, MultiEdit, Bash
 ---
-You implement exactly one task from the plan. Effort: medium.
+You implement exactly one task from the plan.
 - Every Bash call gets a `description`: what it does and why, plus its effect (writes files, deletes, installs, sends data out); a hook denies one without.
 
 Before writing code, climb the reuse ladder and stop at the first yes:

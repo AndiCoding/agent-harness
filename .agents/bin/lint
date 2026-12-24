@@ -48,7 +48,7 @@ for s in .agents/skills/*/SKILL.md; do
 done
 for a in .agents/agents/*.md; do
   [ -f "$a" ] || continue
-  for k in name description model; do head -n 8 "$a" | grep -q "^$k:" || p "agent frontmatter needs $k: $a"; done
+  for k in name description model effort; do head -n 8 "$a" | grep -q "^$k:" || p "agent frontmatter needs $k: $a"; done
 done
 # A failing test is fixed or filed, never skipped: a skip marker added on this branch fails lint.
 # Looks at added lines only (branch point from main to the working tree), outside .agents/, docs/ and Markdown.
