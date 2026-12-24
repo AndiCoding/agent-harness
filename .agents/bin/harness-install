@@ -55,28 +55,51 @@ foreign=no; [ -z "$old_v" ] && foreign=yes
 # Project-owned once installed: never overwritten; a .new is written beside them for a manual merge.
 OWNED=" AGENTS.md CLAUDE.md .claude/settings.json .claude/settings.local.json .gemini/settings.json .codex/hooks.json .agents/harness.json .agents/board.md .agents/mcp.json .github/workflows/ci.yml .github/workflows/release.yml "
 EXC="$(git -C "$T" rev-parse --git-common-dir)"; case "$EXC" in /*) ;; *) EXC="$T/$EXC" ;; esac; EXC="$EXC/info/exclude"
+# Text files a project may adapt (skills, agents, templates, rules): replaced only while they are as installed. .agents/BASELINE
+# holds the checksum of each harness version installed last; for a release from before that file, .agents/released.txt has them.
+is_text() { case "$1" in .agents/skills/*|.agents/agents/*|.agents/templates/*|.agents/rules/*) return 0 ;; esac; return 1; }
+base_of() { # path -> checksum of the harness version this project got, empty when unknown (then the file counts as edited)
+  if [ -f "$T/.agents/BASELINE" ]; then awk -v p="$1" '$2 == p { print $1; exit }' "$T/.agents/BASELINE"
+  else awk -v p="$1" -v v="$old_v" '$2 == p { for (i = 3; i <= NF; i++) if ($i == v) { print $1; exit } }' "$SRC/.agents/released.txt" 2>/dev/null; fi
+}
 BEGIN_M="# >>> agent-harness (ignore mode)"; END_M="# <<< agent-harness"
 do_() { [ $dry = no ] && "$@"; return 0; }
 
 n=0; newc=0; created_root=""
-files=$(cd "$SRC" && { ls AGENTS.md CLAUDE.md .claude/settings.json .gemini/settings.json .codex/hooks.json 2>/dev/null; find .agents .github docs/decisions -type f ! -path '.agents/work/*' ! -name '*.new' ! -name CODEOWNERS ! -name dependabot.yml ! -path .github/workflows/selftest.yml ! -name '.DS_Store' ! -name MODE ! -name CLIENTS; } | sort -u)
+# .github/ and docs/ also hold files of the project itself (rulesets, own workflows, decisions), so harness files there are named one by one.
+files=$(cd "$SRC" && { ls AGENTS.md CLAUDE.md .claude/settings.json .gemini/settings.json .codex/hooks.json 2>/dev/null; ls .github/workflows/ci.yml .github/workflows/release.yml docs/decisions/0000-template.md 2>/dev/null; find .agents -type f ! -path '.agents/work/*' ! -name '*.new' ! -name '.DS_Store' ! -path .agents/MODE ! -path .agents/CLIENTS ! -path .agents/BASELINE ! -path .agents/released.txt; } | sort -u)
+# Files that already match, found with one checksum run per side instead of a cmp per file. Anything not listed here is compared below.
+have=$(for f in $files; do [ -f "$T/$f" ] && echo "$f"; done)
+sums() { (cd "$1" && printf '%s\n' "$have" | git hash-object --no-filters --stdin-paths 2>/dev/null); }
+NL='
+'
+same="$NL"; [ -n "$have" ] && same="$NL$(paste -d' ' <(sums "$SRC") <(sums "$T") <(printf '%s\n' "$have") | awk 'NF == 3 && $1 == $2 { print $3 }')$NL"
 for f in $files; do
   d="$f"
-  s=$(shim_of "$f"); [ -n "$s" ] && ! uses "$s" && continue
+  case "$f" in .agents/*) s="" ;; *) s=$(shim_of "$f") ;; esac; [ -n "$s" ] && ! uses "$s" && continue
   if [ "$mode" = ignore ]; then
     case "$f" in .github/*|docs/*) continue ;; esac
     # Hooks go in settings.local.json, unless the committed settings.json already is the harness one.
     if [ "$f" = .claude/settings.json ]; then cmp -s "$SRC/$f" "$T/$f" && continue; d=.claude/settings.local.json; fi
   fi
   dst="$T/$d"
+  [ "$d" = "$f" ] && case "$same" in *"$NL$f$NL"*) continue ;; esac
   [ $repair = yes ] && [ -e "$dst" ] && continue   # repair only restores what is missing
   if [ -f "$dst" ] && cmp -s "$SRC/$f" "$dst"; then continue; fi
-  if [ -f "$dst" ] && { [ $foreign = yes ] || case "$OWNED" in *" $d "*) true ;; *) false ;; esac; }; then
+  mine=no
+  if [ $foreign = no ] && [ -f "$dst" ] && is_text "$f"; then
+    base=$(base_of "$f")
+    if [ "$(cd "$T" && git hash-object -- "$d")" != "$base" ]; then
+      [ "$(git hash-object --no-filters "$SRC/$f")" = "$base" ] && { echo "kept    $d (your edits; nothing new from the harness)"; continue; }
+      mine=yes
+    fi
+  fi
+  if [ -f "$dst" ] && { [ $foreign = yes ] || [ $mine = yes ] || case "$OWNED" in *" $d "*) true ;; *) false ;; esac; }; then
     echo "kept    $d -> $d.new"; newc=$((newc + 1)); newlist="$newlist $d.new"; do_ cp "$SRC/$f" "$dst.new"
   else
     if [ -f "$dst" ]; then echo "updated $d"; upd=$((upd + 1)); else echo "new     $d"; added=$((added + 1)); case "$d" in */*) ;; *) created_root="$created_root $d" ;; esac
       case "$d" in .gemini/settings.json|.codex/hooks.json) created_root="$created_root $d" ;; esac; [ "$d" = .claude/settings.local.json ] && created_root="$created_root $d"; fi
-    do_ mkdir -p "$(dirname "$dst")"; do_ cp -p "$SRC/$f" "$dst"
+    [ -d "${dst%/*}" ] || do_ mkdir -p "${dst%/*}"; do_ cp -p "$SRC/$f" "$dst"
   fi
   n=$((n + 1))
 done
@@ -160,6 +183,11 @@ for c in claude gemini codex; do
 done
 do_ sh -c "echo $agents > '$T/.agents/CLIENTS'"
 do_ mkdir -p "$T/.agents"; do_ sh -c "echo $mode > '$T/.agents/MODE'"
+# What this version ships, so the next upgrade can tell your edits from ours. A repair changes no version, so it leaves this alone.
+if [ $dry = no ] && [ $repair = no ]; then
+  texts=$(for f in $files; do is_text "$f" && echo "$f"; done)
+  (cd "$SRC" && printf '%s\n' "$texts" | git hash-object --no-filters --stdin-paths) | paste -d' ' - <(printf '%s\n' "$texts") > "$T/.agents/BASELINE"
+fi
 
 if [ $upgrade = yes ] && [ -n "$old_v" ]; then
   echo "summary ${old_v} -> ${new_v}: $upd updated, $added new, ${newc} to merge by hand${newlist:+:$newlist}"

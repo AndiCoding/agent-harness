@@ -24,7 +24,7 @@ function run(file, args, cwd) {
 const usage = `agent-harness ${version}
   init [dir] [claude] [codex] [gemini] [antigravity] [--mode=committed|ignore|standard] [--owner=<login>] [--license=mit|none]
             [--dry-run | --no-setup]                first install; Claude only unless you name more. In a terminal it asks for the mode and shows the agents as a list (space to toggle)
-  upgrade [dir] [--dry-run]                         update an installed harness; your files get a .new, never overwritten
+  upgrade [dir] [--dry-run]                         update an installed harness; your files, and skills you edited, get a .new, never overwritten
   repair [--dry-run] [dir]                          check and fix what silently disables protection (hooks, links, git hooks, missing files); never changes your files or the version
   agents [claude,codex,...] [dir]                   show the agents this project uses; with a list, switch to them (same as migrate --agents=)
   migrate [--mode=<mode>] [--agents=<list>] [dir]   switch an installed repo to another mode or set of agents

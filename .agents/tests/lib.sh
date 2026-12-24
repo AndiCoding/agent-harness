@@ -9,6 +9,7 @@ mkrepo() {
   mkdir -p "$T/repo" && cd "$T/repo" || exit 1
   cp -R "$SRC/.agents" "$SRC/AGENTS.md" . 2>/dev/null
   rm -rf .agents/work; mkdir -p .agents/work
+  find .agents -name '*.new' -exec rm -f {} + # an unfinished upgrade in the project must not change the results
   # Tests start attended, where every flagged command asks; the unattended default has its own cases.
   jq '.policy.mode = "attended"' .agents/harness.json > .agents/harness.json.t && mv .agents/harness.json.t .agents/harness.json
   git init -q -b main . && git config user.email t@example.com && git config user.name test
@@ -17,6 +18,7 @@ mkrepo() {
 }
 copy_clients() { # .claude + .gemini from the source, with the two links made here (the source may lack them)
   cp -R "$SRC/.claude" "$SRC/.gemini" . 2>/dev/null
+  rm -f .claude/*.new .gemini/*.new
   for l in skills agents; do [ -L .claude/$l ] || { rm -f .claude/$l; ln -s ../.agents/$l .claude/$l; }; done
 }
 hook() { # hook-script json
@@ -33,4 +35,16 @@ contains() { # description needle haystack
 # Clients whose shim file this source repo has (a project may have dropped some): tests use what is present.
 marker() { case "$1" in claude) echo CLAUDE.md ;; codex) echo .codex/hooks.json ;; gemini) echo .gemini/settings.json ;; esac; }
 avail_clients() { for c in claude codex gemini; do [ -f "$SRC/$(marker $c)" ] && echo "$c"; done; }
+# Many checks that do not depend on each other: `bg <description> <expected> <function> <command>` runs up to 8 at once;
+# `settle` waits and counts the failures. Call it before anything they read (config, files) changes.
+BG=0
+bg() { # description expected function argument
+  BG=$((BG + 1)); (FAILS=0; check "$1" "$2" "$("$3" "$4")"; exit $FAILS) > "$T/bg.$BG" 2>&1 || : > "$T/bg.$BG.failed" &
+  [ $((BG % 8)) -ne 0 ] || wait
+}
+settle() {
+  wait
+  i=0; while [ $i -lt $BG ]; do i=$((i + 1)); [ -s "$T/bg.$i" ] && cat "$T/bg.$i"; [ -e "$T/bg.$i.failed" ] && FAILS=$((FAILS + 1)); done
+  rm -f "$T"/bg.*; BG=0
+}
 done_() { exit $FAILS; }

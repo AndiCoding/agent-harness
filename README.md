@@ -26,10 +26,10 @@ Pick a version on the [releases page](https://github.com/AndiCoding/agent-harnes
 
 ```sh
 cd path/to/your-project
-npx github:AndiCoding/agent-harness#v0.8.0 init
+npx github:AndiCoding/agent-harness#v0.8.1 init
 ```
 
-(Quote the argument if your shell treats `#` specially: `'github:AndiCoding/agent-harness#v0.8.0'`.) A project stays on the version it was installed with until someone runs `upgrade`; `.agents/VERSION` shows which one.
+(Quote the argument if your shell treats `#` specially: `'github:AndiCoding/agent-harness#v0.8.1'`.) A project stays on the version it was installed with until someone runs `upgrade`; `.agents/VERSION` shows which one.
 
 It asks for an install mode, then shows the agents as a list with Claude ticked: move with the arrow keys, press space to tick Codex, Gemini or Antigravity, enter to confirm. Without a terminal, or with any flag, it installs for Claude only; name more to skip the questions (`init claude codex`) or add them later (`agents claude,codex`). Then it sets everything up. It also writes `.github/CODEOWNERS` for the files that hold the checks and agent rules, with the owner taken from the GitHub remote (or `--owner=<login>`), and a `LICENSE` only when you ask (`--license=mit`; the default is none, so a private project does not become MIT by accident). Both are yours afterwards and never overwritten. Code owners only bite once the default branch requires their review; `init` prints the rule to set. It detects your stack (Gradle, npm, Python, Cargo, Go, SwiftPM, Xcode), adds the matching build and test checks, writes a Dependabot config, and recommends MCP servers that fit the project. Needs `git`, `jq`, `bash` and Node 18.
 
@@ -50,7 +50,8 @@ npx github:AndiCoding/agent-harness#vX.Y.Z upgrade
 |---|---|
 | Your code, and scripts you added | Untouched |
 | `AGENTS.md`, `CLAUDE.md`, agent settings, `.agents/harness.json`, `board.md`, `mcp.json`, CI workflows | Yours stay. If the harness version differs, it is saved next to yours as `<file>.new` |
-| Harness scripts, hooks, skills, subagents and tests | **Overwritten**, including your edits. Make those changes in this repo instead |
+| Skills, subagents and templates (`.agents/skills/`, `agents/`, `templates/`, `rules/`) | Updated if you never edited them. If you did, yours stay, and the harness version is saved as `<file>.new` when it changed since your last upgrade |
+| Harness scripts, hooks and tests | **Overwritten**, including your edits. Make those changes in this repo instead |
 
 Then:
 

@@ -1,6 +1,6 @@
 {
   "name": "agent-harness",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "Take your AI coding from ad hoc prompting to an engineered, multi-agent harness: faster workflow, fewer tokens, better results. Deterministic scripts and guards keep agents predictable.",
   "private": true,
   "license": "MIT",

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # session-context.sh: prints location + handoff (capped at 30 lines).
 . "$(dirname "$0")/lib.sh"; mkrepo
+sed 's/^provider: *[a-z]*/provider: none/' .agents/board.md > x && mv x .agents/board.md # the project may have a board; start without one
 git commit -q --allow-empty -m "chore: init"
 git switch -q -c feat/ABC-12-thing
 seq 1 50 | sed 's/^/line /' > .agents/work/ABC-12.md

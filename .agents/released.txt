@@ -1,0 +1,50 @@
+# Checksums (git blob, path, versions) of the text files in releases before .agents/BASELINE existed.
+# harness-install reads it to tell your edits from an old release. Complete as it is: 0.8.1 and later write a BASELINE.
+59621db60cd2a1611e456df8b956be8dc406c89c .agents/agents/architect.md 0.6.0 0.6.1 0.7.0
+a882fc24b91b946a6e399e7f9554dbe048cd180b .agents/agents/architect.md 0.7.1
+b64f096756b4d878bda5888fb8c07af06696941d .agents/agents/architect.md 0.8.0
+dced54d3d948acfb9f4ccaf4f57cf7dd6086c71d .agents/agents/board-scout.md 0.6.0 0.6.1 0.7.0 0.7.1
+0769844d19b5aeb90244182fd5c07d5f14505d93 .agents/agents/board-scout.md 0.8.0
+827c5458fcbf92f97162fb31b789be854d12ff08 .agents/agents/coder.md 0.6.0 0.6.1 0.7.0
+b04cd827be106318ace6687ddc0161b883ebf33b .agents/agents/coder.md 0.7.1
+e713604536cb5b648ebf6e2a9628003ada7f9065 .agents/agents/coder.md 0.8.0
+91cbc4348f662d37081c2f01b440acd133d35b7c .agents/agents/grader.md 0.6.0 0.6.1 0.7.0
+603f7535d7bc36f7446fcedc29ca49a04a8a9f86 .agents/agents/grader.md 0.7.1
+4880bdb16dc8def952891acae5ec78206ecc4a0d .agents/agents/grader.md 0.8.0
+ec3ffa2d91a64ed3df1c9e68f2b98fd427a7b910 .agents/agents/scout.md 0.6.0 0.6.1 0.7.0
+4364d1106a5855cb3b5e64b168eb3bbc1db52c86 .agents/agents/scout.md 0.7.1
+400cb83813d486d834cb73872f74bd29a9843395 .agents/agents/scout.md 0.8.0
+5670754dee3b5114354dc332af115e21d1a48f2d .agents/agents/ui-critic.md 0.6.0 0.6.1 0.7.0
+dddc3e26160fca6fca3bb1775e1f68a0b7cb94a8 .agents/agents/ui-critic.md 0.7.1
+fd0613846397c5e400314f579bdec328175d4520 .agents/agents/ui-critic.md 0.8.0
+cdbb1987525d15e52c1f0eeb4a0923fab291a50e .agents/rules/README.md 0.6.0 0.6.1 0.7.0 0.7.1 0.8.0
+661ee8a858e6743826a1789f5eb4fc2b6b815a02 .agents/skills/board/SKILL.md 0.6.0 0.6.1
+377ddda62ac22755d2e49f523a2ff36f48144dd2 .agents/skills/board/SKILL.md 0.7.0 0.7.1 0.8.0
+cd960356e16f55a2be7b6ee90ea9d8b2476e7afc .agents/skills/checks/SKILL.md 0.6.0 0.6.1
+78bc730cf85c7ec49f294d7de868cb97e4895ca8 .agents/skills/checks/SKILL.md 0.7.0 0.7.1
+98fa177d3e95274ef12d9ceb782d72d40898d22f .agents/skills/checks/SKILL.md 0.8.0
+2ef40cd7e66a45fbf2bb7d320ab42672b9065d76 .agents/skills/design/SKILL.md 0.6.0 0.6.1 0.7.0 0.7.1 0.8.0
+a832a0576437832adf862b536de1c2be14a5b240 .agents/skills/gate-review/SKILL.md 0.6.0 0.6.1
+4f88c2de17c5979527de194cbe995f9ca63f0615 .agents/skills/gate-review/SKILL.md 0.7.0
+2199d6bc3ecc624a6b271954efe4444cda2710ea .agents/skills/gate-review/SKILL.md 0.7.1
+6075fe0af29ca66f2c84fe09f590976ba3f761bf .agents/skills/gate-review/SKILL.md 0.8.0
+370250f368259166de99797cb080b7b6b5b0ed7d .agents/skills/git/SKILL.md 0.6.0 0.6.1 0.7.0
+256e6690a13f588a393bed3471c8137b3528bc0f .agents/skills/git/SKILL.md 0.7.1 0.8.0
+fd0cbe4c513a93e5c2f42de6a494c8b1b207bc80 .agents/skills/handoff/SKILL.md 0.6.0 0.6.1 0.7.0
+3781c7cb362a33b15d75b023bf361e5003b7cce2 .agents/skills/handoff/SKILL.md 0.7.1
+e35ce4167985a989e763555c712b16ba50192b4a .agents/skills/handoff/SKILL.md 0.8.0
+7ca3158c60b676a8d088730f9a84bfcafcde44cb .agents/skills/intake-qa/SKILL.md 0.6.0 0.6.1
+959f703cd222f394390793aadbdfd5a419a15830 .agents/skills/intake-qa/SKILL.md 0.7.0 0.7.1 0.8.0
+c6596e05d28ee2c5148bbeae6e9a69e7a59fd96b .agents/skills/ui-review/SKILL.md 0.6.0 0.6.1 0.7.0 0.7.1 0.8.0
+0b8c262d5bd3179bafb861915e38b9c6d51b80f1 .agents/templates/LICENSE-MIT 0.8.0
+f7973fb8973dadc465d121e6911c22736856236a .agents/templates/REVIEW.md 0.8.0
+313d568359cbc525634abdd991c6c5a294299e05 .agents/templates/design-brief.md 0.6.0 0.6.1 0.7.0 0.7.1 0.8.0
+99ee350f47d09a38c39d0f0925f06481d96d3725 .agents/templates/design/CLAUDE.md 0.6.0 0.6.1 0.7.0 0.7.1 0.8.0
+61fa056774d57a363d8bd61ecf609d415ca60e9a .agents/templates/design/README.md 0.6.0 0.6.1 0.7.0 0.7.1 0.8.0
+a7a198e0666420f0299ba525fb20948ab40f81fc .agents/templates/design/decisions.md 0.6.0 0.6.1 0.7.0 0.7.1 0.8.0
+ef21e00cc56f6f231d28a468979744d275148650 .agents/templates/handoff.md 0.6.0 0.6.1 0.7.0 0.7.1 0.8.0
+087405ac2ecd13b7d6f07e96157cacdc6767d73a .agents/templates/plan.md 0.7.1 0.8.0
+2ec1c2494c56970868ece4742584b60995ca9221 .agents/templates/pr.md 0.6.0 0.6.1 0.7.0 0.7.1 0.8.0
+b6451e8291818a3a746e5e9cb433abb8609aff11 .agents/templates/report.md 0.6.0 0.6.1 0.7.0
+bb8a84bce6a7ec5a0b77c4c8d52552c000aa6850 .agents/templates/report.md 0.7.1 0.8.0
+369e14e5cb66f5a405e000ebb542a0a0177563b5 .agents/templates/stop.md 0.8.0

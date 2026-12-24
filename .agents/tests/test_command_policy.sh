@@ -41,18 +41,18 @@ check "git tag create"       "ask"   "$(d 'git tag -d v1')"
 u() { HARNESS_MODE=unattended d "$1"; }
 for c in 'git push origin main' 'git push --force origin feat/x' 'git push origin :x' '.agents/bin/git-task merge' '.agents/bin/harness-install /tmp/x' '.agents/bin/install-statusline --apply' '.agents/bin/eval' \
          'gh api repos/o/r/issues -X POST -f title=x' 'gh api -XPUT repos/o/r/pulls/1/merge' 'terraform apply' 'kubectl delete pod x'; do
-  check "unattended asks: $c" "ask" "$(u "$c")"
-done
+  bg "unattended asks: $c" "ask" u "$c"
+done; settle
 for c in 'git reset --hard HEAD~1' 'git clean -fd' 'git checkout -- f' 'git checkout .' 'git restore f' 'git stash drop' 'git stash clear' 'git branch -D x' 'git switch --discard-changes main' 'git worktree remove ../w' \
          'git reflog expire --all' 'rm -rf ~/tmp' 'sudo ls' 'cat a > ~/x' 'cat a > /etc/hosts' 'git status && git reset --hard'; do
-  check "unattended denies: $c" "deny" "$(u "$c")"
-done
+  bg "unattended denies: $c" "deny" u "$c"
+done; settle
 for c in 'curl https://example.com' 'python3 x.py' 'npm test' 'echo $(whoami)' 'rm file' 'FOO=1 git diff' 'git stash pop' 'git stash apply' 'git rebase -x x main' 'git pull -f' 'sort -o f a' 'find . -delete' 'zzztool --x'; do
-  check "unattended leaves to Claude Code: $c" "" "$(u "$c")"
-done
+  bg "unattended leaves to Claude Code: $c" "" u "$c"
+done; settle
 for c in '.agents/bin/git-task pr "feat: x"' '.agents/bin/git-task finish' '.agents/bin/work-gc --apply' '.agents/bin/detect --apply' 'git status' 'git push -u origin feat/ABC-1-x' '.agents/bin/check harness'; do
-  check "unattended runs: $c" "allow" "$(u "$c")"
-done
+  bg "unattended runs: $c" "allow" u "$c"
+done; settle
 check "unattended keeps covered deny" "deny" "$(u './gradlew test')"
 check "unattended deny beats ask"    "deny" "$(u 'git push origin main && git reset --hard')"
 um() { HARNESS_MODE=unattended m_ "$1"; }
@@ -81,18 +81,18 @@ check "attended again: reset asks"     "ask"  "$(d 'git reset --hard HEAD~1')"
 check "attended again: infra warns"    "warn" "$(d 'terraform plan')"
 # Skipping the git hooks is denied in every mode; publishing a release asks in every mode.
 for c in 'git commit --no-verify -m x' 'git commit -n -m x' 'git commit -anm x' 'git push --no-verify origin feat/x' 'git -c core.hooksPath=/dev/null commit -m x' 'git config core.hooksPath /tmp/h' 'git config --unset core.hooksPath'; do
-  check "skip hooks denied: $c" "deny" "$(d "$c")"
-  check "skip hooks denied unattended: $c" "deny" "$(u "$c")"
-done
+  bg "skip hooks denied: $c" "deny" d "$c"
+  bg "skip hooks denied unattended: $c" "deny" u "$c"
+done; settle
 for c in 'git commit -m "fix: say why -n and --no-verify are blocked"' 'git push -n origin feat/x' 'git config --get core.hooksPath' 'git log -n 5'; do
-  check "not a hook skip: $c" "allow" "$(d "$c")"
-done
+  bg "not a hook skip: $c" "allow" d "$c"
+done; settle
 check "setup value is not a skip" "ask" "$(d 'git config core.hooksPath .agents/githooks')"
 contains "skip hooks wording" "it skips the git hooks (--no-verify)" "$(m_ 'git commit --no-verify -m x')"
 for c in 'git push --tags' 'git push origin v1.2.3' 'git push origin refs/tags/v1' 'git push --follow-tags origin feat/x' 'gh release create v1.2.3' 'gh release delete v1' 'npm publish' 'cargo publish' 'gem push x.gem'; do
-  check "release asks: $c" "ask" "$(d "$c")"
-  check "release asks unattended: $c" "ask" "$(u "$c")"
-done
+  bg "release asks: $c" "ask" d "$c"
+  bg "release asks unattended: $c" "ask" u "$c"
+done; settle
 check "gh release view is not a release" "ask" "$(d 'gh release view v1')"
 check "gh release view unattended: left to Claude Code" "" "$(u 'gh release view v1')"
 check "branch named like a version is fine" "allow" "$(d 'git push -u origin feat/v2-api')"
@@ -129,25 +129,25 @@ check "deny keeps priority" "deny" "$(w './gradlew test' - '')"
 jq ".policy.adhoc = \"ask\"" .agents/harness.json > x && mv x .agents/harness.json
 for c in 'mkdir -p out' 'printf x' 'test -f a' 'true' 'stat a' 'basename a/b' 'dirname a/b' 'realpath .' 'date' 'du -sh .' 'tree' 'shasum a' 'command -v git' \
          'find . -name "*.kt"' "sed -n '1,5p' f" "sed -E 's/a/b/' f" 'cat a > /tmp/x' 'cat a 2>&1' 'cat a > /dev/null'; do
-  check "allow: $c" "allow" "$(d "$c")"
-done
+  bg "allow: $c" "allow" d "$c"
+done; settle
 for c in 'find . -exec rm {} \;' 'find . -delete' 'find . -fprint o' 'find . -ok ls {} \;' "sed -i 's/a/b/' f" "sed --in-place s/a/b/ f" "sed -n 'w out' f" "sed 's/a/b/w out' f" "sed 's/a/b/e' f" 'sed -f s.sed f' \
          'rm file' 'python3 x.py' 'node x.js' 'awk 1 f' 'xargs ls' 'tee f' 'env ls' 'curl https://x' \
          'cat a > /etc/hosts' 'cat a > ../x' 'cat a > ~/x' 'echo a >> "$HOME/x"'; do
-  check "ask: $c" "ask" "$(d "$c")"
-done
+  bg "ask: $c" "ask" d "$c"
+done; settle
 check "quoted > ignored" "allow" "$(d 'grep "a>b" f')"
 # destructive git asks; plain forms run
 for c in 'git restore f' 'git restore --worktree f' 'git restore --staged --worktree f' 'git checkout -- f' 'git checkout -f main' 'git checkout HEAD f' 'git checkout .' 'git switch --discard-changes main' 'git switch -f main' \
          'git stash drop' 'git stash clear' 'git stash pop' 'git stash apply' 'git branch -D x' 'git push --delete origin x' 'git push origin :x' 'git worktree remove ../w'; do
-  check "git asks: $c" "ask" "$(d "$c")"
-done
+  bg "git asks: $c" "ask" d "$c"
+done; settle
 for c in 'git restore --staged f' 'git checkout main' 'git checkout feat/x' 'git checkout -b feat/y' 'git checkout -b feat/y main' 'git switch main' 'git switch -c feat/z' 'git stash' 'git branch -d x' 'git branch feat/q' 'git commit -m x' 'git push -u origin feat/ABC-1-x' 'git worktree list'; do
-  check "git runs: $c" "allow" "$(d "$c")"
-done
+  bg "git runs: $c" "allow" d "$c"
+done; settle
 for c in '.agents/bin/git-task pr "feat: x"' '.agents/bin/work-gc --apply' '.agents/bin/install-statusline --apply' '.agents/bin/harness-install /tmp/x' '.agents/bin/detect --apply'; do
-  check "script asks: $c" "ask" "$(d "$c")"
-done
+  bg "script asks: $c" "ask" d "$c"
+done; settle
 check "script safe form runs" "allow" "$(d '.agents/bin/work-gc')"
 # wording the owner reads
 m() { printf '%s' "$(hook command-policy.sh "$(bashcall "$1")")" | jq -r '.hookSpecificOutput.permissionDecisionReason // empty, .systemMessage // empty' 2>/dev/null; }
@@ -164,11 +164,11 @@ for c in 'git push origin +main' 'git push origin fix/x:main' 'git push origin H
          'ls & rm a.txt' 'cat <(rm a.txt)' 'cat >(rm a.txt)' 'gh api --method=DELETE repos/o/r' 'gh api graphql -fquery=x' 'gh api -Fa=b x' 'gh api --field=a=b x' 'gh api --input=f x' 'gh api -XPOST x' \
          'sort -o f a' 'sort --output=f a' 'sort -ro f a' 'rg --pre ./x foo' 'git diff --output=f' 'git log --output=f' 'git show --output=f' 'git rebase --exec "x" main' 'git rebase -x x main' \
          'LD_PRELOAD=x ls' 'FOO=1 git diff' 'sudo ls' 'date -s 10:00' 'tree -o f' 'git branch -f x HEAD' 'git fetch origin +a:b' 'git pull -f' 'uniq a b' 'file -C'; do
-  check "ask: $c" "ask" "$(d "$c")"
-done
+  bg "ask: $c" "ask" d "$c"
+done; settle
 for c in 'ls 2>&1' 'ls &>/dev/null' 'ls >&2' 'ls |& cat' 'LC_ALL=C LANG=C ls' 'NO_COLOR=1 ls' 'gh api repos/o/r' 'gh api -X GET repos/o/r' 'sort a' 'sort -r a' 'date +%s' 'git commit --amend -m x' 'git diff --stat' 'git fetch origin' 'git pull' 'uniq a' 'tree -L 2'; do
-  check "runs: $c" "allow" "$(d "$c")"
-done
+  bg "runs: $c" "allow" d "$c"
+done; settle
 # order: a long or undescribed command is denied before it can ask
 jq ".maxCommandLines = 10 | .maxCommandChars = 600" .agents/harness.json > x && mv x .agents/harness.json
 check "long with risky part denied" "deny" "$(w "rm a
@@ -180,15 +180,15 @@ mkdir -p .agents/work/scratch; printf 'print(1)\n' > .agents/work/scratch/t.py; 
 for c in 'rm .agents/work/scratch/x' 'rm -rf .agents/work/scratch/old' "sed -i 's/a/b/' .agents/work/scratch/f" 'mv .agents/work/scratch/a .agents/work/scratch/b' \
          'cp README.md .agents/work/scratch/r' 'touch .agents/bin/playground/n.sh' 'python3 .agents/work/scratch/t.py' 'echo x > .agents/work/scratch/o' 'echo x > /tmp/o' \
          "rm $T/repo/.agents/work/scratch/x"; do
-  check "work allow: $c" "allow" "$(d "$c")"
-done
+  bg "work allow: $c" "allow" d "$c"
+done; settle
 for c in 'rm src/a' 'rm .agents/work/../src/a' 'mv .agents/work/scratch/a src/a' 'rm .agents/work/scratch/a src/b' 'bash .agents/work/scratch/net.sh' 'rm -rf .agents/work/*' 'git push origin main' 'sudo ls'; do
-  check "work still asks: $c" "ask" "$(d "$c")"
-done
+  bg "work still asks: $c" "ask" d "$c"
+done; settle
 ln -s /etc/hosts .agents/work/scratch/link
 for c in "sed -i 's/a/b/w /etc/x' .agents/work/scratch/f" "sed -i 's/a/b/e' .agents/work/scratch/f" "sed -i -f s.sed .agents/work/scratch/f" 'tee .agents/work/scratch/link' 'ln -s /etc .agents/work/scratch/e'; do
-  check "work still asks: $c" "ask" "$(d "$c")"
-done
+  bg "work still asks: $c" "ask" d "$c"
+done; settle
 check "work allow: BSD sed" "allow" "$(d "sed -i '' 's/a/b/g' .agents/work/scratch/f")"
 check "redirect into repo no allow" "" "$(d 'echo x > src.txt')"
 jq '.policy.autoAllow = "off"' .agents/harness.json > x && mv x .agents/harness.json
