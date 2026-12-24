@@ -9,6 +9,7 @@ mkrepo() {
   mkdir -p "$T/repo" && cd "$T/repo" || exit 1
   cp -R "$SRC/.agents" "$SRC/AGENTS.md" . 2>/dev/null
   rm -rf .agents/work; mkdir -p .agents/work
+  find .agents -name '*.new' -exec rm -f {} + # an unfinished upgrade in the project must not change the results
   # Tests start attended, where every flagged command asks; the unattended default has its own cases.
   jq '.policy.mode = "attended"' .agents/harness.json > .agents/harness.json.t && mv .agents/harness.json.t .agents/harness.json
   git init -q -b main . && git config user.email t@example.com && git config user.name test
