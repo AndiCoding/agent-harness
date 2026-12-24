@@ -66,7 +66,8 @@ BEGIN_M="# >>> agent-harness (ignore mode)"; END_M="# <<< agent-harness"
 do_() { [ $dry = no ] && "$@"; return 0; }
 
 n=0; newc=0; created_root=""
-files=$(cd "$SRC" && { ls AGENTS.md CLAUDE.md .claude/settings.json .gemini/settings.json .codex/hooks.json 2>/dev/null; find .agents .github docs/decisions -type f ! -path '.agents/work/*' ! -name '*.new' ! -name CODEOWNERS ! -name dependabot.yml ! -path .github/workflows/selftest.yml ! -name '.DS_Store' ! -path .agents/MODE ! -path .agents/CLIENTS ! -path .agents/BASELINE ! -path .agents/released.txt; } | sort -u)
+# .github/ and docs/ also hold files of the project itself (rulesets, own workflows, decisions), so harness files there are named one by one.
+files=$(cd "$SRC" && { ls AGENTS.md CLAUDE.md .claude/settings.json .gemini/settings.json .codex/hooks.json 2>/dev/null; ls .github/workflows/ci.yml .github/workflows/release.yml docs/decisions/0000-template.md 2>/dev/null; find .agents -type f ! -path '.agents/work/*' ! -name '*.new' ! -name '.DS_Store' ! -path .agents/MODE ! -path .agents/CLIENTS ! -path .agents/BASELINE ! -path .agents/released.txt; } | sort -u)
 for f in $files; do
   d="$f"
   s=$(shim_of "$f"); [ -n "$s" ] && ! uses "$s" && continue

@@ -12,7 +12,7 @@ check "install" "OK_INSTALLED" "$("$I" "$T/tgt" | tail -n1 | cut -d' ' -f2)"
 for f in README.md LICENSE CONTRIBUTING.md package.json bin docs/guide.md .github/CODEOWNERS .git/info/exclude.bak; do
   [ -e "$T/tgt/$f" ] && { echo "  template-only file installed: $f"; FAILS=$((FAILS + 1)); }
 done
-extra=$(cd "$T/tgt" && find . -path ./.git -prune -o \( -type f -o -type l \) -print | sed 's#^\./##' | grep -vE '^(AGENTS\.md|CLAUDE\.md|\.gitignore|\.claude/(settings\.json|skills|agents)|\.gemini/settings\.json|\.codex/hooks\.json|REVIEW\.md|\.agents/.*|\.github/(workflows/.*|dependabot\.yml)|docs/decisions/.*)$')
+extra=$(cd "$T/tgt" && find . -path ./.git -prune -o \( -type f -o -type l \) -print | sed 's#^\./##' | grep -vE '^(AGENTS\.md|CLAUDE\.md|\.gitignore|\.claude/(settings\.json|skills|agents)|\.gemini/settings\.json|\.codex/hooks\.json|REVIEW\.md|\.agents/.*|\.github/(workflows/(ci|release)\.yml|dependabot\.yml)|docs/decisions/0000-template\.md)$')
 check "only harness files" "" "$extra"
 check "dependabot generated" "yes" "$(grep -q 'package-ecosystem: github-actions' "$T/tgt/.github/dependabot.yml" && echo yes)"
 mkdir -p "$T/st" && git -C "$T/st" init -q && echo '{"scripts":{"test":"jest"}}' > "$T/st/package.json" && touch "$T/st/go.mod"
