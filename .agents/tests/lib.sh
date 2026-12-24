@@ -34,4 +34,16 @@ contains() { # description needle haystack
 # Clients whose shim file this source repo has (a project may have dropped some): tests use what is present.
 marker() { case "$1" in claude) echo CLAUDE.md ;; codex) echo .codex/hooks.json ;; gemini) echo .gemini/settings.json ;; esac; }
 avail_clients() { for c in claude codex gemini; do [ -f "$SRC/$(marker $c)" ] && echo "$c"; done; }
+# Many checks that do not depend on each other: `bg <description> <expected> <function> <command>` runs up to 8 at once;
+# `settle` waits and counts the failures. Call it before anything they read (config, files) changes.
+BG=0
+bg() { # description expected function argument
+  BG=$((BG + 1)); (FAILS=0; check "$1" "$2" "$("$3" "$4")"; exit $FAILS) > "$T/bg.$BG" 2>&1 || : > "$T/bg.$BG.failed" &
+  [ $((BG % 8)) -ne 0 ] || wait
+}
+settle() {
+  wait
+  i=0; while [ $i -lt $BG ]; do i=$((i + 1)); [ -s "$T/bg.$i" ] && cat "$T/bg.$i"; [ -e "$T/bg.$i.failed" ] && FAILS=$((FAILS + 1)); done
+  rm -f "$T"/bg.*; BG=0
+}
 done_() { exit $FAILS; }
