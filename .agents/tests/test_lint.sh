@@ -8,6 +8,25 @@ contains "missing header" "missing '# usage:' header" "$(.agents/bin/lint)"
 rm .agents/bin/nohdr; mkdir -p .gemini; echo '{' > .gemini/settings.json
 contains "bad json" "invalid JSON: .gemini/settings.json" "$(.agents/bin/lint)"
 rm -f .gemini/settings.json
+# With shellcheck (a fake one here) an error is reported every time, a clean file is not read again until it changes, and a crash is not a pass.
+mkdir -p "$T/sc"; cat > "$T/sc/shellcheck" <<'EOF'
+#!/usr/bin/env bash
+[ "$1" = --version ] && { echo "version: 1"; exit 0; }
+[ -e "$SC_LOG.crash" ] && exit 2
+rc=0; for f in "$@"; do [ -f "$f" ] || continue; echo "$f" >> "$SC_LOG"; grep -q "^# BROKEN" "$f" && { echo "$f:1:1: error: broken [SC1]"; rc=1; }; done; exit $rc
+EOF
+chmod +x "$T/sc/shellcheck"; export SC_LOG="$T/sc.log"
+sl() { : > "$SC_LOG"; PATH="$T/sc:$PATH" SHELLCHECK_SEEN="$T/seen" .agents/bin/lint; }
+cp .agents/bin/help ../help.ok; echo "# BROKEN" >> .agents/bin/help
+contains "shellcheck error" "shellcheck errors: .agents/bin/help" "$(sl)"
+contains "shellcheck error again" "shellcheck errors: .agents/bin/help" "$(sl)"
+cp ../help.ok .agents/bin/help; : > "$SC_LOG.crash"
+contains "shellcheck crash is a problem" "shellcheck did not run" "$(sl)"; rm "$SC_LOG.crash"
+check "fixed: clean" "STATUS: OK" "$(sl | tail -n1)"
+sl >/dev/null; check "clean files are not read again" "" "$(cat "$SC_LOG")"
+echo "# BROKEN" >> .agents/bin/help
+contains "a changed file is read again" "shellcheck errors: .agents/bin/help" "$(sl)"; check "only that file" ".agents/bin/help" "$(cat "$SC_LOG")"
+cp ../help.ok .agents/bin/help
 # A test skip added since the branch point fails lint; an explained one, old ones and Markdown do not.
 git add -A >/dev/null; git commit -q -m "chore: init"
 mkdir -p src; printf '@Test fun a() {}\n' > src/ATest.kt; git add -A >/dev/null; git commit -q -m "test: a"

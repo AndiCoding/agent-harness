@@ -5,6 +5,7 @@
 # verify: runs itself in CI; every hook, git hook and bin script has a test in .agents/tests/
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 export NO_COLOR=1 HARNESS_SRC="$ROOT"
+export SHELLCHECK_SEEN="$ROOT/.agents/work/.shellcheck-ok" # test repos hold copies of the same scripts: check each content once
 pass=0; fail=0; failed=""
 # Each test has its own temp repo, so run 8 at a time; results are printed in name order afterwards.
 RES=$(mktemp -d "${TMPDIR:-/tmp}/harness-selftest.XXXXXX") || exit 1

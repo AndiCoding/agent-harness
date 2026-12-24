@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - run: .agents/bin/selftest
       - run: .agents/bin/lint
         env:
           RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+      - run: .agents/bin/selftest   # after lint, which leaves its list of scripts shellcheck found clean

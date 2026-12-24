@@ -8,6 +8,7 @@
 
 ### Faster
 - **`selftest` takes about a third less time** (59 s to 38 s on four cores), with the same cases: the two slowest tests run their independent cases side by side.
+- **`lint` is faster with shellcheck installed** (5 s to under 2 s, and about 0.7 s once the scripts are known to be clean). It checks scripts in parallel, and skips one it found clean until that script changes. The Stop hook runs `lint`, so the agent also finishes sooner. With shellcheck, `selftest` goes from 95 s to 39 s.
 - **`upgrade` compares files in one step** instead of one process per file (about 390 ms to 135 ms when nothing changed).
 
 ## 0.8.0

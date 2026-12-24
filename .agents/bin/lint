@@ -17,7 +17,17 @@ for f in .agents/bin/*; do
   for h in usage what output verify; do sed -n '2,5p' "$f" | grep -q "^# $h:" || p "missing '# $h:' header (lines 2-5): $f"; done
 done
 if command -v shellcheck >/dev/null 2>&1; then
-  for f in $scripts; do shellcheck -S error "$f" >/dev/null 2>&1 || p "shellcheck errors: $f"; done
+  # Checking every script takes seconds, so a file found clean is skipped until its content (or the shellcheck version) changes.
+  seen=${SHELLCHECK_SEEN:-.agents/work/.shellcheck-ok}; ver=$(shellcheck --version 2>/dev/null | sed -n 's/^version: //p')
+  todo=$(printf '%s\n' "$scripts" | git hash-object --no-filters --stdin-paths | paste -d' ' - <(printf '%s\n' "$scripts") |
+    awk -v v="$ver" -v seen="$seen" 'BEGIN { while ((getline l < seen) > 0) ok[l] = 1 } !((v " " $1) in ok) { print v, $1, $2 }')
+  if [ -n "$todo" ]; then
+    res=$(printf '%s\n' "$todo" | cut -d' ' -f3 | xargs -P 4 -n 12 shellcheck -S error -f gcc 2>/dev/null); rc=$?
+    bad=$(printf '%s\n' "$res" | sed -n 's/^\([^:]*\):[0-9].*/\1/p' | sort -u)
+    for f in $bad; do p "shellcheck errors: $f"; done
+    if [ $rc -ne 0 ] && [ -z "$bad" ]; then p "shellcheck did not run (exit $rc)"
+    elif [ $rc -eq 0 ]; then mkdir -p "$(dirname "$seen")" && printf '%s\n' "$todo" | cut -d' ' -f1,2 >> "$seen"; fi
+  fi
 fi
 for f in $(git ls-files '*.json' 2>/dev/null; ls .agents/harness.json .claude/settings.json .gemini/settings.json .codex/hooks.json 2>/dev/null); do
   [ -f "$f" ] && { jq -e . "$f" >/dev/null 2>&1 || p "invalid JSON: $f"; }
