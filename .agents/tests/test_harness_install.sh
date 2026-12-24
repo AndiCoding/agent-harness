@@ -85,6 +85,36 @@ check "owned kept" "OK_WITH_NEW" "$(printf '%s\n' "$out" | tail -n1 | cut -d' ' 
 contains "upgrade summary" "1 to merge by hand: AGENTS.md.new" "$out"
 check "not overwritten" "# mine" "$(cat "$T/tgt/AGENTS.md")"
 check ".new written" "yes" "$([ -f "$T/tgt/AGENTS.md.new" ] && echo yes)"
+# Skills, agents and templates you edited survive an upgrade: kept with a .new when the harness version changed, silent when it did not.
+mkdir -p "$T/ed" && git -C "$T/ed" init -q && "$I" "$T/ed" --no-setup >/dev/null
+S=.agents/skills/checks/SKILL.md; D=.agents/skills/design/SKILL.md; G=.agents/agents/scout.md
+base() { (cd "$T/ed" && printf '%s %s\n' "$(git hash-object "$1")" "$1"); }
+rebase_() { grep -v " $1\$" "$T/ed/.agents/BASELINE" > "$T/b"; { cat "$T/b"; base "$1"; } > "$T/ed/.agents/BASELINE"; } # the file as it is now is what an older version installed
+echo "| my-script | OK | mine |" >> "$T/ed/$S"
+out=$("$I" "$T/ed" --upgrade --no-setup)
+check "edited skill, same harness version: up to date" "OK_UP_TO_DATE" "$(printf '%s\n' "$out" | tail -n1 | cut -d' ' -f2)"
+check "edited skill, same harness version: no .new" "" "$([ -f "$T/ed/$S.new" ] && echo yes)"
+for f in "$S" "$D" "$G"; do echo "older harness text" > "$T/ed/$f"; rebase_ "$f"; done
+echo "my step" >> "$T/ed/$S"; echo "0.0.1" > "$T/ed/.agents/VERSION"
+contains "dry run names the kept skill" "kept    $S -> $S.new" "$("$I" "$T/ed" --upgrade --dry-run)"
+out=$("$I" "$T/ed" --upgrade --no-setup)
+contains "edited skill kept" "my step" "$(cat "$T/ed/$S")"
+check "harness skill beside it" "yes" "$(cmp -s "$SRC/$S" "$T/ed/$S.new" && echo yes)"
+contains "edited skill in the summary" "1 to merge by hand: $S.new" "$out"
+check "untouched skill updated" "yes" "$(cmp -s "$SRC/$D" "$T/ed/$D" && echo yes)"
+check "untouched agent updated" "yes" "$(cmp -s "$SRC/$G" "$T/ed/$G" && echo yes)"
+rm "$T/ed/$S.new"; "$I" "$T/ed" --upgrade --no-setup >/dev/null
+check "merged once, not offered again" "" "$([ -f "$T/ed/$S.new" ] && echo yes)"
+# Installed before BASELINE existed: the checksums of the old releases decide; an unknown version keeps the file.
+rm "$T/ed/.agents/BASELINE"; echo "0.0.1" > "$T/ed/.agents/VERSION"
+"$I" "$T/ed" --upgrade --no-setup >/dev/null; contains "unknown baseline keeps the edit" "my step" "$(cat "$T/ed/$S")"
+mkdir -p "$T/pkg" && cp -R "$SRC/.agents" "$SRC/AGENTS.md" "$T/pkg/" && rm -rf "$T/pkg/.agents/work" "$T/ed/.agents/BASELINE" "$T/ed/$S.new"
+for f in "$S" "$G"; do echo "text of 0.0.9" > "$T/ed/$f"; done
+echo "$(cd "$T/ed" && git hash-object "$G") $G 0.0.8 0.0.9" > "$T/pkg/.agents/released.txt"; echo "$(cd "$T/ed" && git hash-object "$S") $S 0.0.9" >> "$T/pkg/.agents/released.txt"
+echo "my step" >> "$T/ed/$S"; echo "0.0.9" > "$T/ed/.agents/VERSION"
+"$T/pkg/.agents/bin/harness-install" "$T/ed" --upgrade --no-setup >/dev/null 2>&1
+check "old release, untouched agent updated" "yes" "$(cmp -s "$SRC/$G" "$T/ed/$G" && echo yes)"
+contains "old release, edited skill kept" "my step" "$(cat "$T/ed/$S")"
 # foreign setup: its own .claude/settings.json, CLAUDE.md, skills folder and husky hooks
 mkdir -p "$T/f/.claude/skills/x" "$T/f/.husky" && git -C "$T/f" init -q
 echo '{"mine":1}' > "$T/f/.claude/settings.json"; echo "# theirs" > "$T/f/CLAUDE.md"

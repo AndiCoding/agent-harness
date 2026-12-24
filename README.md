@@ -50,7 +50,8 @@ npx github:AndiCoding/agent-harness#vX.Y.Z upgrade
 |---|---|
 | Your code, and scripts you added | Untouched |
 | `AGENTS.md`, `CLAUDE.md`, agent settings, `.agents/harness.json`, `board.md`, `mcp.json`, CI workflows | Yours stay. If the harness version differs, it is saved next to yours as `<file>.new` |
-| Harness scripts, hooks, skills, subagents and tests | **Overwritten**, including your edits. Make those changes in this repo instead |
+| Skills, subagents and templates (`.agents/skills/`, `agents/`, `templates/`, `rules/`) | Updated if you never edited them. If you did, yours stay, and the harness version is saved as `<file>.new` when it changed since your last upgrade |
+| Harness scripts, hooks and tests | **Overwritten**, including your edits. Make those changes in this repo instead |
 
 Then:
 
