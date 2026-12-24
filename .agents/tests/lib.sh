@@ -18,6 +18,7 @@ mkrepo() {
 }
 copy_clients() { # .claude + .gemini from the source, with the two links made here (the source may lack them)
   cp -R "$SRC/.claude" "$SRC/.gemini" . 2>/dev/null
+  rm -f .claude/*.new .gemini/*.new
   for l in skills agents; do [ -L .claude/$l ] || { rm -f .claude/$l; ln -s ../.agents/$l .claude/$l; }; done
 }
 hook() { # hook-script json

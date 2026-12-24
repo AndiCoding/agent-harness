@@ -20,6 +20,11 @@ for drop in ".codex" ".claude CLAUDE.md .gemini" ".codex .gemini" "OWN_FILES"; d
     check "$t without [$drop]" 0 "$rc"
     [ "$rc" -eq 0 ] || printf '%s\n' "$out" | head -5
   done
+  # a test repo starts without .new files left in the project
+  if [ -f "$P/.agents/harness.json.new" ]; then
+    echo '{}' > "$P/.claude/settings.json.new"
+    check "test repo has no .new" "" "$(HARNESS_SRC="$P" bash -c '. "$1"; mkrepo; copy_clients; find . -name "*.new"' _ "$P/.agents/tests/lib.sh")"
+  fi
   exit $FAILS ) > "$T/out.$n" 2>&1 & pids="$pids $!"; n=$((n + 1))
 done
 i=0; for p in $pids; do wait "$p" || FAILS=$((FAILS + 1)); cat "$T/out.$i"; i=$((i + 1)); done
