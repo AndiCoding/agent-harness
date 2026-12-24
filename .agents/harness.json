@@ -141,7 +141,8 @@
     "_comment_autoAllow": "autoAllow: clean (default) = commands that pass every check above, and file work confined to .agents/work/ or .agents/bin/playground/, run without a prompt. off = they fall through to Claude Code's own prompt."
   },
   "stopCheck": "lint",
-  "_comment_stopCheck": "stop-check.sh, when the agent wants to finish with uncommitted changes: lint = run .agents/bin/lint (with the checks of stage lint), commit = also .agents/bin/check --stage commit, off = nothing. A failure sends the agent back once with the failing lines.",
+  "_comment_stopCheck": "stop-check.sh, when the agent wants to finish with uncommitted changes: lint = run .agents/bin/lint (with the checks of stage lint), commit = also .agents/bin/check --stage commit, off = nothing. A failure sends the agent back with the failing lines, up to stopCheckTries times in a row (default 3); then it may stop and you are told. Unattended mode always runs the commit stage.",
+  "stopCheckTries": 3,
   "eval": {
     "_comment": ".agents/bin/eval: turns and spend allowed per case (claude -p --max-turns / --max-budget-usd). Cases are in .agents/evals/cases.json.",
     "maxTurns": 8,
