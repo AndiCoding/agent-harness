@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# usage: repair [--dry-run] [--check] [--from <package-dir>] [dir]
+# usage: repair [--dry-run] [--check] [--remote] [--from <package-dir>] [dir]
 # what: find and fix what silently turns protection off (hooks, links, git hooks); when session start warns or after a bad upgrade
 # output: one line per finding (found / fixed / kept / todo / note), then STATUS: OK_HEALTHY | OK_REPAIRED <n> | OK_DRY_RUN <n> | PROBLEMS <n> (needs you) | VERSION_MISMATCH <installed> <running> | NO_HARNESS | USAGE. --check prints only the status (used at session start).
 # verify: .agents/tests/test_repair.sh
@@ -7,10 +7,10 @@
 # Never rewrites a file you changed or invalid JSON, never changes the installed version, never deletes (leftovers of unselected agents are only listed).
 # Without --from it only looks at this project; with --from (npx passes it) it can also restore missing files from that package, which must have the installed version.
 out() { echo "STATUS: $*"; case "$1" in OK*) exit 0 ;; USAGE) exit 2 ;; *) exit 1 ;; esac; }
-dry=no; check=no; from=""; T=""
+dry=no; check=no; from=""; T=""; remote=no
 while [ $# -gt 0 ]; do
   case "$1" in
-    --dry-run) dry=yes ;; --check) check=yes ;;
+    --dry-run) dry=yes ;; --check) check=yes ;; --remote) remote=yes ;;
     --from) shift; from="$1" ;;
     -*) out USAGE "repair [--dry-run] [--from <package-dir>] [dir] (unknown: $1)" ;;
     *) T="$1" ;;
@@ -67,7 +67,32 @@ scan() {
     for h in $(hooks_of "$SRC/.codex/hooks.json"); do hooks_of "$T/.codex/hooks.json" | grep -qx "$h" || echo "U|hook not wired in .codex/hooks.json: $h"; done
   fi
 }
-before=$(scan)
+# --remote: ask GitHub (through gh) whether the default branch is protected. Hooks do not run in every session
+# (a cloud thread may not load them), so the branch rule is what holds there. Lines "U|..." need you, "N|..." are notes.
+remote_scan() {
+  command -v gh >/dev/null 2>&1 || { echo "N|GitHub not checked: gh is not installed"; return; }
+  slug=$(git -C "$T" remote get-url origin 2>/dev/null | sed -n 's#^.*github\.com[:/]\([^/]*/[^/]*\)$#\1#p' | sed 's/\.git$//')
+  [ -n "$slug" ] || { echo "N|GitHub not checked: origin is not a GitHub repository"; return; }
+  def=$(gh api "repos/$slug" --jq .default_branch 2>/dev/null); [ -n "$def" ] || { echo "N|GitHub not checked: gh could not read $slug (sign in with gh auth login)"; return; }
+  rules=$(gh api "repos/$slug/rules/branches/$def" --jq '[.[].type] | join(",")' 2>/dev/null)
+  if [ -z "$rules" ]; then
+    if [ "$(gh api "repos/$slug/branches/$def" --jq .protected 2>/dev/null)" = true ]; then echo "N|$def has classic branch protection; its settings were not inspected"
+    else echo "U|$def on GitHub has no protection: add a rule that requires a pull request and the ci 'commit' check (Settings > Rules), or agents can push straight to it where the hooks do not run"; fi
+    return
+  fi
+  case ",$rules," in *,pull_request,*) ;; *) echo "U|$def on GitHub does not require a pull request (Settings > Rules)" ;; esac
+  req=$(gh api "repos/$slug/rules/branches/$def" --jq '[.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context] | join(",")' 2>/dev/null)
+  case ",$req," in *,commit,*) ;; *) echo "U|$def on GitHub does not require the ci 'commit' check, so a pull request can merge with failing checks (Settings > Rules)" ;; esac
+}
+REMOTE_U=""
+if [ $remote = yes ]; then
+  r=$(remote_scan)
+  printf '%s\n' "$r" | sed -n 's/^N|/note    /p' | while IFS= read -r l; do say "$l"; done
+  REMOTE_U=$(printf '%s\n' "$r" | grep '^U|')
+fi
+scan_local() { scan; }
+scan_all() { scan_local; [ -n "$REMOTE_U" ] && printf '%s\n' "$REMOTE_U"; }
+before=$(scan_all)
 if [ $check = yes ]; then
   [ -z "$before" ] && out HEALTHY
   out PROBLEMS "$(printf '%s\n' "$before" | wc -l | tr -d ' ') $(printf '%s' "$before" | cut -d'|' -f2 | tr '\n' ';')"
@@ -91,7 +116,7 @@ if printf '%s\n' "$before" | grep -q 'not wired in the Claude settings' && [ -n 
   s=$(wired_in claude | head -n1); sm="$SRC/.claude/settings.json"
   [ -f "$s" ] && [ -f "$sm" ] && cp "$sm" "$s.new" && echo "kept    ${s#$T/}.new has the package's settings; merge the missing hooks by hand, then delete it"
 fi
-after=$(scan)
+after=$(scan_all)
 printf '%s\n' "$before" | grep '^F|' | while IFS= read -r l; do printf '%s\n' "$after" | grep -qxF -- "$l" || echo "fixed   ${l#F|}"; done
 rest=$(printf '%s\n' "$after" | grep -c '^')
 [ -z "$after" ] && out OK_REPAIRED "$n"

@@ -38,7 +38,7 @@ jobs:
 
   platform:                    # stage 2: required to merge
     needs: commit
-    if: github.event_name != 'schedule'
+    if: github.event_name != 'schedule'   # only the nightly run skips it; on a pull request it always runs
     strategy:
       fail-fast: false
       matrix:
@@ -53,8 +53,8 @@ jobs:
           name: platform-logs-${{ matrix.os }}
           path: .agents/work/logs/
 
-  acceptance:                  # stage 3: main and nightly; a failure blocks release
-    if: github.event_name != 'pull_request'
+  acceptance:                  # stage 3: every pull request, main and nightly; a failure blocks release
+    # No `if:` here. GitHub counts a skipped job as passed, so a required job behind a condition protects nothing.
     needs: commit
     runs-on: ubuntu-latest
     steps:

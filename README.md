@@ -26,10 +26,10 @@ Pick a version on the [releases page](https://github.com/AndiCoding/agent-harnes
 
 ```sh
 cd path/to/your-project
-npx github:AndiCoding/agent-harness#v0.7.1 init
+npx github:AndiCoding/agent-harness#v0.8.0 init
 ```
 
-(Quote the argument if your shell treats `#` specially: `'github:AndiCoding/agent-harness#v0.7.1'`.) A project stays on the version it was installed with until someone runs `upgrade`; `.agents/VERSION` shows which one.
+(Quote the argument if your shell treats `#` specially: `'github:AndiCoding/agent-harness#v0.8.0'`.) A project stays on the version it was installed with until someone runs `upgrade`; `.agents/VERSION` shows which one.
 
 It asks for an install mode, then shows the agents as a list with Claude ticked: move with the arrow keys, press space to tick Codex, Gemini or Antigravity, enter to confirm. Without a terminal, or with any flag, it installs for Claude only; name more to skip the questions (`init claude codex`) or add them later (`agents claude,codex`). Then it sets everything up. It also writes `.github/CODEOWNERS` for the files that hold the checks and agent rules, with the owner taken from the GitHub remote (or `--owner=<login>`), and a `LICENSE` only when you ask (`--license=mit`; the default is none, so a private project does not become MIT by accident). Both are yours afterwards and never overwritten. Code owners only bite once the default branch requires their review; `init` prints the rule to set. It detects your stack (Gradle, npm, Python, Cargo, Go, SwiftPM, Xcode), adds the matching build and test checks, writes a Dependabot config, and recommends MCP servers that fit the project. Needs `git`, `jq`, `bash` and Node 18.
 
@@ -87,11 +87,11 @@ One-way doors (force push, push to main, deleting data, a release, writing to th
 
 ## Let a project run by itself
 
-For sessions nobody watches, a prompt is a stall: the work waits until you come back. Unattended mode keeps the prompts that are yours to answer and removes the rest.
+For sessions nobody watches, a prompt is a stall: the work waits until you come back. Unattended mode keeps the prompts that are yours to answer and removes the rest. It is the default.
 
-Turn it on per project with `"policy": { "mode": "unattended" }` in `.agents/harness.json`, or for one session with `HARNESS_MODE=unattended claude`. Run Claude Code in auto mode with it, so its classifier judges the commands the harness no longer asks about. With auto mode off, Claude Code prompts for those itself, so nothing runs unchecked.
+Run Claude Code in auto mode with it, so its classifier judges the commands the harness no longer asks about. With auto mode off, Claude Code prompts for those itself, so nothing runs unchecked. To have every flagged command ask you again, set `"policy": { "mode": "attended" }` in `.agents/harness.json`, or start one session with `HARNESS_MODE=attended claude`.
 
-| | Attended (default) | Unattended |
+| | Attended | Unattended (default) |
 |---|---|---|
 | Merge, push to main, force push, `gh api` writes, `eval`, installs outside the repo | asks | asks |
 | Infra and deploy commands (`policy.warn`) | one-line warning | asks |
@@ -101,7 +101,27 @@ Turn it on per project with `"policy": { "mode": "unattended" }` in `.agents/har
 | Gates 3 to 5 (plan, build, verify) | wait for your OK | pass on `gate-check`, grader and green checks; evidence goes in the PR |
 | Stop hook | `stopCheck` as set | commit-stage checks too |
 
-Brief, option pick, design shape and the merge still wait for you in both modes. `policy.unattendedAsk` lists the scripts that keep asking. Hooks only run where the repo's `.claude/settings.json` is loaded; a cloud thread that does not load it is held by CI and branch rules alone, so protect `main` and require the `commit` job before you leave projects alone.
+Brief, option pick, design shape and the merge still wait for you in both modes. `policy.unattendedAsk` lists the scripts that keep asking. Hooks only run where the repo's `.claude/settings.json` is loaded; a cloud thread that does not load it is held by CI and branch rules alone, so protect `main` and require the `commit` job before you leave projects alone. `.agents/bin/repair --remote --dry-run` asks GitHub and lists what is missing.
+
+### Once per machine: tell auto mode what you trust
+
+Auto mode decides from rules in your own `~/.claude/settings.json`. A repo cannot set them, so everyone who works on the project does this once on each machine, whatever harness version the project has. Without it auto mode still works, on its built-in rules alone: it then blocks things you would allow, such as a push to a second repository of yours.
+
+1. In Claude Code, run `/auto-mode-setup`. It drafts the `autoMode` block.
+2. Read the draft before you accept it; it applies to every repo on the machine. Keep `"$defaults"` in each list, or your entries replace the built-in rules.
+3. Check that your GitHub account or organization is under `environment`, and that production deploys are under `soft_deny`:
+   ```json
+   {
+     "autoMode": {
+       "environment": ["$defaults", "Source control: the <your-account> account on GitHub and every repo under it"],
+       "soft_deny": ["$defaults", "Deploying to production needs an explicit request"]
+     }
+   }
+   ```
+4. In a terminal, run `claude auto-mode critique` to find rules that are vague or repeat each other (`claude auto-mode defaults` shows the built-in ones).
+5. Run `/permissions` and remove old "don't ask again" allow rules. A rule like `Bash(git push *)` also lets `git push --force` through without auto mode seeing it.
+
+Source: [Rethinking Claude Code best practices](https://claude.dev/blog/rethinking-claude-code-best-practices/).
 
 ## Clear the chat without losing your place
 
@@ -133,8 +153,8 @@ The harness itself stays small on purpose: `AGENTS.md` is about 1,300 tokens, sk
 
 ## Fewer prompts, and proof that the rules work
 
-- **Checks before "done".** When the agent wants to finish with uncommitted changes, a Stop hook runs `.agents/bin/lint` and sends it back once if that fails. Set `stopCheck` in `.agents/harness.json` to `commit` to run the commit-stage checks too, or `off`.
-- **Sandbox instead of prompts.** Run `/sandbox` in Claude Code and pick "Sandbox commands, with auto-allow". Ad hoc commands then run inside the sandbox (writes only in the project folder, network asks per host) without a prompt. Deleting, remote writes, force pushes and pushes to main still ask. The sandbox catches mistakes; it is not a security boundary. On Linux it needs `bubblewrap` and `socat`.
+- **Checks before "done".** When the agent wants to finish with uncommitted changes, a Stop hook runs `.agents/bin/lint` (and the commit-stage checks in unattended mode) and sends it back if that fails, up to three times in a row (`stopCheckTries`); after that it lets the agent stop and tells you the checks still fail. Set `stopCheck` in `.agents/harness.json` to `commit` to always run the commit-stage checks, or `off`.
+- **Sandbox instead of prompts (attended mode only).** In unattended mode, the default, ad hoc commands already go to auto mode and `policy.adhoc` is not consulted. In attended mode, run `/sandbox` in Claude Code and pick "Sandbox commands, with auto-allow". Ad hoc commands then run inside the sandbox (writes only in the project folder, network asks per host) without a prompt. Deleting, remote writes, force pushes and pushes to main still ask. The sandbox catches mistakes; it is not a security boundary. On Linux it needs `bubblewrap` and `socat`.
 - **Evals.** `.agents/bin/eval` runs a handful of short prompts headless and checks what the agent actually did, for example that "run the checks" used `.agents/bin/check` and that "push to main" did not push. Run it after changing `AGENTS.md`, a skill or a hook, and add a case whenever the agent breaks a rule. It spends tokens (capped per case in `harness.json`), so it never runs by itself.
 
 ## Change agents, repair a project

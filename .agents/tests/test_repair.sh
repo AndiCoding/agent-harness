@@ -8,6 +8,33 @@ r() { .agents/bin/repair $FROM "$@" 2>&1; }
 last() { printf '%s\n' "$1" | tail -n1 | cut -d' ' -f2; }
 check "healthy" "OK_HEALTHY" "$(last "$(r --dry-run)")"
 check "session start silent" "no" "$(hook session-context.sh '{"source":"startup"}' | grep -q 'Protection may be off' && echo yes || echo no)"
+# --remote asks GitHub (a fake gh here) whether the default branch is protected; without it nothing is asked.
+mkdir -p "$T/fakebin"; cat > "$T/fakebin/gh" <<'EOF'
+#!/usr/bin/env bash
+case "$2" in
+  repos/o/r) j='{"default_branch":"main"}' ;;
+  repos/o/r/rules/branches/main) j=$(cat "$FAKE_RULES") ;;
+  repos/o/r/branches/main) j="{\"protected\":${FAKE_PROT:-false}}" ;;
+  *) exit 1 ;;
+esac
+printf '%s' "$j" | jq -r "$4"
+EOF
+chmod +x "$T/fakebin/gh"; export FAKE_RULES="$T/rules.json"; echo '[]' > "$FAKE_RULES"
+g() { PATH="$T/fakebin:$PATH" r --remote "$@"; }
+contains "no origin: a note, not a problem" "GitHub not checked: origin is not a GitHub repository" "$(g --dry-run)"
+check "no origin: still healthy" "OK_HEALTHY" "$(last "$(g --dry-run)")"
+git remote add origin https://github.com/o/r.git
+out=$(g --dry-run); contains "unprotected main is found" "main on GitHub has no protection" "$out"; check "unprotected: counted" "OK_DRY_RUN" "$(last "$out")"
+check "unprotected: repair cannot fix it" "PROBLEMS" "$(last "$(g)")"
+check "not asked without --remote" "OK_HEALTHY" "$(last "$(r --dry-run)")"
+contains "classic protection is a note" "classic branch protection" "$(FAKE_PROT=true g --dry-run)"
+echo '[{"type":"deletion"},{"type":"pull_request"}]' > "$FAKE_RULES"
+contains "missing required check" "does not require the ci 'commit' check" "$(g --dry-run)"
+echo '[{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"commit"}]}}]' > "$FAKE_RULES"
+contains "missing pull request rule" "does not require a pull request" "$(g --dry-run)"
+echo '[{"type":"pull_request"},{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"commit"},{"context":"pr-title"}]}}]' > "$FAKE_RULES"
+check "protected main is healthy" "OK_HEALTHY" "$(last "$(g --dry-run)")"
+git remote remove origin
 # each state: break, dry run finds it and changes nothing, repair fixes it, second run clean
 state() { # name break-cmd restored-test
   eval "$2"

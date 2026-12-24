@@ -13,7 +13,7 @@ The full gates are for a new screen or flow, a new interface, or work that spans
 | 2 Cheap artifact | UI: `design` skill (brief + mockup, ui-critic review); else interface stubs | user accepts the shape |
 | 3 Plan | `.agents/work/scratch/<ISSUE>/plan.md` from `.agents/templates/plan.md`: small tasks, each with files at `path:line`, the change as a snippet, test steps, verify command, agent; the handoff lists the steps | `gate-check 3` OK + user approves scope and order |
 | 4 Build | code in a worktree (`.agents/bin/git-task start <branch>`), handoff updated per task | all tasks done, `gate-check 4` OK |
-| 5 Verify | evidence: command output, screenshots; code review of the diff (`/code-review` in Claude Code, else `grader` on `git diff main...`) saved to `.agents/work/scratch/<ISSUE>/code-review.md` | grader (and ui-critic for UI) find nothing blocking + user OKs the review findings |
+| 5 Verify | evidence: command output, screenshots; code review of the diff (`/code-review` in Claude Code, else `grader` on `git diff main...`) saved to `.agents/work/scratch/<ISSUE>/code-review.md`; the reviewer follows `REVIEW.md` (what blocks, evidence per finding, two rounds at most) | grader (and ui-critic for UI) find nothing blocking + user OKs the review findings |
 | 6 Ship | PR (Conventional Commit title), board update proposal | merged; each correction turned into a test or check |
 
 Steps:
@@ -22,7 +22,7 @@ Steps:
 3. List the files the user should review before the OK, as paths: the gate's output file (brief, plan, handoff, review) and, from gate 4 on, the changed files (`git diff --stat main...`), most important first. Start the message with the layout in `.agents/templates/stop.md` (`NEEDS YOU:` the OK for this gate, `REVIEW:` those paths, `RESULT:` one line), then ask for the OK. Do not start the next gate's expensive work before it.
 4. On OK: /handoff, then suggest /clear. The next gate starts from the file, not the chat. A workstream lead restarts fresh at each gate from its plan file; workers have no Agent tool.
 
-Unattended (`policy.mode` in `.agents/harness.json` or `HARNESS_MODE=unattended`; the session start says so): nobody is there to give the OK, and waiting stalls the work. Gates 0–2 and the merge still wait for the user, because they depend on what the user wants. Gates 3–5 pass without asking when `gate-check <gate>` is OK and, at gate 5, grader and the code review find nothing blocking. Put the evidence and the files to review in the PR body instead of the chat, and carry on. Anything blocking, or a choice that changes scope, stops and asks as usual.
+Unattended (the default; `policy.mode` in `.agents/harness.json` or `HARNESS_MODE`; the session start says so when it applies): nobody is there to give the OK, and waiting stalls the work. Gates 0–2 and the merge still wait for the user, because they depend on what the user wants. Gates 3–5 pass without asking when `gate-check <gate>` is OK and, at gate 5, grader and the code review find nothing blocking. Put the evidence and the files to review in the PR body instead of the chat, and carry on. Anything blocking, or a choice that changes scope, stops and asks as usual.
 
 Scan cheap, reason expensive: `scout` (haiku) collects findings with file:line into `.agents/work/scratch/<issue>/`; `architect` or `grader` (opus) judges; the lead gets a summary.
 Superpowers skills fit the gates: brainstorming (0–1), writing-plans (3), subagent-driven-development and TDD (4), verification-before-completion (5), systematic-debugging for bugs.

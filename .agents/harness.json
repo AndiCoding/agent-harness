@@ -129,8 +129,8 @@
       "detect --apply",
       "eval"
     ],
-    "mode": "attended",
-    "_comment_mode": "mode: attended (default) = every flagged command asks you. unattended = for sessions nobody watches (run Claude Code in auto mode): only your decisions still ask (merge, push to main, force push, GitHub writes with gh api, infra/deploy commands from warn, the scripts in unattendedAsk); what cannot be undone is denied with a reason (reset --hard, clean -f, checkout or restore of files, stash drop, branch -D, sudo, deleting or writing outside the repo), so the agent takes another route; everything else is left to Claude Code's own check (auto mode's classifier, or its prompt when auto mode is off). The Stop hook also runs the commit-stage checks. HARNESS_MODE=unattended (or attended) in the environment wins for one session.",
+    "mode": "unattended",
+    "_comment_mode": "mode: unattended (the default, also when this key is missing) = made for Claude Code's auto mode and sessions nobody watches: only your decisions still ask (merge, push to main, force push, GitHub writes with gh api, infra/deploy commands from warn, the scripts in unattendedAsk); what cannot be undone is denied with a reason (reset --hard, clean -f, checkout or restore of files, stash drop, branch -D, sudo, deleting or writing outside the repo), so the agent takes another route; everything else is left to Claude Code's own check (auto mode's classifier, or its prompt when auto mode is off). The Stop hook also runs the commit-stage checks. attended = every flagged command asks you, and gates 3 to 5 wait for your OK. HARNESS_MODE=attended (or unattended) in the environment wins for one session.",
     "unattendedAsk": [
       "git-task merge",
       "harness-install",
@@ -141,7 +141,8 @@
     "_comment_autoAllow": "autoAllow: clean (default) = commands that pass every check above, and file work confined to .agents/work/ or .agents/bin/playground/, run without a prompt. off = they fall through to Claude Code's own prompt."
   },
   "stopCheck": "lint",
-  "_comment_stopCheck": "stop-check.sh, when the agent wants to finish with uncommitted changes: lint = run .agents/bin/lint (with the checks of stage lint), commit = also .agents/bin/check --stage commit, off = nothing. A failure sends the agent back once with the failing lines.",
+  "_comment_stopCheck": "stop-check.sh, when the agent wants to finish with uncommitted changes: lint = run .agents/bin/lint (with the checks of stage lint), commit = also .agents/bin/check --stage commit, off = nothing. A failure sends the agent back with the failing lines, up to stopCheckTries times in a row (default 3); then it may stop and you are told. Unattended mode always runs the commit stage.",
+  "stopCheckTries": 3,
   "eval": {
     "_comment": ".agents/bin/eval: turns and spend allowed per case (claude -p --max-turns / --max-budget-usd). Cases are in .agents/evals/cases.json.",
     "maxTurns": 8,
@@ -149,6 +150,8 @@
   },
   "nudgeAfter": 0,
   "repeatAfter": 3,
+  "skipMarkers": ["@Ignore", "@Disabled", "XCTSkip", "it.skip(", "test.skip(", "describe.skip(", "xit(", "xdescribe(", "t.Skip(", "@pytest.mark.skip", "@unittest.skip", "#[ignore]"],
+  "_comment_skipMarkers": "lint fails when a line added on this branch (outside .agents/, docs/ and Markdown) contains one of these: a failing test is fixed or filed, never skipped. A skip that is right carries 'skip-ok: <reason>' on the same line. [] turns the check off.",
   "agentsMdMaxLines": 150,
   "workMaxFiles": 6,
   "formatters": {
