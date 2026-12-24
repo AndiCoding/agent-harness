@@ -13,7 +13,7 @@ The full gates are for a new screen or flow, a new interface, or work that spans
 | 2 Cheap artifact | UI: `design` skill (brief + mockup, ui-critic review); else interface stubs | user accepts the shape |
 | 3 Plan | `.agents/work/scratch/<ISSUE>/plan.md` from `.agents/templates/plan.md`: small tasks, each with files at `path:line`, the change as a snippet, test steps, verify command, agent; the handoff lists the steps | `gate-check 3` OK + user approves scope and order |
 | 4 Build | code in a worktree (`.agents/bin/git-task start <branch>`), handoff updated per task | all tasks done, `gate-check 4` OK |
-| 5 Verify | evidence: command output, screenshots; code review of the diff (`/code-review` in Claude Code, else `grader` on `git diff main...`) saved to `.agents/work/scratch/<ISSUE>/code-review.md` | grader (and ui-critic for UI) find nothing blocking + user OKs the review findings |
+| 5 Verify | evidence: command output, screenshots; code review of the diff (`/code-review` in Claude Code, else `grader` on `git diff main...`) saved to `.agents/work/scratch/<ISSUE>/code-review.md`; the reviewer follows `REVIEW.md` (what blocks, evidence per finding, two rounds at most) | grader (and ui-critic for UI) find nothing blocking + user OKs the review findings |
 | 6 Ship | PR (Conventional Commit title), board update proposal | merged; each correction turned into a test or check |
 
 Steps:

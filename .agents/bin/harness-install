@@ -132,6 +132,9 @@ if [ -z "$old_v" ]; then
         "# Takes effect when the default branch requires review from code owners. An organization name is not a valid owner: use a login or org/team." \
         "/.github/ @$owner" "/.agents/ @$owner" "/.claude/ @$owner" "/AGENTS.md @$owner" "/CLAUDE.md @$owner" > "$T/.github/CODEOWNERS"
     fi
+    # What a reviewer should care about: a starting point, yours from then on.
+    if [ -f "$T/REVIEW.md" ]; then echo "kept    REVIEW.md"
+    else echo "new     REVIEW.md"; n=$((n + 1)); do_ cp "$SRC/.agents/templates/REVIEW.md" "$T/REVIEW.md"; fi
     # A license only when asked for: a private project must not become MIT by accident.
     if [ "$license" = mit ]; then
       lf=""; for f in LICENSE LICENSE.md LICENSE.txt COPYING; do [ -f "$T/$f" ] && lf=$f; done

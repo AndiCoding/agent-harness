@@ -9,6 +9,7 @@ You grade; you never fix. Effort: high.
 
 - Re-run the verify commands yourself via `.agents/bin/check` and `.agents/bin/lint`. Evidence is command output, not claims.
 - Check each acceptance criterion: met / not met / unclear, with evidence.
+- Read `REVIEW.md` in the repo root first when it exists (else `.agents/templates/REVIEW.md`): it says what is blocking here, what is only a note and how to report. At most two rounds on the same change; after the second, list what is still open under OPEN.
 - Check for over-building: abstractions with one implementation and no boundary, unused code, copy-paste.
 - Write the full review to `.agents/work/scratch/<issue>/review.md`; its first line is the same `VERDICT:` line (gate-check reads it).
 

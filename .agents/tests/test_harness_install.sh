@@ -12,7 +12,7 @@ check "install" "OK_INSTALLED" "$("$I" "$T/tgt" | tail -n1 | cut -d' ' -f2)"
 for f in README.md LICENSE CONTRIBUTING.md package.json bin docs/guide.md .github/CODEOWNERS .git/info/exclude.bak; do
   [ -e "$T/tgt/$f" ] && { echo "  template-only file installed: $f"; FAILS=$((FAILS + 1)); }
 done
-extra=$(cd "$T/tgt" && find . -path ./.git -prune -o \( -type f -o -type l \) -print | sed 's#^\./##' | grep -vE '^(AGENTS\.md|CLAUDE\.md|\.gitignore|\.claude/(settings\.json|skills|agents)|\.gemini/settings\.json|\.codex/hooks\.json|\.agents/.*|\.github/(workflows/.*|dependabot\.yml)|docs/decisions/.*)$')
+extra=$(cd "$T/tgt" && find . -path ./.git -prune -o \( -type f -o -type l \) -print | sed 's#^\./##' | grep -vE '^(AGENTS\.md|CLAUDE\.md|\.gitignore|\.claude/(settings\.json|skills|agents)|\.gemini/settings\.json|\.codex/hooks\.json|REVIEW\.md|\.agents/.*|\.github/(workflows/.*|dependabot\.yml)|docs/decisions/.*)$')
 check "only harness files" "" "$extra"
 check "dependabot generated" "yes" "$(grep -q 'package-ecosystem: github-actions' "$T/tgt/.github/dependabot.yml" && echo yes)"
 mkdir -p "$T/st" && git -C "$T/st" init -q && echo '{"scripts":{"test":"jest"}}' > "$T/st/package.json" && touch "$T/st/go.mod"
@@ -42,6 +42,12 @@ contains "codeowners from --owner" "/.github/ @someone" "$(cat "$T/co3/.github/C
 check "unknown license" "USAGE" "$("$I" "$T/co3" --license=gpl | tail -n1 | cut -d' ' -f2)"
 mkdir -p "$T/co4" && git -C "$T/co4" init -q && git -C "$T/co4" remote add origin https://github.com/some-owner/proj && "$I" "$T/co4" --mode=ignore --no-setup >/dev/null
 check "ignore mode writes no CODEOWNERS" "" "$([ -f "$T/co4/.github/CODEOWNERS" ] && echo yes)"
+# REVIEW.md: a starting point in the repo root; an existing one is kept; grader and gate-review point to it.
+contains "REVIEW.md installed" "## Blocking" "$(cat "$T/tgt/REVIEW.md")"
+mkdir -p "$T/rv" && git -C "$T/rv" init -q && echo "my rules" > "$T/rv/REVIEW.md" && "$I" "$T/rv" --no-setup >/dev/null
+check "own REVIEW.md kept" "my rules" "$(cat "$T/rv/REVIEW.md")"
+check "ignore mode writes no REVIEW.md" "" "$([ -f "$T/co4/REVIEW.md" ] && echo yes)"
+for f in .agents/agents/grader.md .agents/skills/gate-review/SKILL.md; do contains "$f points to REVIEW.md" "REVIEW.md" "$(cat "$SRC/$f")"; done
 # A first install is for Claude only; the other agents come with --agents.
 check "default agents" "claude" "$(cat "$T/tgt/.agents/CLIENTS")"
 for c in $(avail_clients); do
