@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.0
 
 ### May change how you work
 - **Skipping the git hooks is blocked.** `git commit --no-verify` (or `-n`), `git push --no-verify` and pointing `core.hooksPath` away from `.agents/githooks` are denied in every mode, with a reason. Hard rule 8 said this in prose only.
