@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.1
+
+### Fixed
+- **`upgrade` keeps the skills, subagents and templates you edited.** They used to be overwritten without a word. Now a file under `.agents/skills/`, `agents/`, `templates/` or `rules/` is replaced only if you never changed it. If you did, yours stays, and the harness version is saved beside it as `<file>.new`, only when it changed since your last upgrade. This also works on the first upgrade from 0.6.0 or later. The installer records what it installed in `.agents/BASELINE`: commit that file with the upgrade. Edited scripts, hooks and tests are still overwritten.
+- **`selftest` passes in projects with their own setup.** Two tests failed in a project with `.github/rulesets/` or with a board named in `.agents/board.md`, and one with `.new` files left to merge.
+
+### Faster
+- **`selftest` takes about a third less time** (59 s to 38 s on four cores), with the same cases: the two slowest tests run their independent cases side by side.
+- **`upgrade` compares files in one step** instead of one process per file (about 390 ms to 135 ms when nothing changed).
+
 ## 0.8.0
 
 ### May change how you work
