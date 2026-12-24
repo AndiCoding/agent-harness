@@ -36,7 +36,7 @@ Pick the lane by size and say which one you take.
 - Designs live in the repo, never only as an artifact: read `docs/design/README.md` before UI work (skill `design`).
 
 ## Delegation
-- Delegate what would flood this context: wide searches, logs, big MCP lookups, files over ~200 lines, and review by a context that has not seen your reasoning. Handing the same task to an agent does not improve it; it only costs more. Hooks warn at 40 KB of direct tool output and stop at 80 KB.
+- Delegate what would flood this context: wide searches, logs, big MCP lookups, files over ~400 lines, and review by a context that has not seen your reasoning. Handing the same task to an agent does not improve it; it only costs more. Hooks warn at 40 KB of direct tool output and stop at 80 KB.
 - Use the agents in `.agents/agents/` (each sets its model: haiku to look up, sonnet to code, opus to judge); a general subagent must name a model. This is standing permission to start them.
 - One task per agent, with a full brief: goal, files it owns, files it may only read, verify command, what to report (`.agents/templates/report.md`).
 

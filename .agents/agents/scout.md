@@ -1,6 +1,6 @@
 ---
 name: scout
-description: Cheap read-only lookups. Finds files, symbols, usages, reuse candidates and collates tool output into a findings file with file:line. Use before the lead reads anything over ~200 lines.
+description: Cheap read-only lookups. Finds files, symbols, usages, reuse candidates and collates tool output into a findings file with file:line. Use before the lead reads anything over ~400 lines.
 model: haiku
 effort: low
 disallowedTools: Edit, Write, MultiEdit, NotebookEdit, Agent
