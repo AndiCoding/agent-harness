@@ -68,15 +68,22 @@ do_() { [ $dry = no ] && "$@"; return 0; }
 n=0; newc=0; created_root=""
 # .github/ and docs/ also hold files of the project itself (rulesets, own workflows, decisions), so harness files there are named one by one.
 files=$(cd "$SRC" && { ls AGENTS.md CLAUDE.md .claude/settings.json .gemini/settings.json .codex/hooks.json 2>/dev/null; ls .github/workflows/ci.yml .github/workflows/release.yml docs/decisions/0000-template.md 2>/dev/null; find .agents -type f ! -path '.agents/work/*' ! -name '*.new' ! -name '.DS_Store' ! -path .agents/MODE ! -path .agents/CLIENTS ! -path .agents/BASELINE ! -path .agents/released.txt; } | sort -u)
+# Files that already match, found with one checksum run per side instead of a cmp per file. Anything not listed here is compared below.
+have=$(for f in $files; do [ -f "$T/$f" ] && echo "$f"; done)
+sums() { (cd "$1" && printf '%s\n' "$have" | git hash-object --no-filters --stdin-paths 2>/dev/null); }
+NL='
+'
+same="$NL"; [ -n "$have" ] && same="$NL$(paste -d' ' <(sums "$SRC") <(sums "$T") <(printf '%s\n' "$have") | awk 'NF == 3 && $1 == $2 { print $3 }')$NL"
 for f in $files; do
   d="$f"
-  s=$(shim_of "$f"); [ -n "$s" ] && ! uses "$s" && continue
+  case "$f" in .agents/*) s="" ;; *) s=$(shim_of "$f") ;; esac; [ -n "$s" ] && ! uses "$s" && continue
   if [ "$mode" = ignore ]; then
     case "$f" in .github/*|docs/*) continue ;; esac
     # Hooks go in settings.local.json, unless the committed settings.json already is the harness one.
     if [ "$f" = .claude/settings.json ]; then cmp -s "$SRC/$f" "$T/$f" && continue; d=.claude/settings.local.json; fi
   fi
   dst="$T/$d"
+  [ "$d" = "$f" ] && case "$same" in *"$NL$f$NL"*) continue ;; esac
   [ $repair = yes ] && [ -e "$dst" ] && continue   # repair only restores what is missing
   if [ -f "$dst" ] && cmp -s "$SRC/$f" "$dst"; then continue; fi
   mine=no
@@ -92,7 +99,7 @@ for f in $files; do
   else
     if [ -f "$dst" ]; then echo "updated $d"; upd=$((upd + 1)); else echo "new     $d"; added=$((added + 1)); case "$d" in */*) ;; *) created_root="$created_root $d" ;; esac
       case "$d" in .gemini/settings.json|.codex/hooks.json) created_root="$created_root $d" ;; esac; [ "$d" = .claude/settings.local.json ] && created_root="$created_root $d"; fi
-    do_ mkdir -p "$(dirname "$dst")"; do_ cp -p "$SRC/$f" "$dst"
+    [ -d "${dst%/*}" ] || do_ mkdir -p "${dst%/*}"; do_ cp -p "$SRC/$f" "$dst"
   fi
   n=$((n + 1))
 done
