@@ -50,7 +50,8 @@ public_repo_paths() {
       /^@@ / { body = 1; split($0, a, " "); n = a[3]; sub(/^\+/, "", n); sub(/,.*/, "", n); n += 0; next }
       body && /^\+/ {
         s = substr($0, 2)
-        if (s !~ /public-ok:/ && s ~ /(^|[^A-Za-z0-9._~-])\/(Users|home)\/([^[:punct:][:space:]]|_)/) print f ":" n
+        # A slash may be JSON-escaped (\/), and the path may be glued to a compiler flag (-I/...).
+        if (s !~ /public-ok:/ && s ~ /(^|[^A-Za-z0-9._~\\-]|(^|[^A-Za-z0-9._~\/\\-])-([A-Za-z]|isystem|iquote|idirafter|iframework))\\*\/(Users|home)\\*\/([^[:punct:][:space:]]|_)/) print f ":" n
         n++
       }') || { echo "pre-commit: could not check the staged changes for home folder paths" >&2; return 1; }
   [ -n "$found" ] || return 0
