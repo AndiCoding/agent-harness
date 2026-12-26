@@ -112,6 +112,13 @@ if [ "$ui" = auto ]; then
     grep -rqsE 'import SwiftUI|import UIKit' --include='*.swift' . 2>/dev/null; } && ui=true
 fi
 if [ "$ui" = true ]; then
+  # A linked docs folder (here or in the main checkout) is someone's shared folder: no blank templates in it.
+  main=$(git worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')
+  for r in . "${main:-.}"; do
+    { [ -L "$r/docs" ] || [ -L "$r/docs/design" ]; } && { ui=linked; echo "kept    docs/design: docs is a link to a folder elsewhere, no templates added"; break; }
+  done
+fi
+if [ "$ui" = true ]; then
   made=""
   for t in README.md CLAUDE.md decisions.md; do
     [ -e "docs/design/$t" ] || { mkdir -p docs/design && cp ".agents/templates/design/$t" "docs/design/$t" && made="$made $t"; }

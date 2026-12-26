@@ -70,4 +70,16 @@ w4="$T/wt4"; git worktree add -q -b feat/q "$w4"; .agents/setup --links "$w4" >/
 check "docs linked" "$T/shared/design" "$(readlink "$w4/docs")"
 contains "dangling work said" "missing .agents/work" "$("$w4/.agents/setup" --quick 2>&1)"
 check "no folder in its place" "yes no" "$([ -L "$w4/.agents/work" ] && echo yes) $([ -e "$T/nowork" ] && echo yes || echo no)"
+# a linked docs or docs/design folder is never filled with blank templates
+cd "$T" && rm -rf "$T/repo" && mkrepo; rm -rf .claude
+printf '{"dependencies":{"react":"18"}}\n' > package.json; git add -A >/dev/null; git commit -q -m "chore: init"
+mkdir -p "$T/notes"; ln -s "$T/notes" docs; s >/dev/null
+check "linked docs left empty" "" "$(ls -A "$T/notes")"
+rm docs; mkdir docs; ln -s "$T/notes" docs/design; s >/dev/null
+check "linked design left empty" "" "$(ls -A "$T/notes")"
+rm docs/design; ln -s "$T/nodesign" docs/design; s >/dev/null
+check "dangling design link: nothing created" "no" "$([ -e "$T/nodesign" ] && echo yes || echo no)"
+rm docs/design; rmdir docs; ln -s "$T/notes" docs; w5="$T/wt5"; git worktree add -q -b feat/d "$w5"; mkdir "$w5/docs"; echo own > "$w5/docs/own.md"
+"$w5/.agents/setup" --quick >/dev/null 2>&1
+check "linked in main: not filled in the worktree" "no" "$([ -e "$w5/docs/design" ] && echo yes || echo no)"
 done_
