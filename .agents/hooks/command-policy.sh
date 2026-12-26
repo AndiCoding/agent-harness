@@ -39,6 +39,11 @@ case "$(printf '%s' "$cmd" | tr -d "\"'\\\\\n")" in
   *setup*--allow-notes-edits*|*--allow-notes-edits*setup*) note own "\`setup --allow-notes-edits\` lets Markdown edits in linked folders through without asking" ;;
 esac
 
+# Deleted handoffs cannot be brought back (they are gitignored): --apply asks in every mode, however work-gc is called.
+# Quotes and line continuations are dropped first; --apply must follow in the same command, so a dry run stays free.
+printf '%s\n' "$cmd" | tr -d "\"'" | sed -e ':a' -e '/\\$/{' -e 'N' -e 's/\\\n//' -e 'ba' -e '}' |
+  grep -Eq 'work-gc([^;&|]|>&)*--apply' && note own "\`work-gc --apply\` deletes leftover task files, which cannot be undone"
+
 starts() { # segment prefix -> 0 if segment is prefix or starts with "prefix "
   case "$1" in "$2"|"$2 "*) return 0 ;; esac; return 1
 }
@@ -176,8 +181,6 @@ while IFS= read -r seg; do
     if [ -n "$a" ] && [ "$mode" = unattended ]; then
       a=$(cfg '.policy.unattendedAsk // ["git-task merge","harness-install","install-statusline --apply","eval"] | .[]' | while IFS= read -r p; do starts "$rest" "$p" && { printf '%s' "$p"; break; }; done)
     fi
-    # Deleted handoffs cannot be brought back (they are gitignored): this asks in every mode, whatever harness.json lists.
-    printf '%s' "$rest" | grep -Eq "^work-gc[\"']?[[:space:]]+(.*[[:space:]])?[\"']?--apply" && a="work-gc --apply"
     if [ -n "$a" ]; then
       case "$a" in
         "git-task merge") w="merges the pull request on GitHub, which cannot be undone" ;;

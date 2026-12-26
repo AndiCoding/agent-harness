@@ -54,6 +54,14 @@ done; settle
 for c in '.agents/bin/git-task pr "feat: x"' '.agents/bin/git-task finish' '.agents/bin/work-gc' '.agents/bin/detect --apply' 'git status' 'git push -u origin feat/ABC-1-x' '.agents/bin/check harness'; do
   bg "unattended runs: $c" "allow" u "$c"
 done; settle
+# work-gc --apply asks however it is called; the dry run stays free
+for c in 'cd .agents/bin && ./work-gc --apply' '../.agents/bin/work-gc --apply' '$PWD/.agents/bin/work-gc --apply' 'bash .agents/bin/work-gc --apply' \
+         'cd .agents/bin; bash work-gc "--apply"' "bash -c '.agents/bin/work-gc --apply'" "$(printf '.agents/bin/work-gc \\\n  --apply')"; do
+  bg "unattended asks: $c" "ask" u "$c"; bg "attended asks: $c" "ask" d "$c"
+done; settle
+for c in '.agents/bin/work-gc' 'bash .agents/bin/work-gc 2>&1' '.agents/bin/work-gc && .agents/bin/detect --apply'; do
+  bg "dry run stays free: $c" "allow" u "$c"
+done; settle
 check "unattended keeps covered deny" "deny" "$(u './gradlew test')"
 check "unattended deny beats ask"    "deny" "$(u 'git push origin main && git reset --hard')"
 um() { HARNESS_MODE=unattended m_ "$1"; }
