@@ -31,6 +31,16 @@ rm AGENTS.md.new .claude/settings.json.new
 out=$(hook session-context.sh '{"source":"startup","session_id":"s1"}')
 case "$out" in *"Upgrade not finished"*) echo "  reminder did not go away"; FAILS=$((FAILS + 1)) ;; esac
 touch .agents/work/x.new; case "$(hook session-context.sh '{"source":"startup"}')" in *x.new*) echo "  work .new not ignored"; FAILS=$((FAILS + 1)) ;; esac
+# A health check that could not run (syntax error, missing file) is said in one line, not passed over.
+cp .agents/bin/repair ../repair.ok
+for broken in syntax missing; do
+  if [ $broken = missing ]; then rm .agents/bin/repair; else printf '#!/usr/bin/env bash\nif then\n' > .agents/bin/repair; fi
+  out=$(hook session-context.sh '{"source":"startup"}')
+  check "$broken repair: one line" "1" "$(printf '%s' "$out" | jq -r .hookSpecificOutput.additionalContext | grep -c 'could not run')"
+  contains "$broken repair: user sees it" "could not run" "$(printf '%s' "$out" | jq -r .systemMessage)"
+  cp ../repair.ok .agents/bin/repair; chmod +x .agents/bin/repair
+done
+case "$(hook session-context.sh '{"source":"startup"}')" in *"could not run"*) echo "  working repair called broken"; FAILS=$((FAILS + 1)) ;; esac
 check "session stamp saved" "yes" "$([ -s .agents/work/.sessions/s1 ] && echo yes)"
 # shared (linked) work folder: main's setup marker does not count for a new worktree
 export HARNESS_SETUP_NO_SELFTEST=1; mv .agents/work "$T/shared"; ln -s "$T/shared" .agents/work; cp .agents/gitignore .gitignore

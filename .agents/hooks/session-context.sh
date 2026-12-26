@@ -61,8 +61,15 @@ $line Offer to merge them (show the differences, the user decides each one)."
   user="$line"
 fi
 # Cheap local check (no network) of what silently disables protection: missing or unwired hooks, broken links, git hooks off.
-health=$("$ROOT/.agents/bin/repair" --check "$ROOT" 2>/dev/null | tail -n 1)
+checked=$("$ROOT/.agents/bin/repair" --check "$ROOT" 2>&1)
+health=$(printf '%s\n' "$checked" | grep '^STATUS:' | tail -n 1)
 case "$health" in
+  "") # no STATUS line: it did not run, which says nothing about the protection
+    line="[harness] The health check (.agents/bin/repair --check) could not run, so protection is unverified: $(printf '%s\n' "$checked" | tail -n 1)"
+    text="$text
+$line Tell the user in one line."
+    user="${user:+$user
+}$line" ;;
   "STATUS: PROBLEMS"*)
     line="[harness] Protection may be off: ${health#STATUS: PROBLEMS * }Run .agents/bin/repair --dry-run to see it, or npx github:AndiCoding/agent-harness#v$(cat "$ROOT/.agents/VERSION" 2>/dev/null) repair to fix it."
     text="$text
