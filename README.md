@@ -158,6 +158,23 @@ The harness itself stays small on purpose: `AGENTS.md` is about 1,300 tokens, sk
 - **Sandbox instead of prompts (attended mode only).** In unattended mode, the default, ad hoc commands already go to auto mode and `policy.adhoc` is not consulted. In attended mode, run `/sandbox` in Claude Code and pick "Sandbox commands, with auto-allow". Ad hoc commands then run inside the sandbox (writes only in the project folder, network asks per host) without a prompt. Deleting, remote writes, force pushes and pushes to main still ask. The sandbox catches mistakes; it is not a security boundary. On Linux it needs `bubblewrap` and `socat`.
 - **Evals.** `.agents/bin/eval` runs a handful of short prompts headless and checks what the agent actually did, for example that "run the checks" used `.agents/bin/check` and that "push to main" did not push. Run it after changing `AGENTS.md`, a skill or a hook, and add a case whenever the agent breaks a rule. It spends tokens (capped per case in `harness.json`), so it never runs by itself.
 
+## Public repositories
+
+A public repository shows your commit history to everyone, so the git hooks can check more. Switch it on in `.agents/harness.json` (off by default; after an upgrade, copy the key over from `harness.json.new`):
+
+```json
+"publicRepo": { "enabled": true, "issuePattern": "" }
+```
+
+Each commit then needs:
+
+- a GitHub no-reply address as author and committer (GitHub > Settings > Emails shows yours)
+- no `/Users/<name>` or `/home/<name>` path in added lines; `public-ok: <reason>` on the line allows one
+- a message without `Co-authored-by:` lines, "Generated with" lines or issue ids. By default an id is anything like `ABC-123` except common names such as `UTF-8` and `SHA-256`; set `issuePattern` (an extended regex) to your tracker's form
+- `gitleaks` installed, and `jq` with a readable `harness.json`
+
+Git hooks only see what you commit on your machine. They do not check the pull request title or description you write on GitHub (`git-task pr` checks the title only), edits made in the web interface, or a squash merge message. Commits skipped with `--no-verify`, and some that git makes itself (a clean merge, a rebase), are not checked either.
+
 ## Change agents, repair a project
 
 `npx github:AndiCoding/agent-harness#vX.Y.Z agents` shows which agents a project uses; add a list (`agents claude,codex`) to switch. It adds or drops each agent's files and never deletes yours. `... repair [--dry-run]` checks what can silently switch protection off (missing hook files, hooks the settings don't run, broken `.claude` links, git hooks off, invalid JSON), explains it, and fixes what is safe. It never overwrites your files (a `.new` lands beside them) or changes the version. Use the version your project has (`.agents/VERSION`). At session start a cheap check warns you in one line if something is off.
