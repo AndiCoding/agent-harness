@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.8.2
+
+### After you upgrade
+1. **Look at `.agents/work/current`.** It now decides the current issue before the branch name does. Delete it if it names an old task.
+2. **Add a `branch:` line to handoffs you want cleaned up later**, for example `branch: fix/ABC-12-login` under the title, with nothing else on the line. `work-gc` keeps every handoff without one.
+3. **Public repository?** Copy the `publicRepo` block from `.agents/harness.json.new` into `.agents/harness.json` and set `enabled` to `true`.
+4. **Notes folders that are links?** Setup prints the Markdown rules it can add. Run `.agents/setup --allow-notes-edits` yourself if you want them.
+5. Start a new session, so the new hooks load.
+
+Edited scripts, hooks and githooks are overwritten, as before. If you changed `.agents/githooks/pre-commit`, compare it first.
+
+### May change how you work
+- **`work-gc` only removes a handoff when its own `branch:` line names a branch that is gone.** It used to delete every handoff whose file name matched no branch, which was all of them when branches carry no issue id. When `.agents/work` is a link to a shared folder it removes nothing. `work-gc --apply` now asks in every mode, also unattended, because deleted handoffs cannot be brought back.
+- **`git-task finish` stops when a handoff exists only in the worktree**, or differs from the one in the main checkout (`HANDOFF_ONLY_IN_WORKTREE`). Copy it to the main checkout, or delete it if the task is closed, and run it again. Removing the worktree used to delete it silently.
+- **Files hidden in `.git/info/exclude` cannot be committed**, also not after `git add -f`. Files that are already tracked can still be changed and deleted.
+- **The commit hooks fail when `.agents/harness.json` is not valid JSON or `jq` is missing**, instead of skipping what they cannot read.
+- **A check that could not run says so.** The Stop hook and the session-start check used to stay silent when their script had an error. The Stop hook now sends the agent back (up to `stopCheckTries` times) and tells you that nothing is verified.
+- **On macOS, `lint` also parses every script in `.agents/` with bash 3.2.** A script of your own that needs a newer bash fails there.
+- **Read-only agents are judged on every word in an MCP tool's name.** `ListIssues` and `RetrieveEntities` are allowed; a name with a write word in it, such as `GetAndDelete`, is blocked.
+
+### New
+- **Checks for public repositories, off by default.** With `publicRepo.enabled` in `harness.json`, a commit needs a GitHub no-reply address and an installed `gitleaks`, may not add `/Users/<name>` or `/home/<name>` paths, and its message may not have co-author lines, "Generated with" lines or issue ids. See "Public repositories" in the README.
+- **Markdown edits in linked notes can stop asking, if you switch it on.** When `.agents/work`, `docs` or a folder in `docs/` links to a folder outside the project, Claude Code asks before every edit there. Setup, install and upgrade now print permission rules for exactly those folders and write nothing. `.agents/setup --allow-notes-edits` adds them to `.claude/settings.local.json` and keeps the rules you have. `AGENTS.md`, `CLAUDE.md`, `REVIEW.md`, skills, agents and rules in those folders still ask. An agent that runs the command is stopped for your OK in every mode. See "Notes in a linked folder" in the README.
+- **New worktrees get the main checkout's links.** When `.agents/work`, `docs` or a folder in `docs/` is an untracked link to a folder outside the project, `git-task start` and setup make the same link in the worktree. `.agents/setup --links <dir>` does it for a worktree you made by hand.
+
+### Fixed
+- **Scripts run on macOS's own bash 3.2.** `setup`, `lint` and `repair` did not parse there.
+- **Setup puts no blank templates in a linked `docs/design`.**
+- **Branches without an issue id are fine.** `chore/release-0-8-1` was read as issue "release-0".
+- **`git-task pr` works in a repository without the harness.** It refused every title.
+- **`check` says `LOG_FAILED` when it cannot write its log**, instead of reporting a failed check.
+- **`repair --check` exits 0 when it says HEALTHY**, and `repair` looks for hooks in the folder it repairs, not the one you stand in.
+- **Hooks work with very large texts on Linux.** Linux refuses an argument over 128 KB, so a failing check with one very long output line did not send the agent back, and a very large handoff could cost the session its start message.
+- **Pictures no longer count as text** in the reminder to delegate.
+- **The handoff reminder reacts to your own words only**, not to text in agent reports, notifications or pasted blocks.
+
 ## 0.8.1
 
 ### Fixed

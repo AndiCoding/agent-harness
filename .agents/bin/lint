@@ -8,8 +8,12 @@ cd "$ROOT" || exit 2
 n=0
 p() { echo "$1"; n=$((n + 1)); }
 scripts=$(for f in .agents/bin/* .agents/hooks/*.sh .agents/githooks/* .agents/tests/*.sh .agents/setup .agents/statusline.sh; do [ -f "$f" ] && echo "$f"; done | sort)
+# macOS runs /bin/bash 3.2, which cannot parse some things newer bash accepts. Parse with it too where there is one.
+b3=${BASH3:-/bin/bash}
+case "$("$b3" -c 'echo $BASH_VERSION' 2>/dev/null)" in 3.*) ;; *) b3="" ;; esac
 for f in $scripts; do
-  bash -n "$f" 2>/dev/null || p "syntax error: $f"
+  if ! bash -n "$f" 2>/dev/null; then p "syntax error: $f"
+  elif [ -n "$b3" ] && ! "$b3" -n "$f" 2>/dev/null; then p "syntax error under bash 3: $f"; fi
   [ -x "$f" ] || case "$f" in .agents/hooks/lib.sh|.agents/tests/lib.sh) ;; *) p "not executable: $f" ;; esac
 done
 for f in .agents/bin/*; do
@@ -48,7 +52,7 @@ max=$(jq -r '.agentsMdMaxLines // 150' .agents/harness.json 2>/dev/null)
 l=$(wc -l < AGENTS.md 2>/dev/null | tr -d ' ')
 [ "${l:-0}" -le "${max:-150}" ] || p "AGENTS.md has $l lines, budget $max"
 cl=$(cat .agents/CLIENTS 2>/dev/null); cl=${cl:-claude}
-for d in $(case ",$cl," in *,claude,*) echo skills agents ;; esac); do
+for d in $(case ",$cl," in (*,claude,*) echo skills agents ;; esac); do
   [ -e ".claude/$d" ] || p "missing .claude/$d (run .agents/setup)"
   if [ -f ".claude/$d/.harness-copy" ]; then diff -rq -x .harness-copy ".agents/$d" ".claude/$d" >/dev/null 2>&1 || p ".claude/$d is out of sync with .agents/$d (run .agents/setup)"; fi
 done
@@ -79,6 +83,10 @@ if [ -n "$base" ] && [ -n "$marks" ]; then
 fi
 out=$("$ROOT/.agents/bin/check" --stage lint); rc=$?
 printf '%s\n' "$out" | grep -v '^STATUS:' | grep -v '^$'
-[ $rc -eq 0 ] || p "a lint-stage check failed"
+st=$(printf '%s\n' "$out" | grep '^STATUS:' | tail -n 1)
+if [ -z "$st" ]; then p "the lint-stage checks could not run (no STATUS line, exit $rc)"
+elif [ $rc -ne 0 ]; then
+  case "$st" in "STATUS: FAILED"*) p "a lint-stage check failed" ;; *) p "the lint-stage checks could not run (${st#STATUS: })" ;; esac
+fi
 if [ $n -eq 0 ]; then echo "STATUS: OK"; exit 0; fi
 echo "STATUS: PROBLEMS $n"; exit 1

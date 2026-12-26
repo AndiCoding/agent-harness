@@ -8,6 +8,23 @@ contains "missing header" "missing '# usage:' header" "$(.agents/bin/lint)"
 rm .agents/bin/nohdr; mkdir -p .gemini; echo '{' > .gemini/settings.json
 contains "bad json" "invalid JSON: .gemini/settings.json" "$(.agents/bin/lint)"
 rm -f .gemini/settings.json
+# Where a bash 3 exists (macOS /bin/bash) every harness script must parse with it. A fake one covers Linux.
+cat > "$T/bash3" <<'EOF'
+#!/usr/bin/env bash
+[ "$1" = -c ] && { echo "${FAKE_VER:-3.2.57(1)-release}"; exit 0; }
+! grep -q '^# NOT3' "$2"
+EOF
+chmod +x "$T/bash3"
+printf '#!/usr/bin/env bash\n# NOT3\n' > .agents/tests/zz.sh; chmod +x .agents/tests/zz.sh
+contains "bash 3 parse error is found" "syntax error under bash 3: .agents/tests/zz.sh" "$(BASH3="$T/bash3" .agents/bin/lint)"
+check "a newer bash in that place is not asked" "STATUS: OK" "$(FAKE_VER=5.2.0 BASH3="$T/bash3" .agents/bin/lint | tail -n1)"
+check "no bash 3 at all is harmless" "STATUS: OK" "$(BASH3="$T/none" .agents/bin/lint | tail -n1)"
+case "$(/bin/bash -c 'echo $BASH_VERSION' 2>/dev/null)" in
+  3.*) printf '#!/usr/bin/env bash\nx=$(case a in a) echo ;; esac)\n' > .agents/tests/zz.sh
+    # reported as "under bash 3" only when the bash on PATH is newer
+    check "the real bash 3 is used by default" "1" "$(.agents/bin/lint | grep -c '^syntax error.*: \.agents/tests/zz\.sh')" ;;
+esac
+rm .agents/tests/zz.sh
 # With shellcheck (a fake one here) an error is reported every time, a clean file is not read again until it changes, and a crash is not a pass.
 mkdir -p "$T/sc"; cat > "$T/sc/shellcheck" <<'EOF'
 #!/usr/bin/env bash

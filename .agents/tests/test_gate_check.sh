@@ -55,4 +55,13 @@ contains "anchor link ok" "PASS link ABC-4/mockup.html in docs/design/README.md"
 printf 'png' > docs/design/ABC-4/mockup.png
 printf -- '- [brief](ABC-9/brief.md)\n' >> docs/design/decisions.md
 contains "decisions checked" "FAIL link ABC-9/brief.md in docs/design/decisions.md" "$(.agents/bin/gate-check artifacts)"
+# the issue id follows the hooks' rule: argument, else .agents/work/current, else the branch; a version is no issue
+planfor() { .agents/bin/gate-check 3 "$@" | grep -o 'plan file [^ ]*' | head -n 1; }
+rm -f .agents/work/current; git switch -q -c chore/release-0-8-1
+check "release branch names no issue" "plan file .agents/work/scratch/none/plan.md" "$(planfor)"
+git switch -q -c feat/ABC-99-y
+check "id from the branch" "plan file .agents/work/scratch/ABC-99/plan.md" "$(planfor)"
+echo ABC-4 > .agents/work/current
+check "current wins over the branch" "plan file .agents/work/scratch/ABC-4/plan.md" "$(planfor)"
+check "argument wins" "plan file .agents/work/scratch/ABC-7/plan.md" "$(planfor ABC-7)"
 done_

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # usage: check [--list] | check <name> | check --stage <lint|commit|platform|acceptance|release> [--os macos|linux|windows]
 # what: run the project's builds and tests from harness.json; to prove a change works, before a PR
-# output: PASS/FAIL/SKIP <name> per check (FAIL adds up to 15 error lines, full log in .agents/work/logs/<name>.log), last line STATUS: OK | FAILED <names> | NO_CHECKS | UNKNOWN_CHECK
+# output: PASS/FAIL/SKIP/NOLOG <name> per check (FAIL adds up to 15 error lines, full log in .agents/work/logs/<name>.log), last line STATUS: OK | FAILED <names> | LOG_FAILED <log paths> (log not writable, check not run; exit 3) | NO_CHECKS | UNKNOWN_CHECK
 # verify: .agents/tests/test_check.sh
 ROOT="${HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
 CFG="$ROOT/.agents/harness.json"
@@ -16,7 +16,9 @@ host_os() { case "$(uname -s)" in Darwin) echo macos ;; Linux) echo linux ;; MIN
 run_one() {
   n="$1"; cmd=$(field "$n" cmd)
   [ -n "$cmd" ] || { echo "STATUS: UNKNOWN_CHECK $n (see: check --list)"; return 2; }
-  mkdir -p "$LOGS"; log="$LOGS/$n.log"
+  log="$LOGS/$n.log"
+  # Without its log the command is not run: a redirect that fails would look like a failed check.
+  { mkdir -p "$LOGS" && : > "$log"; } 2>/dev/null || { echo "NOLOG $n (cannot write .agents/work/logs/$n.log, so it was not run)"; return 3; }
   (cd "$ROOT" && bash -c "$cmd") > "$log" 2>&1; rc=$?
   if [ $rc -eq 0 ]; then echo "PASS $n"; return 0; fi
   echo "FAIL $n (exit $rc, log: .agents/work/logs/$n.log)"
@@ -32,18 +34,20 @@ case "$1" in
   --stage)
     stage="$2"; [ -n "$stage" ] || { echo "usage: check --stage <stage> [--os <os>]" >&2; exit 2; }
     os="$(host_os)"; [ "$3" = "--os" ] && os="$4"
-    fail=0; ran=0; failed=""
+    fail=0; ran=0; failed=""; nolog=""
     for n in $(names); do
       [ "$(field "$n" stage)" = "$stage" ] || continue
       o=$(field "$n" os); o=${o:-any}
       if [ "$o" != "any" ] && [ "$o" != "$os" ]; then echo "SKIP $n (needs $o)"; continue; fi
-      ran=$((ran + 1)); run_one "$n" || { fail=1; failed="$failed $n"; }
+      ran=$((ran + 1)); run_one "$n"
+      case $? in 0) ;; 3) nolog="$nolog .agents/work/logs/$n.log" ;; *) fail=1; failed="$failed $n" ;; esac
     done
     [ $ran -eq 0 ] && { echo "STATUS: NO_CHECKS stage $stage on $os"; exit 0; }
-    [ $fail -eq 0 ] && echo "STATUS: OK" || echo "STATUS: FAILED$failed"
-    exit $fail ;;
+    [ $fail -eq 0 ] || { echo "STATUS: FAILED$failed"; exit 1; }
+    [ -z "$nolog" ] || { echo "STATUS: LOG_FAILED$nolog"; exit 3; }
+    echo "STATUS: OK" ;;
   -*) echo "usage: check [--list] | check <name> | check --stage <stage> [--os <os>]" >&2; exit 2 ;;
   *) run_one "$1"; rc=$?
-     case $rc in 0) echo "STATUS: OK" ;; 1) echo "STATUS: FAILED $1" ;; esac
+     case $rc in 0) echo "STATUS: OK" ;; 1) echo "STATUS: FAILED $1" ;; 3) echo "STATUS: LOG_FAILED .agents/work/logs/$1.log" ;; esac
      exit $rc ;;
 esac

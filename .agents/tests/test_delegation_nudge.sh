@@ -19,6 +19,16 @@ check "kb not again" "" "$(c Read "$(big 4000)" k)"
 contains "single big result" "KB of tool output" "$(c Read "$(big 20000)" k2)"
 contains "event log" "warn	Read" "$(cat .agents/work/harness-events.log)"
 check "no output in log" "no" "$(grep -q xxxx .agents/work/harness-events.log && echo yes || echo no)"
+# pictures are not text: base64 image data is left out of the size, text beside it and other "data" fields count
+pic() { # session response-jq-filter   ($b is 50 KB of base64)
+  f="{session_id:\$s,tool_name:\"Read\",tool_response:(. as \$b | $2)}" # a variable: bash 3.2 mangles braces quoted inside $( )
+  j=$(big 50000 | jq -Rc --arg s "$1" "$f"); hook delegation-nudge.sh "$j"
+}
+check "image source.data" "" "$(pic i1 '[{type:"image",source:{type:"base64",media_type:"image/png",data:$b}}]')"
+check "image data"        "" "$(pic i2 '{content:[{type:"image",data:$b,mimeType:"image/png"}]}')"
+check "image file.base64" "" "$(pic i3 '{type:"image",file:{base64:$b,type:"image/png"}}')"
+contains "text beside picture" "last result 48 KB" "$(pic i4 '[{type:"image",data:$b},{type:"text",text:$b}]')"
+contains "non-image data" "KB of tool output" "$(pic i5 '{type:"text",data:$b}')"
 jq ".nudgeKB = 0 | .nudgeResultKB = 0" .agents/harness.json > x && mv x .agents/harness.json
 check "both off" "" "$(c Read "$(big 50000)" k3)"
 check "malformed input" "" "$(hook delegation-nudge.sh 'not json')"

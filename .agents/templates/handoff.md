@@ -1,4 +1,5 @@
 # <ISSUE> <title>
+branch: <type>/<ISSUE>-<slug>
 ## Status
 done: <…> | in progress: <…> | blocked: <… or none>
 ## Plan

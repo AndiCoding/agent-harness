@@ -140,6 +140,11 @@
     "autoAllow": "clean",
     "_comment_autoAllow": "autoAllow: clean (default) = commands that pass every check above, and file work confined to .agents/work/ or .agents/bin/playground/, run without a prompt. off = they fall through to Claude Code's own prompt."
   },
+  "publicRepo": {
+    "_comment": "Extra git hook checks for a public repository, off by default. enabled: true makes pre-commit require GitHub no-reply emails and gitleaks and refuse /Users/<name> and /home/<name> paths in added lines ('public-ok: <reason>' on the line allows one), and makes commit-msg refuse Co-authored-by and 'Generated with' lines and issue ids. issuePattern: extended regex for your issue ids; empty = any ABC-123 except common technical names (UTF-8, SHA-256, ...).",
+    "enabled": false,
+    "issuePattern": ""
+  },
   "stopCheck": "lint",
   "_comment_stopCheck": "stop-check.sh, when the agent wants to finish with uncommitted changes: lint = run .agents/bin/lint (with the checks of stage lint), commit = also .agents/bin/check --stage commit, off = nothing. A failure sends the agent back with the failing lines, up to stopCheckTries times in a row (default 3); then it may stop and you are told. Unattended mode always runs the commit stage.",
   "stopCheckTries": 3,

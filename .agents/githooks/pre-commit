@@ -1,13 +1,47 @@
 #!/usr/bin/env bash
 # usage: git pre-commit hook (via core.hooksPath).
-# output: nothing on success; one line per failed check (exit 1): secrets (gitleaks), AGENTS.md size budget, shell syntax.
+# output: nothing on success; one line per failed check (exit 1): secrets (gitleaks), files hidden in .git/info/exclude, AGENTS.md size budget, shell syntax.
+# With publicRepo.enabled: also a missing gitleaks, a personal author or committer email and home folder paths (public-repo.sh).
 # verify: .agents/tests/test_pre_commit.sh
 root=$(git rev-parse --show-toplevel)
 fail=0
+lib="$(dirname "$0")/public-repo.sh"; [ -f "$lib" ] || lib="$root/.agents/githooks/public-repo.sh" # beside the hook, or the hook was copied
+. "$lib" || exit 1
+public_repo_config "$root" pre-commit || fail=1
 if command -v gitleaks >/dev/null 2>&1; then
   gitleaks git --staged --no-banner --redact -v >/dev/null 2>&1 || gitleaks protect --staged --no-banner --redact >/dev/null 2>&1 || { echo "pre-commit: gitleaks found a secret in the staged changes (run: gitleaks git --staged -v)" >&2; fail=1; }
+elif [ "$PUBLIC" = true ]; then
+  echo "pre-commit: gitleaks not installed, and a public repo needs the secret scan (brew install gitleaks)" >&2; fail=1
 else
   echo "pre-commit: gitleaks not installed, secret scan skipped (brew install gitleaks)" >&2
+fi
+if [ "$PUBLIC" = true ]; then
+  public_repo_identity || fail=1
+  public_repo_paths || fail=1
+fi
+# Files hidden in .git/info/exclude are private to this machine: refuse to add them, even after `git add -f`.
+# Only new paths: a file already tracked (or coming in from a merge) is not private, so changing or deleting it is fine.
+exclude="$(git rev-parse --git-common-dir)/info/exclude" # common dir: a linked worktree has no info/ of its own
+if [ -f "$exclude" ]; then
+  exclude="$(cd "$(dirname "$exclude")" && pwd -P)/exclude"
+  # Lists are NUL-separated; as lines (a newline in a name is \001) they sort and compare with one process each.
+  as_lines() { tr '\n\000' '\001\n' | LC_ALL=C sort; }
+  added_since() { git -C "$root" diff --cached --no-relative --name-only --no-renames --diff-filter=A -z "$@" | as_lines; }
+  both() { LC_ALL=C comm -12 <(printf '%s\n' "$1") <(printf '%s\n' "$2"); }
+  hidden=$(set -o pipefail
+    added=$(added_since) || exit 1
+    [ -n "$added" ] || exit 0
+    if git rev-parse -q --verify MERGE_HEAD >/dev/null; then
+      from_us=$(added_since MERGE_HEAD) || exit 1
+      added=$(both "$added" "$from_us")
+    fi
+    ignored=$(git -C "$root" ls-files --cached --ignored --exclude-from="$exclude" -z | as_lines) || exit 1
+    both "$added" "$ignored") || { echo "pre-commit: could not check for files hidden in .git/info/exclude" >&2; fail=1; }
+  if [ -n "$hidden" ]; then
+    echo "pre-commit: these files are hidden in .git/info/exclude and must not be committed (unstage: git rm --cached <file>):" >&2
+    printf '%s\n' "$hidden" | head -n 10 | tr '\001' '?' >&2
+    fail=1
+  fi
 fi
 max=$(jq -r '.agentsMdMaxLines // 150' "$root/.agents/harness.json" 2>/dev/null || echo 150)
 lines=$(wc -l < "$root/AGENTS.md" 2>/dev/null | tr -d ' ')

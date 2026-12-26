@@ -2,7 +2,7 @@
 # new-task-check.sh: one line on a new task, silent otherwise.
 . "$(dirname "$0")/lib.sh"; mkrepo
 git commit -q --allow-empty -m "chore: init"; git switch -q -c feat/ABC-1-x
-p() { hook new-task-check.sh "$(jq -nc --arg p "$1" '{prompt:$p}')"; }
+p() { hook new-task-check.sh "$(printf '%s' "$1" | jq -Rsc '{prompt:.}')"; } # stdin: Linux caps one argument at 128 KB
 check    "same task"    ""                 "$(p 'fix the failing test in ABC-1')"
 contains "other issue"  "it names ABC-2"   "$(p 'now do ABC-2')"
 contains "new task"     "starts new work"  "$(p "ok, next task please")"
@@ -25,10 +25,30 @@ contains "clear chat"   "handoff skill" "$(p 'I want to clear the chat')"
 contains "fresh chat"   "handoff skill" "$(p "let's continue in a new chat")"
 check    "clear cache"  ""   "$(p 'clear the cache before the build')"
 check    "text clear"   ""   "$(p 'make the text clear')"
+# machine-made blocks are not the user's words: agent reports, notifications, reminders, pasted text
+for tag in task-notification system-reminder side-sessions-event ci-monitor-event 'agent-message from="a"' \
+  'teammate-message teammate_id="a"' command-message command-name local-command-stdout 'pasted_content file="f"'; do
+  end=${tag%% *}
+  check "$end block" "" "$(p "<$tag>
+next task: ABC-2, clear the chat
+</$end>")"
+done
+check "unclosed block"   "" "$(p '<task-notification>
+next task ABC-2')"
+check "self-closing"     "" "$(p '<pasted_content file="ABC-2" />')"
+check "two blocks"       "" "$(p '<system-reminder>new task</system-reminder> ok <task-notification>ABC-2</task-notification>')"
+contains "words before a block" "it names ABC-4" "$(p 'now do ABC-4 <system-reminder>x</system-reminder>')"
+contains "words after a block"  "it names ABC-5" "$(p '<task-notification>ABC-2</task-notification>
+now do ABC-5')"
+contains "after self-closing"   "starts new work" "$(p '<pasted_content file="f"/> next task')"
+contains "phrase after a block" "handoff skill"  "$(p '<system-reminder>x</system-reminder> please clear')"
+contains "command args are the user's" "it names ABC-6" "$(p '<command-name>/x</command-name><command-args>do ABC-6</command-args>')"
+big=$(head -c 200000 /dev/zero | tr '\0' x)
+contains "large block" "it names ABC-7" "$(p "<task-notification>$big</task-notification> now do ABC-7")"
 echo 300 > .agents/work/.context-k; echo 0 > .agents/work/.context-nudged
 out=$(p 'I want to clear this chat and continue after')
 contains "clear phrase at 300K" "handoff skill" "$out"
-check    "only one message"    "no" "$(case "$out" in *"Context is at"*) echo yes ;; *) echo no ;; esac)"
+check    "only one message"    "no" "$(case "$out" in (*"Context is at"*) echo yes ;; (*) echo no ;; esac)"
 # own thresholds in harness.json; 0 turns a reminder off
 rm -f .agents/work/.context-nudged
 jq '.context.compactAt = 0 | .context.clearAt = 100000' .agents/harness.json > x && mv x .agents/harness.json
@@ -39,7 +59,7 @@ contains "own clear point" "context is at 120K tokens" "$(p 'rename the variable
 # harness changed while the session runs: say once to start a new session
 rm -f .agents/work/.context-k
 hook session-context.sh '{"source":"startup","session_id":"s2"}' >/dev/null
-p() { hook new-task-check.sh "$(jq -nc --arg p "$1" '{prompt:$p,session_id:"s2"}')"; }
+p() { hook new-task-check.sh "$(printf '%s' "$1" | jq -Rsc '{prompt:.,session_id:"s2"}')"; }
 check "unchanged is quiet" "" "$(p 'fix the label')"
 echo '# changed' >> .agents/hooks/format.sh
 contains "changed says new session" "Start a new Claude session" "$(p 'fix the label')"

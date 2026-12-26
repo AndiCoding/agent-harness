@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # usage: repair [--dry-run] [--check] [--remote] [--from <package-dir>] [dir]
 # what: find and fix what silently turns protection off (hooks, links, git hooks); when session start warns or after a bad upgrade
-# output: one line per finding (found / fixed / kept / todo / note), then STATUS: OK_HEALTHY | OK_REPAIRED <n> | OK_DRY_RUN <n> | PROBLEMS <n> (needs you) | VERSION_MISMATCH <installed> <running> | NO_HARNESS | USAGE. --check prints only the status (used at session start).
+# output: one line per finding (found / fixed / kept / todo / note), then STATUS: OK_HEALTHY | OK_REPAIRED <n> | OK_DRY_RUN <n> | PROBLEMS <n> (needs you) | VERSION_MISMATCH <installed> <running> | NO_HARNESS | USAGE. --check prints only the status, HEALTHY or PROBLEMS (used at session start). Exit 0 only for OK_* and HEALTHY.
 # verify: .agents/tests/test_repair.sh
 # Fixes what silently disables protection: missing harness files, scripts that are not executable, missing .claude links, a wrong core.hooksPath.
 # Never rewrites a file you changed or invalid JSON, never changes the installed version, never deletes (leftovers of unselected agents are only listed).
 # Without --from it only looks at this project; with --from (npx passes it) it can also restore missing files from that package, which must have the installed version.
-out() { echo "STATUS: $*"; case "$1" in OK*) exit 0 ;; USAGE) exit 2 ;; *) exit 1 ;; esac; }
+out() { echo "STATUS: $*"; case "$1" in OK*|HEALTHY) exit 0 ;; USAGE) exit 2 ;; *) exit 1 ;; esac; }
 dry=no; check=no; from=""; T=""; remote=no
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -58,7 +58,7 @@ scan() {
   if uses claude; then
     have=$(for s in $(wired_in claude); do hooks_of "$s"; done | sort -u)
     if [ -n "$have" ]; then
-      for h in .agents/hooks/*.sh; do case "$h" in */lib.sh) continue ;; esac
+      for h in "$T"/.agents/hooks/*.sh; do h=${h#"$T"/}; case "$h" in */lib.sh|*'*'*) continue ;; esac
         printf '%s\n' "$have" | grep -qx "$h" || echo "U|hook not wired in the Claude settings: $h"
       done
     fi
@@ -99,7 +99,7 @@ if [ $check = yes ]; then
 fi
 for c in claude codex gemini; do
   uses $c && continue
-  for f in $(case $c in claude) echo CLAUDE.md .claude/settings.json ;; codex) echo .codex/hooks.json ;; gemini) echo .gemini/settings.json ;; esac); do
+  for f in $(case $c in (claude) echo CLAUDE.md .claude/settings.json ;; (codex) echo .codex/hooks.json ;; (gemini) echo .gemini/settings.json ;; esac); do
     [ -e "$T/$f" ] && say "note    $f is left over from $c, which this project does not use (delete it if you like; repair never deletes)"
   done
 done

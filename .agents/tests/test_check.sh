@@ -11,4 +11,19 @@ contains "stage runs a" "PASS a" "$out"
 contains "skip other os" "SKIP m (needs nosuchos)" "$(.agents/bin/check --stage platform --os linux)"
 .agents/bin/check nope >/dev/null 2>&1; check "unknown = usage" 2 "$?"
 check "list" "3" "$(.agents/bin/check --list | wc -l | tr -d ' ')"
+# A log that cannot be written is its own status, not a failed check.
+rm -f .agents/work/logs/a.log; mkdir .agents/work/logs/a.log
+out=$(.agents/bin/check a 2>&1); check "unwritable log exit" 3 "$?"
+contains "unwritable log status" "STATUS: LOG_FAILED .agents/work/logs/a.log" "$out"
+case "$out" in *FAIL\ a*|*"STATUS: FAILED"*) echo "  unwritable log called a failed check: $out"; FAILS=$((FAILS + 1)) ;; esac
+out=$(.agents/bin/check --stage commit 2>&1); check "stage: a real failure still wins" 1 "$?"
+contains "stage names only the failed one" "STATUS: FAILED b" "$out"; contains "stage still says the log" "NOLOG a" "$out"
+jq 'del(.checks.b)' .agents/harness.json > x && mv x .agents/harness.json
+out=$(.agents/bin/check --stage commit 2>&1); check "stage exit for the log" 3 "$?"
+contains "stage log status" "STATUS: LOG_FAILED .agents/work/logs/a.log" "$out"
+contains "lint passes it on" "STATUS: PROBLEMS" "$(jq '.checks.a.stage = "lint"' .agents/harness.json > x && mv x .agents/harness.json; .agents/bin/lint 2>&1)"
+contains "lint names the status" "LOG_FAILED" "$(.agents/bin/lint 2>&1)"
+rmdir .agents/work/logs/a.log
+printf '#!/usr/bin/env bash\nif then\n' > .agents/bin/check
+contains "lint: a check script that cannot run is not a failed check" "the lint-stage checks could not run" "$(.agents/bin/lint 2>&1)"
 done_

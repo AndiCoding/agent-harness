@@ -1,5 +1,6 @@
 # agent harness
 .agents/work/
+.agents/work
 .claude/settings.local.json
 .envrc
 *.new

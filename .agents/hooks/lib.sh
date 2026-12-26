@@ -11,12 +11,19 @@ INPUT=$(cat 2>/dev/null) || INPUT='{}'
 inp() { printf '%s' "$INPUT" | jq -r "$1" 2>/dev/null; }
 cfg() { [ -f "$CFG" ] && jq -r "$1" "$CFG" 2>/dev/null; }
 
-# Current issue id: from branch <type>/<ISSUE-123>-slug, else .agents/work/current.
+# The id a branch <type>/<ISSUE-123>-slug names, else nothing. A number never starts with 0 and, after a lower-case
+# prefix, is not followed by more digits, so release-0-8-1 and release-1-0-0 are versions, not issues.
+branch_id() {
+  printf '%s' "$1" | sed -n -e 's#^[a-z]*/\([A-Z][A-Z0-9]*-[1-9][0-9]*\)\(-.*\)\{0,1\}$#\1#p' \
+    -e 's#^[a-z]*/\([A-Za-z0-9]*[a-z][A-Za-z0-9]*-[1-9][0-9]*\)\(-[A-Za-z].*\)\{0,1\}$#\1#p'
+}
+# Current issue id (may be empty: branches without one are fine): .agents/work/current, else the branch.
+# In a linked worktree whose work folder is a link, `current` is shared by all worktrees, so the branch goes first.
 issue_id() {
-  b=$(git -C "$ROOT" branch --show-current 2>/dev/null)
-  id=$(printf '%s' "$b" | sed -n 's#^[a-z]*/\([A-Za-z][A-Za-z0-9]*-[0-9][0-9]*\).*#\1#p')
-  [ -z "$id" ] && [ -f "$WORK/current" ] && id=$(head -n1 "$WORK/current")
-  printf '%s' "$id"
+  id=$(branch_id "$(git -C "$ROOT" branch --show-current 2>/dev/null)")
+  c=""; [ -f "$WORK/current" ] && c=$(head -n1 "$WORK/current")
+  if [ -L "$WORK" ]; then case "$(git -C "$ROOT" rev-parse --git-dir 2>/dev/null)" in */worktrees/*) printf '%s' "${id:-$c}"; return ;; esac; fi
+  printf '%s' "${c:-$id}"
 }
 
 # unattended (default) or attended: the HARNESS_MODE environment variable wins over harness.json policy.mode.
@@ -35,15 +42,19 @@ sandbox_auto() {
   return 1
 }
 
+# Texts go to jq through stdin: Linux refuses one argument over 128 KB, and a hook without output loses its decision.
+json_out() { # jq-filter text... -> the filter's JSON; the texts are $t[0], $t[1], ...
+  jf=$1; shift
+  printf '%s\001' "$@" | jq -Rs 'split("\u0001") as $t | '"$jf"
+}
 pre_decide() { # decision reason [user-visible line]
-  jq -n --arg d "$1" --arg r "$2" --arg u "${3:-}" \
-    '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:$d,permissionDecisionReason:$r}} | if $u != "" then .systemMessage = $u else . end'
+  json_out '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:$t[0],permissionDecisionReason:$t[1]}} | if $t[2] != "" then .systemMessage = $t[2] else . end' "$1" "$2" "${3:-}"
 }
 context() { # event text  -> text reaches the model
-  jq -n --arg e "$1" --arg t "$2" '{hookSpecificOutput:{hookEventName:$e,additionalContext:$t}}'
+  json_out '{hookSpecificOutput:{hookEventName:$t[0],additionalContext:$t[1]}}' "$1" "$2"
 }
 warn() { # event text -> shown to user and model, never blocks
-  jq -n --arg e "$1" --arg t "$2" '{systemMessage:$t,hookSpecificOutput:{hookEventName:$e,additionalContext:$t}}'
+  json_out '{systemMessage:$t[1],hookSpecificOutput:{hookEventName:$t[0],additionalContext:$t[1]}}' "$1" "$2"
 }
 
 # Log one line per warn/stop/deny to .agents/work/harness-events.log (tab separated, last 200 lines).
