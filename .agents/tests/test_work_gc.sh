@@ -6,7 +6,7 @@ h() { printf '# %s title\nbranch: %s\n## Status\ndone: x\n' "$1" "$2" > ".agents
 has() { [ -e "$1" ] && echo yes || echo no; }
 h ABC-1 feat/ABC-1-live
 h ABC-9 feat/ABC-9-gone
-printf '# old\n- **Branch:** `fix/ABC-7-gone` (merged)\n' > .agents/work/ABC-7.md
+printf '# old\n- **Branch:** `fix/ABC-7-gone`\n' > .agents/work/ABC-7.md
 printf '# ABC-12 no branch line\n## Memories\n- branch: feat/old-spike was dropped\n' > .agents/work/ABC-12.md
 h ABC-13 '<type>/<ISSUE>-<slug>'
 h ABC-14 n/a
@@ -41,4 +41,13 @@ out=$(.agents/bin/work-gc --apply)
 contains "link said" "link to a shared folder" "$out"
 check "link status" "STATUS: OK_NOTHING" "$(printf '%s\n' "$out" | tail -n1)"
 check "shared untouched" "yes" "$(has "$T/shared/ABC-21.md")"
+# names with spaces, glob characters or a leading dash: each file is judged by itself
+rm .agents/work; mkdir -p .agents/work/scratch/ABC-12 ".agents/work/scratch/ABC-12 plan"
+h ABC-12 feat/ABC-1-live; h plan feat/ABC-1-live; h ab feat/ABC-1-live
+h 'ABC-12 plan' feat/gone-a; h 'a*' feat/gone-b; h '[x]' feat/gone-c; h -n feat/gone-d
+out=$(.agents/bin/work-gc)
+contains "odd names: count" "STATUS: OK_DRY_RUN 5" "$out"
+.agents/bin/work-gc --apply >/dev/null
+for k in ABC-12.md plan.md ab.md scratch/ABC-12; do check "odd names: kept $k" "yes" "$(has ".agents/work/$k")"; done
+for k in 'ABC-12 plan.md' 'a*.md' '[x].md' -n.md 'scratch/ABC-12 plan'; do check "odd names: removed $k" "no" "$(has ".agents/work/$k")"; done
 done_

@@ -25,28 +25,27 @@ leftover() {
   return 0
 }
 
-n=0; verb="would remove"; [ "$1" = "--apply" ] && verb="removed"
-drop() { [ "$2" = "--apply" ] && rm -rf -- "$1"; echo "$verb ${1#"$ROOT"/}"; n=$((n + 1)); }
+apply=no; verb="would remove"; [ "$1" = "--apply" ] && { apply=yes; verb="removed"; }
+n=0
+drop() { [ $apply = yes ] && rm -rf -- "$1"; echo "$verb ${1#"$ROOT"/}"; n=$((n + 1)); }
 keep() { echo "kept ${1#"$ROOT"/} ($2)"; }
+skip() { case "$1" in board|no-issue) return 0 ;; esac; return 1; }
 
-gone=" "
-for p in "$W"/*.md; do
-  [ -e "$p" ] || continue
-  id=$(basename "$p" .md)
-  case "$id" in board|no-issue) continue ;; esac
-  if leftover "$p"; then gone="$gone$id "; elif [ -n "$why" ]; then keep "$p" "$why"; fi
-done
+# One entry at a time, never a list of ids: a name may hold spaces or glob characters.
 # Scratch first, while the handoffs that decide about it are still there.
 if [ -L "$W/scratch" ]; then echo "kept .agents/work/scratch (scratch is a link: not followed)"
 else
   for p in "$W"/scratch/*; do
     [ -e "$p" ] || continue
-    id=$(basename "$p")
-    case "$id" in no-issue) continue ;; esac
-    case "$gone" in *" $id "*) drop "$p" "$1"; continue ;; esac
+    id=${p##*/}; skip "$id" && continue
     # Without a handoff there is no evidence: research often exists before its branch does.
-    [ -f "$W/$id.md" ] || keep "$p" "no handoff says its task is over"
+    if [ ! -f "$W/$id.md" ]; then keep "$p" "no handoff says its task is over"
+    elif leftover "$W/$id.md"; then drop "$p"; fi
   done
 fi
-for id in $gone; do drop "$W/$id.md" "$1"; done
-if [ $n -eq 0 ]; then echo "STATUS: OK_NOTHING"; elif [ "$1" = "--apply" ]; then echo "STATUS: OK_REMOVED $n"; else echo "STATUS: OK_DRY_RUN $n"; fi
+for p in "$W"/*.md; do
+  [ -f "$p" ] || continue
+  id=${p##*/}; skip "${id%.md}" && continue
+  if leftover "$p"; then drop "$p"; elif [ -n "$why" ]; then keep "$p" "$why"; fi
+done
+if [ $n -eq 0 ]; then echo "STATUS: OK_NOTHING"; elif [ $apply = yes ]; then echo "STATUS: OK_REMOVED $n"; else echo "STATUS: OK_DRY_RUN $n"; fi
