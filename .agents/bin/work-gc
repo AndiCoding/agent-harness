@@ -8,20 +8,35 @@ nothing() { [ -z "$1" ] || echo "$1"; echo "STATUS: OK_NOTHING"; exit 0; }
 W="$ROOT/.agents/work"; [ -d "$W" ] || nothing
 # A linked folder may hold other projects' notes: their branches are not here, so nothing is judged.
 { [ -L "$W" ] || [ -L "$ROOT/.agents" ]; } && nothing ".agents/work is a link to a shared folder: nothing is removed"
-git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1 || nothing "not a git repository: nothing is removed"
+# Every branch that still exists somewhere: local, remote-tracking (without the remote's name) and checked out in a
+# worktree (also one without commits yet).
+refs=$(git -C "$ROOT" for-each-ref --format='%(refname)' refs/heads refs/remotes 2>/dev/null) || nothing "not a git repository: nothing is removed"
+refs=$(printf '%s\n' "$refs" | sed -e 's#^refs/heads/##' -e 's#^refs/remotes/[^/]*/##'
+  git -C "$ROOT" worktree list --porcelain 2>/dev/null | sed -n 's#^branch refs/heads/##p')
+exists() { printf '%s\n' "$refs" | grep -qixF -- "$1"; } # any case: a doubt keeps the file
 
-# Branches a handoff records: "branch: <name>" lines above its first "## " heading. Only names with a slash count,
-# so placeholders and words like "none" are never read as a branch that is gone.
-recorded() {
-  sed -n -e '/^## /q' -e 's/^[[:space:]]*\([-*][[:space:]]*\)\{0,1\}\**[Bb]ranch\**:\**[[:space:]]*`\{0,1\}\([^[:space:]`*]*\).*/\2/p' "$1" 2>/dev/null |
-    sed 's#^origin/##' | grep -E '^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)+$' | grep -vix 'n/a'
+# The values of the "branch:" lines above a handoff's first "## " heading.
+branch_lines() {
+  sed -n -e '/^## /q' -e '/^[[:space:]]*\([-*][[:space:]][[:space:]]*\)\{0,1\}\**[Bb][Rr][Aa][Nn][Cc][Hh]\**:/{' \
+    -e 's/^[^:]*://' -e 's/^\**//' -e p -e '}' "$1" 2>/dev/null
 }
-# leftover <handoff> -> 0 when it records a branch and none of the recorded ones exists locally; else sets why.
+# leftover <handoff> -> 0 only when every branch line holds exactly one clean branch name (backticks or bold around it
+# are fine) and none of those branches exists; else sets why (empty for a live one, which needs no line).
 leftover() {
-  r=$(recorded "$1"); why="no branch recorded"; [ -n "$r" ] || return 1
-  for b in $r; do
-    git -C "$ROOT" show-ref --verify --quiet "refs/heads/$b" && { why=""; return 1; } # live: not worth a line
-  done
+  lines=$(branch_lines "$1" | sed 's/^/=/') # "=" keeps a line with no value
+  [ -n "$lines" ] || { why="no branch recorded"; return 1; }
+  why=""
+  while IFS= read -r v; do
+    v=${v#=}; v="${v#"${v%%[![:space:]]*}"}"; v="${v%"${v##*[![:space:]]}"}"
+    case "$v" in '**'*'**') v=${v#??}; v=${v%??} ;; esac
+    case "$v" in '`'*'`') v=${v#?}; v=${v%?} ;; esac
+    # A slash is required, so words like "none" are never read as a branch that is gone.
+    if ! printf '%s' "$v" | grep -Eq '^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)+$' || ! git check-ref-format "refs/heads/$v" ||
+      [ "$v" = n/a ] || [ "$v" = N/A ]; then why="branch line not understood"; return 1; fi
+    { exists "$v" || exists "${v#origin/}"; } && return 1
+  done <<EOF
+$lines
+EOF
   return 0
 }
 

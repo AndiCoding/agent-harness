@@ -21,7 +21,7 @@ contains "tolerant parse" "would remove .agents/work/ABC-7.md" "$out"
 contains "branch without id" "would remove .agents/work/slug.md" "$out"
 contains "scratch follows handoff" "would remove .agents/work/scratch/ABC-9" "$out"
 contains "no branch kept" "kept .agents/work/ABC-12.md (no branch recorded)" "$out"
-contains "placeholder kept" "kept .agents/work/ABC-13.md (no branch recorded)" "$out"
+contains "placeholder kept" "kept .agents/work/ABC-13.md (branch line not understood)" "$out"
 contains "scratch without handoff kept" "kept .agents/work/scratch/ABC-99 (no handoff" "$out"
 contains "dry status" "STATUS: OK_DRY_RUN 4" "$out"
 check "still there" "yes" "$(has .agents/work/ABC-9.md)"
@@ -50,4 +50,21 @@ contains "odd names: count" "STATUS: OK_DRY_RUN 5" "$out"
 .agents/bin/work-gc --apply >/dev/null
 for k in ABC-12.md plan.md ab.md scratch/ABC-12; do check "odd names: kept $k" "yes" "$(has ".agents/work/$k")"; done
 for k in 'ABC-12 plan.md' 'a*.md' '[x].md' -n.md 'scratch/ABC-12 plan'; do check "odd names: removed $k" "no" "$(has ".agents/work/$k")"; done
+# a branch line that is not exactly one clean name is never acted on
+rm -rf .agents/work; mkdir -p .agents/work
+i=0; for v in 'fix/gone.' 'fix/gone, fix/b' 'fix/gone (merged?)' 'fix/gone and more' 'fix/gone;' '`fix/gone`.' 'none' ''; do
+  i=$((i + 1)); h "bad$i" "$v"
+done
+h bold '**feat/gone-e**'; h tick '`feat/gone-f`'; printf '# c\r\n**Branch**: feat/gone-g\r\n' > .agents/work/crlf.md
+out=$(.agents/bin/work-gc)
+i=0; while [ $i -lt 8 ]; do i=$((i + 1)); contains "unclear line $i" "kept .agents/work/bad$i.md (branch line not understood)" "$out"; done
+contains "bold, backticks and CRLF still read" "STATUS: OK_DRY_RUN 3" "$out"
+# the branch still exists somewhere: kept
+rm .agents/work/*.md
+git branch feat/Case-Name; git update-ref refs/remotes/origin/feat/remote-only HEAD
+git worktree add -q -b feat/elsewhere "$T/wt" 2>/dev/null
+h case feat/case-name; h remote feat/remote-only; h remote2 origin/feat/remote-only; h elsewhere feat/elsewhere; h current main
+git switch -q -c feat/here; h here feat/here
+git switch -q --orphan feat/unborn; h unborn feat/unborn
+check "live branches kept" "STATUS: OK_NOTHING" "$(.agents/bin/work-gc | tail -n1)"
 done_
