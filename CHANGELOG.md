@@ -4,7 +4,7 @@
 
 ### After you upgrade
 1. **Look at `.agents/work/current`.** It now decides the current issue before the branch name does. Delete it if it names an old task.
-2. **Add a `branch:` line to handoffs you want cleaned up later**, for example `branch: fix/ABC-12-login` under the title. `work-gc` keeps every handoff without one.
+2. **Add a `branch:` line to handoffs you want cleaned up later**, for example `branch: fix/ABC-12-login` under the title, with nothing else on the line. `work-gc` keeps every handoff without one.
 3. **Public repository?** Copy the `publicRepo` block from `.agents/harness.json.new` into `.agents/harness.json` and set `enabled` to `true`.
 4. **Notes folders that are links?** Setup prints the Markdown rules it can add. Run `.agents/setup --allow-notes-edits` yourself if you want them.
 5. Start a new session, so the new hooks load.
@@ -23,7 +23,7 @@ Edited scripts, hooks and githooks are overwritten, as before. If you changed `.
 ### New
 - **Checks for public repositories, off by default.** With `publicRepo.enabled` in `harness.json`, a commit needs a GitHub no-reply address and an installed `gitleaks`, may not add `/Users/<name>` or `/home/<name>` paths, and its message may not have co-author lines, "Generated with" lines or issue ids. See "Public repositories" in the README.
 - **Markdown edits in linked notes can stop asking, if you switch it on.** When `.agents/work`, `docs` or a folder in `docs/` links to a folder outside the project, Claude Code asks before every edit there. Setup, install and upgrade now print permission rules for exactly those folders and write nothing. `.agents/setup --allow-notes-edits` adds them to `.claude/settings.local.json` and keeps the rules you have. `AGENTS.md`, `CLAUDE.md`, `REVIEW.md`, skills, agents and rules in those folders still ask. An agent that runs the command is stopped for your OK in every mode. See "Notes in a linked folder" in the README.
-- **New worktrees get the main checkout's links.** When `.agents/work`, `docs` or a folder in `docs/` is an untracked link there, `git-task start` and setup make the same link in the worktree. `.agents/setup --links <dir>` does it for a worktree you made by hand.
+- **New worktrees get the main checkout's links.** When `.agents/work`, `docs` or a folder in `docs/` is an untracked link to a folder outside the project, `git-task start` and setup make the same link in the worktree. `.agents/setup --links <dir>` does it for a worktree you made by hand.
 
 ### Fixed
 - **Scripts run on macOS's own bash 3.2.** `setup`, `lint` and `repair` did not parse there.

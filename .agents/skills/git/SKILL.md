@@ -8,7 +8,7 @@ Read only the last line, `STATUS: <CODE> [detail]`, then do the matching action.
 
 | Step | Command |
 |---|---|
-| New task | `git-task start <type>/<ISSUE>-<slug>` (worktree in `.claude/worktrees/`, set `worktreeDir` in harness.json; older `../<repo>-worktrees/` ones are still found; untracked `.agents/work` and `docs` links of the main checkout are linked there too, or `.agents/setup --links <dir>` for one made by hand) |
+| New task | `git-task start <type>/<ISSUE>-<slug>` (worktree in `.claude/worktrees/`, set `worktreeDir` in harness.json; older `../<repo>-worktrees/` ones are still found; untracked `.agents/work` and `docs` links of the main checkout that lead outside it are linked there too, or `.agents/setup --links <dir>` for one made by hand) |
 | Where am I | `git-task status` |
 | Catch up with main | `git-task sync` (rebase; aborts cleanly on conflict) |
 | Open PR | `git-task pr "<type>(scope): summary" [body-file]` (body from `.agents/templates/pr.md`) |
