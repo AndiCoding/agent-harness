@@ -8,6 +8,8 @@ r() { .agents/bin/repair $FROM "$@" 2>&1; }
 last() { printf '%s\n' "$1" | tail -n1 | cut -d' ' -f2; }
 check "healthy" "OK_HEALTHY" "$(last "$(r --dry-run)")"
 check "session start silent" "no" "$(hook session-context.sh '{"source":"startup"}' | grep -q 'Protection may be off' && echo yes || echo no)"
+out=$(r --check); rc=$?; check "--check healthy exits 0" "STATUS: HEALTHY 0" "$out $rc"
+git config --unset core.hooksPath; r --check >/dev/null; check "--check with a problem exits non-zero" 1 "$?"; git config core.hooksPath .agents/githooks
 # --remote asks GitHub (a fake gh here) whether the default branch is protected; without it nothing is asked.
 mkdir -p "$T/fakebin"; cat > "$T/fakebin/gh" <<'EOF'
 #!/usr/bin/env bash
