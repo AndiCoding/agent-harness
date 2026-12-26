@@ -2,7 +2,7 @@
 # new-task-check.sh: one line on a new task, silent otherwise.
 . "$(dirname "$0")/lib.sh"; mkrepo
 git commit -q --allow-empty -m "chore: init"; git switch -q -c feat/ABC-1-x
-p() { hook new-task-check.sh "$(jq -nc --arg p "$1" '{prompt:$p}')"; }
+p() { hook new-task-check.sh "$(printf '%s' "$1" | jq -Rsc '{prompt:.}')"; } # stdin: Linux caps one argument at 128 KB
 check    "same task"    ""                 "$(p 'fix the failing test in ABC-1')"
 contains "other issue"  "it names ABC-2"   "$(p 'now do ABC-2')"
 contains "new task"     "starts new work"  "$(p "ok, next task please")"
@@ -59,7 +59,7 @@ contains "own clear point" "context is at 120K tokens" "$(p 'rename the variable
 # harness changed while the session runs: say once to start a new session
 rm -f .agents/work/.context-k
 hook session-context.sh '{"source":"startup","session_id":"s2"}' >/dev/null
-p() { hook new-task-check.sh "$(jq -nc --arg p "$1" '{prompt:$p,session_id:"s2"}')"; }
+p() { hook new-task-check.sh "$(printf '%s' "$1" | jq -Rsc '{prompt:.,session_id:"s2"}')"; }
 check "unchanged is quiet" "" "$(p 'fix the label')"
 echo '# changed' >> .agents/hooks/format.sh
 contains "changed says new session" "Start a new Claude session" "$(p 'fix the label')"
