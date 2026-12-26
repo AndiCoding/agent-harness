@@ -33,6 +33,17 @@ note() { # class (own | undo | routine) reason
   case "$1" in undo) undo="$undo $2;" ;; *) defer=1 ;; esac
 }
 
+# Switching on edit rules widens what the agent may change without asking: the owner's call in every mode, whatever
+# harness.json lists. Looked for in the whole command, so no way of calling setup (bash, npx, cd, quotes) gets past.
+case "$(printf '%s' "$cmd" | tr -d "\"'\\\\\n")" in
+  *setup*--allow-notes-edits*|*--allow-notes-edits*setup*) note own "\`setup --allow-notes-edits\` lets Markdown edits in linked folders through without asking" ;;
+esac
+
+# Deleted handoffs cannot be brought back (they are gitignored): --apply asks in every mode, however work-gc is called.
+# Quotes and line continuations are dropped first; --apply must follow in the same command, so a dry run stays free.
+printf '%s\n' "$cmd" | tr -d "\"'" | sed -e ':a' -e '/\\$/{' -e 'N' -e 's/\\\n//' -e 'ba' -e '}' |
+  grep -Eq 'work-gc([^;&|]|>&|&>|>[|])*--apply' && note own "\`work-gc --apply\` deletes leftover task files, which cannot be undone"
+
 starts() { # segment prefix -> 0 if segment is prefix or starts with "prefix "
   case "$1" in "$2"|"$2 "*) return 0 ;; esac; return 1
 }
@@ -175,7 +186,7 @@ while IFS= read -r seg; do
         "git-task merge") w="merges the pull request on GitHub, which cannot be undone" ;;
         "git-task finish") w="removes the finished branch and its worktree" ;;
         "git-task pr") w="pushes the branch and opens a pull request on GitHub" ;;
-        "work-gc --apply") w="deletes leftover task files" ;;
+        "work-gc --apply") w="deletes leftover task files, which cannot be undone" ;;
         "install-statusline --apply") w="changes your user-level Claude Code settings" ;;
         "harness-install") w="writes harness files into another repository" ;;
         "detect --apply") w="edits harness.json" ;;

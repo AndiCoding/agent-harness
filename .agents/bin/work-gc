@@ -1,19 +1,66 @@
 #!/usr/bin/env bash
 # usage: work-gc [--apply]
-# what: remove leftover task files whose branch is gone; when .agents/work/ fills up
-# output: one line per leftover entry whose issue has no local branch, then STATUS: OK_NOTHING | OK_DRY_RUN <n> | OK_REMOVED <n>; dry run by default.
+# what: remove leftover task files whose recorded branch is gone; when .agents/work/ fills up
+# output: "would remove|removed <path>" or "kept <path> (reason)" per entry that is not live, then STATUS: OK_NOTHING | OK_DRY_RUN <n> | OK_REMOVED <n>; dry run by default.
 # verify: .agents/tests/test_work_gc.sh
 ROOT="${HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
-W="$ROOT/.agents/work"; [ -d "$W" ] || { echo "STATUS: OK_NOTHING"; exit 0; }
+nothing() { [ -z "$1" ] || echo "$1"; echo "STATUS: OK_NOTHING"; exit 0; }
+W="$ROOT/.agents/work"; [ -d "$W" ] || nothing
+# A linked folder may hold other projects' notes: their branches are not here, so nothing is judged.
+{ [ -L "$W" ] || [ -L "$ROOT/.agents" ]; } && nothing ".agents/work is a link to a shared folder: nothing is removed"
+# Every branch that still exists somewhere: local, remote-tracking (without the remote's name) and checked out in a
+# worktree (also one without commits yet).
+refs=$(git -C "$ROOT" for-each-ref --format='%(refname)' refs/heads refs/remotes 2>/dev/null) || nothing "not a git repository: nothing is removed"
+refs=$(printf '%s\n' "$refs" | sed -e 's#^refs/heads/##' -e 's#^refs/remotes/[^/]*/##'
+  git -C "$ROOT" worktree list --porcelain 2>/dev/null | sed -n 's#^branch refs/heads/##p')
+exists() { printf '%s\n' "$refs" | grep -qixF -- "$1"; } # any case: a doubt keeps the file
+
+# The values of the "branch:" lines above a handoff's first "## " heading.
+branch_lines() {
+  sed -n -e '/^## /q' -e '/^[[:space:]]*\([-*][[:space:]][[:space:]]*\)\{0,1\}\**[Bb][Rr][Aa][Nn][Cc][Hh]\**:/{' \
+    -e 's/^[^:]*://' -e 's/^\**//' -e p -e '}' "$1" 2>/dev/null
+}
+# leftover <handoff> -> 0 only when every branch line holds exactly one clean branch name (backticks or bold around it
+# are fine) and none of those branches exists; else sets why (empty for a live one, which needs no line).
+leftover() {
+  lines=$(branch_lines "$1" | sed 's/^/=/') # "=" keeps a line with no value
+  [ -n "$lines" ] || { why="no branch recorded"; return 1; }
+  why=""
+  while IFS= read -r v; do
+    v=${v#=}; v="${v#"${v%%[![:space:]]*}"}"; v="${v%"${v##*[![:space:]]}"}"
+    case "$v" in '**'*'**') v=${v#??}; v=${v%??} ;; esac
+    case "$v" in '`'*'`') v=${v#?}; v=${v%?} ;; esac
+    # A slash is required, so words like "none" are never read as a branch that is gone.
+    if ! printf '%s' "$v" | grep -Eq '^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)+$' || ! git check-ref-format "refs/heads/$v" ||
+      [ "$v" = n/a ] || [ "$v" = N/A ]; then why="branch line not understood"; return 1; fi
+    { exists "$v" || exists "${v#origin/}"; } && return 1
+  done <<EOF
+$lines
+EOF
+  return 0
+}
+
+apply=no; verb="would remove"; [ "$1" = "--apply" ] && { apply=yes; verb="removed"; }
 n=0
-branches=$(git -C "$ROOT" for-each-ref --format='%(refname:short)' refs/heads 2>/dev/null)
-verb="would remove"; [ "$1" = "--apply" ] && verb="removed"
-for p in "$W"/*.md "$W"/scratch/*; do
-  [ -e "$p" ] || continue
-  id=$(basename "$p" .md)
-  case "$id" in board|no-issue) continue ;; esac
-  printf '%s\n' "$branches" | grep -q -- "$id" && continue
-  [ "$1" = "--apply" ] && rm -rf -- "$p"
-  echo "$verb ${p#$ROOT/}"; n=$((n + 1))
+drop() { [ $apply = yes ] && rm -rf -- "$1"; echo "$verb ${1#"$ROOT"/}"; n=$((n + 1)); }
+keep() { echo "kept ${1#"$ROOT"/} ($2)"; }
+skip() { case "$1" in board|no-issue) return 0 ;; esac; return 1; }
+
+# One entry at a time, never a list of ids: a name may hold spaces or glob characters.
+# Scratch first, while the handoffs that decide about it are still there.
+if [ -L "$W/scratch" ]; then echo "kept .agents/work/scratch (scratch is a link: not followed)"
+else
+  for p in "$W"/scratch/*; do
+    [ -e "$p" ] || continue
+    id=${p##*/}; skip "$id" && continue
+    # Without a handoff there is no evidence: research often exists before its branch does.
+    if [ ! -f "$W/$id.md" ]; then keep "$p" "no handoff says its task is over"
+    elif leftover "$W/$id.md"; then drop "$p"; fi
+  done
+fi
+for p in "$W"/*.md; do
+  [ -f "$p" ] || continue
+  id=${p##*/}; skip "${id%.md}" && continue
+  if leftover "$p"; then drop "$p"; elif [ -n "$why" ]; then keep "$p" "$why"; fi
 done
-if [ $n -eq 0 ]; then echo "STATUS: OK_NOTHING"; elif [ "$1" = "--apply" ]; then echo "STATUS: OK_REMOVED $n"; else echo "STATUS: OK_DRY_RUN $n"; fi
+if [ $n -eq 0 ]; then echo "STATUS: OK_NOTHING"; elif [ $apply = yes ]; then echo "STATUS: OK_REMOVED $n"; else echo "STATUS: OK_DRY_RUN $n"; fi

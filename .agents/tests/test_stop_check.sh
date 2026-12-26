@@ -36,7 +36,44 @@ jq '.checks.failing = {stage:"commit", os:"any", cmd:"false"}' .agents/harness.j
 check "attended: lint only, passes" "" "$(s)"
 rm -f .agents/work/.stop-check-ok
 check "unattended: commit stage blocks" "block" "$(HARNESS_MODE=unattended s | jq -r .decision)"
+# A check that could not run (no STATUS line) is said out loud, counted like a failure and never remembered as passed.
+rm -f .agents/work/.stop-check-ok .agents/work/.stop-check-tries
+cp .agents/bin/lint ../lint.ok
+for broken in 'if then' 'echo boom-no-jq >&2; exit 2' 'missing'; do
+  if [ "$broken" = missing ]; then rm .agents/bin/lint; else printf '#!/usr/bin/env bash\n%s\n' "$broken" > .agents/bin/lint; fi
+  out=$(s)
+  check "$broken: blocks" "block" "$(printf '%s' "$out" | jq -r .decision)"
+  contains "$broken: agent is told" "could not run" "$(printf '%s' "$out" | jq -r .reason)"
+  contains "$broken: user is told" "could not run" "$(printf '%s' "$out" | jq -r .systemMessage)"
+  check "$broken: not remembered as passed" "no" "$([ -e .agents/work/.stop-check-ok ] && echo yes || echo no)"
+  cp ../lint.ok .agents/bin/lint; chmod +x .agents/bin/lint
+done
+printf '#!/usr/bin/env bash\necho boom-last-line >&2; exit 2\n' > .agents/bin/lint
+contains "the last error lines are shown" "boom-last-line" "$(s | jq -r .reason)"
+jq '.stopCheckTries = 1' .agents/harness.json > x && mv x .agents/harness.json
+out=$(s '{"stop_hook_active":true}')
+check "could not run: no endless loop" "null" "$(printf '%s' "$out" | jq -r .decision)"
+contains "could not run: giving up says so" "could not run" "$(printf '%s' "$out" | jq -r .systemMessage)"
+check "gave up: still not remembered" "no" "$([ -e .agents/work/.stop-check-ok ] && echo yes || echo no)"
+jq 'del(.stopCheckTries)' .agents/harness.json > x && mv x .agents/harness.json
+rm -f .agents/work/.stop-check-tries; mkdir .agents/work/.stop-check-tries
+check "count not writable: a repeat stop is let through" "null" "$(s '{"stop_hook_active":true}' | jq -r .decision)"
+rmdir .agents/work/.stop-check-tries
+cp ../lint.ok .agents/bin/lint
+# A check log that cannot be written is not a failed check: the hook says it could not run.
+jq '.checks = {c:{stage:"commit", os:"any", cmd:"true"}}' .agents/harness.json > x && mv x .agents/harness.json
+rm -rf .agents/work/logs; : > .agents/work/logs
+contains "log not writable: could not run" "could not run" "$(HARNESS_MODE=unattended s | jq -r .reason)"
+rm .agents/work/logs
+# Without jq the hook cannot read its config or run the checks: it says so, and sends the agent back only once.
+mkdir -p "$T/nojq"; for c in bash sh cat dirname git grep; do ln -s "$(command -v $c)" "$T/nojq/$c"; done
+nojq() { printf '%s' "$1" | PATH="$T/nojq" "$T/repo/.agents/hooks/stop-check.sh" 2>&1; }
+out=$(nojq '{}')
+contains "no jq: agent is told" '"decision":"block"' "$out"; contains "no jq: names it" "jq is missing" "$out"
+check "no jq: valid JSON" "block" "$(printf '%s' "$out" | jq -r .decision)"
+check "no jq: second stop is let through" "null" "$(nojq '{"stop_hook_active": true}' | jq -r .decision)"
 jq '.stopCheck = "off"' .agents/harness.json > x && mv x .agents/harness.json
+check "no jq but off: silent" "" "$(nojq '{}')"
 check "off: silent" "" "$(s)"
 check "off stays off when unattended" "" "$(HARNESS_MODE=unattended s)"
 check "wired in settings" "yes" "$(jq -r '.hooks.Stop[].hooks[].command' "$SRC/.claude/settings.json" 2>/dev/null | grep -q stop-check.sh && echo yes)"

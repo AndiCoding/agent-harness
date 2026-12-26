@@ -10,6 +10,7 @@ Every `.agents/bin` script ends with `STATUS: <CODE> [detail]`. Act on the code;
 |---|---|---|
 | `check <name>` / `--stage <s>` | OK | continue |
 | | FAILED `<names>` | `triage <name>` |
+| | LOG_FAILED `<log paths>` | the check did not run, so it neither passed nor failed: make the path writable (permissions, disk, something else in its place), then rerun |
 | | NO_CHECKS | tell the user the stage has no checks in `.agents/harness.json` |
 | | UNKNOWN_CHECK | `check --list` |
 | `triage <name> [--rerun]` | BUILD | fix the compile error in the lines shown |
@@ -25,8 +26,8 @@ Every `.agents/bin` script ends with `STATUS: <CODE> [detail]`. Act on the code;
 | `gate-check artifacts` | OK / FAILED `<n>` | design files only: export each listed artifact to `docs/design/`, fix each broken link, rerun |
 | `board-cache` | FRESH | use the lines shown; no board call |
 | | STALE / MISSING / TOO_LONG | board-scout `related` |
-| `work-gc` | OK_NOTHING | nothing left over; continue |
-| | OK_DRY_RUN `<n>` | show the list, `--apply` after a yes (unattended: `--apply` runs without asking) |
+| `work-gc` | OK_NOTHING | nothing left over, or `.agents/work` is a link (nothing is ever removed there); continue |
+| | OK_DRY_RUN `<n>` | read the list, show it, `--apply` after a yes (it asks in every mode: it cannot be undone) |
 | | OK_REMOVED `<n>` | done |
 | `repeats` | OK_NONE | no repeated ad hoc command; continue |
 | | CANDIDATES `<n>` | propose a script for the top one (playground → verify → promote) |

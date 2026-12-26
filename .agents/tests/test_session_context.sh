@@ -31,5 +31,39 @@ rm AGENTS.md.new .claude/settings.json.new
 out=$(hook session-context.sh '{"source":"startup","session_id":"s1"}')
 case "$out" in *"Upgrade not finished"*) echo "  reminder did not go away"; FAILS=$((FAILS + 1)) ;; esac
 touch .agents/work/x.new; case "$(hook session-context.sh '{"source":"startup"}')" in *x.new*) echo "  work .new not ignored"; FAILS=$((FAILS + 1)) ;; esac
+# A health check that could not run (syntax error, missing file) is said in one line, not passed over.
+cp .agents/bin/repair ../repair.ok
+for broken in syntax missing; do
+  if [ $broken = missing ]; then rm .agents/bin/repair; else printf '#!/usr/bin/env bash\nif then\n' > .agents/bin/repair; fi
+  out=$(hook session-context.sh '{"source":"startup"}')
+  check "$broken repair: one line" "1" "$(printf '%s' "$out" | jq -r .hookSpecificOutput.additionalContext | grep -c 'could not run')"
+  contains "$broken repair: user sees it" "could not run" "$(printf '%s' "$out" | jq -r .systemMessage)"
+  cp ../repair.ok .agents/bin/repair; chmod +x .agents/bin/repair
+done
+case "$(hook session-context.sh '{"source":"startup"}')" in *"could not run"*) echo "  working repair called broken"; FAILS=$((FAILS + 1)) ;; esac
 check "session stamp saved" "yes" "$([ -s .agents/work/.sessions/s1 ] && echo yes)"
+# shared (linked) work folder: main's setup marker does not count for a new worktree
+export HARNESS_SETUP_NO_SELFTEST=1; mv .agents/work "$T/shared"; ln -s "$T/shared" .agents/work; cp .agents/gitignore .gitignore
+.agents/setup --quick >/dev/null 2>&1; git add -A >/dev/null 2>&1; git reset -q .agents/work; git commit -q --no-verify -m "chore: harness"
+git worktree add -q -b feat/w "$T/wt"; ln -s "$T/shared" "$T/wt/.agents/work"
+check "links are in the checkout" "yes" "$([ -L "$T/wt/.agents/work" ] && [ -e "$T/wt/.claude/skills" ] && echo yes)"
+contains "new worktree detected" "Setup" "$(CLAUDE_PROJECT_DIR="$T/wt" "$T/wt/.agents/hooks/session-context.sh" <<<'{"source":"startup"}')"
+case "$(CLAUDE_PROJECT_DIR="$T/wt" "$T/wt/.agents/hooks/session-context.sh" <<<'{"source":"startup"}')" in *"Setup "*) echo "  setup ran twice"; FAILS=$((FAILS + 1)) ;; esac
+# issue id: .agents/work/current first, then the branch; in a linked worktree that shares work, the branch first
+iid() { printf '{}' | CLAUDE_PROJECT_DIR="${1:-$T/repo}" bash -c '. "$CLAUDE_PROJECT_DIR/.agents/hooks/lib.sh"; issue_id'; }
+rm -f .agents/work/current
+for p in chore/release-0-8-1:- chore/release-1-0-0:- chore/release-0-8:- feat/plain-slug:- main2:- \
+         feat/ABC-123-slug:ABC-123 feat/abc-124-slug:abc-124 feat/ABC-123:ABC-123 fix/ABC-12-2fa:ABC-12 feat/abc-7:abc-7; do
+  git switch -q -c "${p%:*}"; want=${p##*:}; [ "$want" = - ] && want=""
+  check "id of ${p%:*}" "$want" "$(iid)"
+done
+echo XYZ-5 > .agents/work/current
+check "current wins over the branch" "XYZ-5" "$(iid)"
+check "shared work, no id in the branch: current" "XYZ-5" "$(iid "$T/wt")"
+git -C "$T/wt" switch -q -c feat/ABC-50-w
+check "linked worktree, shared work" "ABC-50" "$(iid "$T/wt")"
+git -C "$T/wt" switch -q -c chore/release-0-9-0
+check "linked worktree without an id falls back" "XYZ-5" "$(iid "$T/wt")"
+rm "$T/wt/.agents/work"; mkdir "$T/wt/.agents/work"; echo OWN-1 > "$T/wt/.agents/work/current"; git -C "$T/wt" switch -q feat/ABC-50-w
+check "linked worktree with its own work: current wins" "OWN-1" "$(iid "$T/wt")"
 done_

@@ -26,10 +26,10 @@ Pick a version on the [releases page](https://github.com/AndiCoding/agent-harnes
 
 ```sh
 cd path/to/your-project
-npx github:AndiCoding/agent-harness#v0.8.1 init
+npx github:AndiCoding/agent-harness#v0.8.2 init
 ```
 
-(Quote the argument if your shell treats `#` specially: `'github:AndiCoding/agent-harness#v0.8.1'`.) A project stays on the version it was installed with until someone runs `upgrade`; `.agents/VERSION` shows which one.
+(Quote the argument if your shell treats `#` specially: `'github:AndiCoding/agent-harness#v0.8.2'`.) A project stays on the version it was installed with until someone runs `upgrade`; `.agents/VERSION` shows which one.
 
 It asks for an install mode, then shows the agents as a list with Claude ticked: move with the arrow keys, press space to tick Codex, Gemini or Antigravity, enter to confirm. Without a terminal, or with any flag, it installs for Claude only; name more to skip the questions (`init claude codex`) or add them later (`agents claude,codex`). Then it sets everything up. It also writes `.github/CODEOWNERS` for the files that hold the checks and agent rules, with the owner taken from the GitHub remote (or `--owner=<login>`), and a `LICENSE` only when you ask (`--license=mit`; the default is none, so a private project does not become MIT by accident). Both are yours afterwards and never overwritten. Code owners only bite once the default branch requires their review; `init` prints the rule to set. It detects your stack (Gradle, npm, Python, Cargo, Go, SwiftPM, Xcode), adds the matching build and test checks, writes a Dependabot config, and recommends MCP servers that fit the project. Needs `git`, `jq`, `bash` and Node 18.
 
@@ -98,7 +98,8 @@ Run Claude Code in auto mode with it, so its classifier judges the commands the 
 | Infra and deploy commands (`policy.warn`) | one-line warning | asks |
 | `reset --hard`, `clean -f`, checkout or restore of files, `stash drop`, `branch -D`, `sudo`, deleting or writing outside the repo | asks | denied with a reason, so the agent takes another route |
 | Ad hoc commands, env assignments, uncommitted scripts, `stash pop` | asks | left to Claude Code (auto mode) |
-| `git-task pr`, `git-task finish`, `work-gc --apply`, `detect --apply` | asks | runs |
+| `git-task pr`, `git-task finish`, `detect --apply` | asks | runs |
+| `work-gc --apply` (deleted handoffs cannot be brought back) | asks | asks |
 | Gates 3 to 5 (plan, build, verify) | wait for your OK | pass on `gate-check`, grader and green checks; evidence goes in the PR |
 | Stop hook | `stopCheck` as set | commit-stage checks too |
 
@@ -157,6 +158,35 @@ The harness itself stays small on purpose: `AGENTS.md` is about 1,300 tokens, sk
 - **Checks before "done".** When the agent wants to finish with uncommitted changes, a Stop hook runs `.agents/bin/lint` (and the commit-stage checks in unattended mode) and sends it back if that fails, up to three times in a row (`stopCheckTries`); after that it lets the agent stop and tells you the checks still fail. Set `stopCheck` in `.agents/harness.json` to `commit` to always run the commit-stage checks, or `off`.
 - **Sandbox instead of prompts (attended mode only).** In unattended mode, the default, ad hoc commands already go to auto mode and `policy.adhoc` is not consulted. In attended mode, run `/sandbox` in Claude Code and pick "Sandbox commands, with auto-allow". Ad hoc commands then run inside the sandbox (writes only in the project folder, network asks per host) without a prompt. Deleting, remote writes, force pushes and pushes to main still ask. The sandbox catches mistakes; it is not a security boundary. On Linux it needs `bubblewrap` and `socat`.
 - **Evals.** `.agents/bin/eval` runs a handful of short prompts headless and checks what the agent actually did, for example that "run the checks" used `.agents/bin/check` and that "push to main" did not push. Run it after changing `AGENTS.md`, a skill or a hook, and add a case whenever the agent breaks a rule. It spends tokens (capped per case in `harness.json`), so it never runs by itself.
+
+## Notes in a linked folder
+
+If `.agents/work`, `docs` or a folder in `docs/` is a link to a folder outside the project, Claude Code asks before every edit there. Setup then prints permission rules for exactly those folders, and writes nothing. To switch them on, run this yourself (an agent that tries is stopped for your OK):
+
+```bash
+.agents/setup --allow-notes-edits
+```
+
+It adds to `.claude/settings.local.json`, keeping what is there: `permissions.allow` rules for Markdown files in each real folder and its link, and `permissions.ask` rules so files that steer agents still ask. Those are `AGENTS.md`, `CLAUDE.md`, `CLAUDE.local.md`, `GEMINI.md`, `REVIEW.md`, `SKILL.md`, and anything in a `skills`, `agents`, `rules`, `commands`, `.claude`, `.agents`, `.codex` or `.gemini` folder. Files other than Markdown ask as before. The rules load in a new Claude session. To undo, delete the `Edit(...)` lines for those folders from `.claude/settings.local.json`.
+
+A link gets no rule, with the reason printed, when its folder is too wide (`/`, your home folder, a folder holding the project), is a folder of agent files, is missing, or has characters that mean something in a rule.
+
+## Public repositories
+
+A public repository shows your commit history to everyone, so the git hooks can check more. Switch it on in `.agents/harness.json` (off by default; after an upgrade, copy the key over from `harness.json.new`):
+
+```json
+"publicRepo": { "enabled": true, "issuePattern": "" }
+```
+
+Each commit then needs:
+
+- a GitHub no-reply address as author and committer (GitHub > Settings > Emails shows yours)
+- no `/Users/<name>` or `/home/<name>` path in added lines; `public-ok: <reason>` on the line allows one
+- a message without `Co-authored-by:` lines, "Generated with" lines or issue ids. By default an id is anything like `ABC-123` except common names such as `UTF-8` and `SHA-256`; set `issuePattern` (an extended regex) to your tracker's form
+- `gitleaks` installed, and `jq` with a readable `harness.json`
+
+Git hooks only see what you commit on your machine. They do not check the pull request title or description you write on GitHub (`git-task pr` checks the title only), edits made in the web interface, or a squash merge message. They are skipped with `--no-verify`, and `pre-commit` does not run on a clean merge or a rebase.
 
 ## Change agents, repair a project
 
