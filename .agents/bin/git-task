@@ -54,9 +54,12 @@ case "$1" in
       for p in .agents AGENTS.md CLAUDE.md .gemini .claude/settings.local.json; do
         [ -e "$ROOT/$p" ] && [ ! -e "$d/$p" ] && { mkdir -p "$(dirname "$d/$p")"; cp -R "$ROOT/$p" "$d/$p"; }
       done
-      rm -rf "$d/.agents/work"; (cd "$d" && .agents/setup --quick >/dev/null 2>&1)
+      rm -rf "$d/.agents/work"
     fi
-    mkdir -p "$d/.agents/work"
+    # Untracked links of the main checkout (shared work or docs folders), before anything creates a folder there.
+    "$(dirname "$0")/../setup" --links "$d" 2>/dev/null | grep -v '^STATUS:'
+    [ "$(cat "$ROOT/.agents/MODE" 2>/dev/null)" = ignore ] && (cd "$d" && .agents/setup --quick >/dev/null 2>&1)
+    [ -L "$d/.agents/work" ] || mkdir -p "$d/.agents/work"
     out OK_CREATED "$d" ;;
   list)
     git worktree list

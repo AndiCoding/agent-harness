@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # .agents/setup: idempotent; never takes over another tool's git hooks or a real .claude folder.
 . "$(dirname "$0")/lib.sh"; mkrepo
+export HARNESS_SETUP_NO_SELFTEST=1 # a call without --quick must never start a selftest, which runs this test again
 rm -rf .claude
 s() { .agents/setup --quick 2>&1 | tail -n1; }
 check "fresh" "STATUS: OK" "$(s)"
@@ -37,4 +38,36 @@ contains "only missing files" "fixed   docs/design/: decisions.md" "$(.agents/se
 check "never overwrites" "mine" "$(cat docs/design/README.md)"
 check "second run" "ok      docs/design/" "$(.agents/setup --quick | grep 'docs/design')"
 check "no architecture folder" "no" "$([ -d docs/architecture ] && echo yes || echo no)"
+# worktrees get the main checkout's untracked links (shared notes folders)
+cd "$T" && rm -rf "$T/repo" && mkrepo; rm -rf .claude
+mkdir -p "$T/shared/work" "$T/shared/design" docs; echo keep > "$T/shared/work/n.md"; echo t > docs/guide.md
+cp .agents/gitignore .gitignore; git add -A >/dev/null; git commit -q -m "chore: init"
+rm -rf .agents/work; ln -s "$T/shared/work" .agents/work; ln -s ../../shared/design docs/design
+ln -s "$T/gone" docs/lost; ln -s guide.md docs/tracked; git add docs/tracked; git commit -q -m "chore: tracked link"
+check "linked work not committable" "" "$(git status --porcelain | grep agents/work)"
+w="$T/wt"; git worktree add -q -b feat/x "$w"
+mkdir -p "$w/.agents/work/logs" "$w/.agents/work/scratch"; touch "$w/.agents/work/.setup" "$w/.agents/work/harness-events.log" "$w/.agents/work/.context-k"
+out=$(.agents/setup --links "$w")
+check "work linked" "$T/shared/work" "$(readlink "$w/.agents/work")"
+check "relative link resolved from main" "yes" "$([ "$w/docs/design" -ef "$T/shared/design" ] && [ -L "$w/docs/design" ] && echo yes)"
+check "dangling linked, not created" "yes no" "$([ -L "$w/docs/lost" ] && echo yes) $([ -e "$T/gone" ] && echo yes || echo no)"
+contains "dangling said" "dangling" "$out"
+check "tracked link from the checkout" "guide.md" "$(readlink "$w/docs/tracked")"
+check "worktree clean" "" "$(git -C "$w" status --porcelain)"
+check "links only" "no" "$([ -e "$w/.claude" ] && echo yes || echo no)"
+check "again" "STATUS: OK" "$(.agents/setup --links "$w" | tail -n1)"
+check "shared untouched" "keep" "$(cat "$T/shared/work/n.md")"
+# a worktree made without --links gets them from plain setup, before any mkdir
+w2="$T/wt2"; git worktree add -q -b feat/y "$w2"; "$w2/.agents/setup" --quick >/dev/null
+check "setup links first" "$T/shared/work" "$(readlink "$w2/.agents/work")"
+# a real folder with task files is kept
+w3="$T/wt3"; git worktree add -q -b feat/z "$w3"; mkdir -p "$w3/.agents/work"; echo mine > "$w3/.agents/work/ABC-1.md"
+contains "real folder said" "kept    .agents/work" "$(.agents/setup --links "$w3")"
+check "real folder kept" "mine" "$(cat "$w3/.agents/work/ABC-1.md")"
+# linked docs folder, and a dangling work link: nothing is created in their place
+git rm -rq docs >/dev/null; git commit -q -m "chore: docs move out"; rm -rf docs; ln -s "$T/shared/design" docs; rm .agents/work; ln -s "$T/nowork" .agents/work
+w4="$T/wt4"; git worktree add -q -b feat/q "$w4"; .agents/setup --links "$w4" >/dev/null
+check "docs linked" "$T/shared/design" "$(readlink "$w4/docs")"
+contains "dangling work said" "missing .agents/work" "$("$w4/.agents/setup" --quick 2>&1)"
+check "no folder in its place" "yes no" "$([ -L "$w4/.agents/work" ] && echo yes) $([ -e "$T/nowork" ] && echo yes || echo no)"
 done_

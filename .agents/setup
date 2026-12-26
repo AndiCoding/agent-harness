@@ -1,12 +1,66 @@
 #!/usr/bin/env bash
-# usage: .agents/setup [--quick] [--direnv] [--force-hooks]   (--quick: skip the selftest; used by harness-install and the session-context hook)
+# usage: .agents/setup [--quick] [--direnv] [--force-hooks] | --links [dir]   (--quick: skip the selftest; used by harness-install and the session-context hook. --links: only give a worktree the main checkout's linked work and docs folders)
 # output: one line per step (ok/fixed/kept/missing), then STATUS: OK | HOOKS_PATH_TAKEN <path> | SKILLS_DIR_TAKEN | NOT_A_REPO. Idempotent; never replaces another tool's git hooks or a real .claude folder.
 # verify: .agents/tests/test_setup.sh
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+caller=$PWD
 cd "$ROOT" || exit 2
 git rev-parse --git-dir >/dev/null 2>&1 || { echo "STATUS: NOT_A_REPO (git init first)"; exit 1; }
 has() { case " $ARGS " in *" $1 "*) return 0 ;; esac; return 1; }
 ARGS="$*"; status=OK; detail=""
+
+# Worktrees: the main checkout's untracked links (.agents/work, docs, docs/*: shared notes folders) exist there only.
+# generated <dir> <rel> -> 0 when the real folder holds nothing but what setup and the hooks write.
+generated() {
+  [ -z "$(git -C "$1" ls-files -- "$2" 2>/dev/null | head -n 1)" ] || return 1
+  if [ "$2" = .agents/work ]; then
+    [ -z "$(cd "$1/$2" && find . -mindepth 1 ! -path ./logs ! -path ./scratch ! -path ./harness-events.log ! -path './.setup*' \
+      ! -path ./.context-k ! -path ./.context-nudged ! -path './.stop-check-*' ! -path ./.shellcheck-ok ! -path ./repeats.log \
+      ! -path ./.sessions ! -path './.sessions/*' ! -path ./.cost ! -path './.cost/*' 2>/dev/null | head -n 1)" ]
+  else # docs: only empty folders and unchanged design templates
+    [ -z "$(cd "$1/$2" && find . ! -type d 2>/dev/null | while IFS= read -r f; do
+      [ ! -L "$f" ] && cmp -s "$f" "$ROOT/.agents/templates/design/${f##*/}" || echo "$f"; done)" ]
+  fi
+}
+ignore_link() { # dir rel: a pattern ending in "/" does not match a link, so make sure it can never be committed
+  git -C "$1" check-ignore -q "$2" 2>/dev/null && return 0
+  ex=$(cd "$1" && cd "$(git rev-parse --git-common-dir)" && pwd)/info/exclude
+  mkdir -p "$(dirname "$ex")" && printf '\n/%s\n' "$2" >> "$ex" && echo "fixed   /$2 added to .git/info/exclude (a link must not be committed)"
+}
+link_one() { # main dir rel
+  src="$1/$3"; dst="$2/$3"
+  [ -L "$src" ] || return 0
+  git -C "$1" ls-files --error-unmatch -- "$3" >/dev/null 2>&1 && return 0 # tracked: it comes with the checkout
+  t=$(readlink "$src"); case "$t" in /*) ;; *) t="$(dirname "$src")/$t" ;; esac
+  case "$3" in docs/*) [ -L "$2/docs" ] && return 0 ;; esac
+  [ "$dst" -ef "$src" ] && [ ! -L "$dst" ] && return 0 # the same file: dst is reached through another link
+  if [ -L "$dst" ]; then
+    [ "$(readlink "$dst")" = "$t" ] || [ "$dst" -ef "$src" ] || { echo "kept    $3 links elsewhere than in the main checkout"; return 0; }
+  else
+    if [ -e "$dst" ]; then
+      [ -d "$dst" ] && generated "$2" "$3" && rm -rf "$dst" ||
+        { echo "kept    $3 has its own files here; the main checkout links it to $t (move them there, delete it, run .agents/setup --links)"; return 0; }
+    fi
+    mkdir -p "$(dirname "$dst")" && ln -s "$t" "$dst" && echo "fixed   $3 -> $t"
+  fi
+  [ -e "$src" ] || echo "missing $3: the link in the main checkout is dangling ($t); nothing is created in its place"
+  ignore_link "$2" "$3"
+}
+links() { # dir
+  main=$(git -C "$1" worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')
+  main=$(cd "$main" 2>/dev/null && pwd -P) || return 0
+  d=$(cd "$1" && pwd -P)
+  if [ "$main" = "$d" ]; then [ -L "$d/.agents/work" ] && ignore_link "$d" .agents/work; return 0; fi
+  link_one "$main" "$d" .agents/work
+  if [ -L "$main/docs" ]; then link_one "$main" "$d" docs
+  else for p in "$main"/docs/* "$main"/docs/.[!.]*; do link_one "$main" "$d" "docs/${p##*/}"; done; fi
+}
+if [ "$1" = --links ]; then
+  to=$ROOT; [ -z "$2" ] || to=$(cd "$caller" && cd "$2" 2>/dev/null && pwd) || to=""
+  [ -n "$to" ] && git -C "$to" rev-parse --git-dir >/dev/null 2>&1 || { echo "STATUS: NOT_A_REPO ($2)"; exit 1; }
+  links "$to"; echo "STATUS: OK"; exit 0
+fi
+links "$ROOT"
 
 # Git hooks: only take core.hooksPath if nobody else uses it, unless --force-hooks.
 cur=$(git config core.hooksPath)
@@ -22,7 +76,8 @@ else
   git config core.hooksPath .agents/githooks && echo "fixed   git hooks: core.hooksPath = .agents/githooks${cur:+ (was $cur)}"
 fi
 
-mkdir -p .agents/work/logs .agents/work/scratch && echo "ok      .agents/work/ (gitignored)"
+if [ -L .agents/work ] && [ ! -e .agents/work ]; then echo "missing .agents/work: it links to $(readlink .agents/work), which is not there; nothing is created in its place"
+else mkdir -p .agents/work/logs .agents/work/scratch && echo "ok      .agents/work/ (gitignored)"; fi
 mode=$(cat .agents/MODE 2>/dev/null); mode=${mode:-committed}
 MARK=.harness-copy   # marks a .claude/<dir> that is a copy made by setup (standard mode)
 clients=$(cat .agents/CLIENTS 2>/dev/null); clients=${clients:-antigravity,claude,codex,gemini}
@@ -72,7 +127,11 @@ if has --direnv; then
   echo "ok      .envrc adds .agents/bin to PATH (run: direnv allow)"
 fi
 # Marker for the session-context hook: setup ran here, with this outcome.
-printf '%s %s %s\n' "$status" "$(cat .agents/VERSION 2>/dev/null)" "$mode" > .agents/work/.setup
+# A linked work folder is shared by every worktree, so it also needs one marker per checkout.
+if [ -d .agents/work ]; then
+  marks=.setup; [ -L .agents/work ] && marks=".setup .setup-$(pwd -P | cksum | cut -d' ' -f1)"
+  for m in $marks; do printf '%s %s %s\n' "$status" "$(cat .agents/VERSION 2>/dev/null)" "$mode" > ".agents/work/$m"; done
+fi
 if ! has --quick && [ "$HARNESS_SETUP_NO_SELFTEST" != "1" ]; then .agents/bin/selftest | tail -n 2 | head -n 1; fi
 echo "STATUS: $status${detail:+ $detail}"
 [ "$status" = OK ]

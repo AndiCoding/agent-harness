@@ -85,4 +85,9 @@ touch "$T/ghmerges"
 check "merge fails after merging" "OK_MERGED" "$(PATH="$T/fakegh:$PATH" st $g merge)"
 echo OPEN > "$T/ghstate"; rm "$T/ghmerges"
 check "merge really fails" "GH_FAILED" "$(PATH="$T/fakegh:$PATH" st $g merge)"
+# start: a work folder linked in the main checkout is linked in the new worktree too
+git switch -q main; mkdir -p "$T/shared"; rm -rf .agents/work; ln -s "$T/shared" .agents/work
+$g start feat/ABC-20-link >/dev/null 2>&1; w="$T/repo/wt/feat-ABC-20-link"
+check "start links work" "$T/shared" "$(readlink "$w/.agents/work")"
+check "start leaves it clean" "" "$(git -C "$w" status --porcelain | grep work)"
 done_

@@ -14,7 +14,9 @@ links=ok
 case ",$(cat "$ROOT/.agents/CLIENTS" 2>/dev/null || echo claude)," in
   *,claude,*) { [ -e "$ROOT/.claude/skills" ] && [ -e "$ROOT/.claude/agents" ]; } || links=missing ;;
 esac
-if [ ! -f "$WORK/.setup" ] || [ $links = missing ] || [ $stale = yes ]; then
+mark="$WORK/.setup" # a linked work folder is shared by all worktrees: one marker per checkout there
+[ -L "$WORK" ] && mark="$WORK/.setup-$(cd "$ROOT" && pwd -P | cksum | cut -d' ' -f1)"
+if [ ! -f "$mark" ] || [ $links = missing ] || [ $stale = yes ]; then
   if [ -x "$ROOT/.agents/setup" ]; then
     st=$("$ROOT/.agents/setup" --quick 2>/dev/null | tail -n 1)
     case "$st" in

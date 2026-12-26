@@ -32,4 +32,11 @@ out=$(hook session-context.sh '{"source":"startup","session_id":"s1"}')
 case "$out" in *"Upgrade not finished"*) echo "  reminder did not go away"; FAILS=$((FAILS + 1)) ;; esac
 touch .agents/work/x.new; case "$(hook session-context.sh '{"source":"startup"}')" in *x.new*) echo "  work .new not ignored"; FAILS=$((FAILS + 1)) ;; esac
 check "session stamp saved" "yes" "$([ -s .agents/work/.sessions/s1 ] && echo yes)"
+# shared (linked) work folder: main's setup marker does not count for a new worktree
+export HARNESS_SETUP_NO_SELFTEST=1; mv .agents/work "$T/shared"; ln -s "$T/shared" .agents/work; cp .agents/gitignore .gitignore
+.agents/setup --quick >/dev/null 2>&1; git add -A >/dev/null 2>&1; git reset -q .agents/work; git commit -q --no-verify -m "chore: harness"
+git worktree add -q -b feat/w "$T/wt"; ln -s "$T/shared" "$T/wt/.agents/work"
+check "links are in the checkout" "yes" "$([ -L "$T/wt/.agents/work" ] && [ -e "$T/wt/.claude/skills" ] && echo yes)"
+contains "new worktree detected" "Setup" "$(CLAUDE_PROJECT_DIR="$T/wt" "$T/wt/.agents/hooks/session-context.sh" <<<'{"source":"startup"}')"
+case "$(CLAUDE_PROJECT_DIR="$T/wt" "$T/wt/.agents/hooks/session-context.sh" <<<'{"source":"startup"}')" in *"Setup "*) echo "  setup ran twice"; FAILS=$((FAILS + 1)) ;; esac
 done_
