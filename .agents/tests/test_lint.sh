@@ -21,7 +21,8 @@ check "a newer bash in that place is not asked" "STATUS: OK" "$(FAKE_VER=5.2.0 B
 check "no bash 3 at all is harmless" "STATUS: OK" "$(BASH3="$T/none" .agents/bin/lint | tail -n1)"
 case "$(/bin/bash -c 'echo $BASH_VERSION' 2>/dev/null)" in
   3.*) printf '#!/usr/bin/env bash\nx=$(case a in a) echo ;; esac)\n' > .agents/tests/zz.sh
-    contains "the real bash 3 is used by default" "syntax error under bash 3: .agents/tests/zz.sh" "$(.agents/bin/lint)" ;;
+    # reported as "under bash 3" only when the bash on PATH is newer
+    check "the real bash 3 is used by default" "1" "$(.agents/bin/lint | grep -c '^syntax error.*: \.agents/tests/zz\.sh')" ;;
 esac
 rm .agents/tests/zz.sh
 # With shellcheck (a fake one here) an error is reported every time, a clean file is not read again until it changes, and a crash is not a pass.
