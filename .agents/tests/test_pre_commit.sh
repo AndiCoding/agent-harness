@@ -34,6 +34,24 @@ git reset -q
 git mv AGENTS.md moved.local; check "rename into a hidden name" 1 "$(pc)"
 git mv moved.local AGENTS.md
 
+# Odd names, a subfolder, a merge, and the same number of git processes for any number of files.
+git reset -q
+odd=$'private-notes/two\nlines'; echo x > "$odd"; echo x > "private-notes/sp ø.md"
+git add -f -- "$odd"; check "newline in a name" 1 "$(pc)"; git rm -q --cached -- "$odd"
+git add -f "private-notes/sp ø.md"; mkdir -p sub
+check "run from a subfolder" 1 "$(cd sub && "$BASH" ../.agents/githooks/pre-commit >/dev/null 2>&1; echo $?)"
+git reset -q
+git checkout -q -b other; echo m > theirs.local; git add -f theirs.local; git commit -qm "test: theirs"
+git checkout -q main; git merge -q --no-commit --no-ff other >/dev/null 2>&1
+check "a file coming in from a merge" 0 "$(pc)"
+git add -f private-notes/a.md; check "a hidden file added during a merge" 1 "$(pc)"
+git merge --abort 2>/dev/null; git reset -q; rm -f theirs.local
+mkdir many "$T/count"; i=0; while [ $i -lt 30 ]; do i=$((i + 1)); echo $i > "many/$i"; done; git add many
+printf '#!/bin/sh\necho >> "%s/calls"\nexec "%s" "$@"\n' "$T" "$(command -v git)" > "$T/count/git"; chmod +x "$T/count/git"
+: > "$T/calls"; PATH=$T/count:$PATH "$BASH" .agents/githooks/pre-commit >/dev/null 2>&1
+n=$(wc -l < "$T/calls" | tr -d ' '); check "no git call per added file ($n calls)" yes "$([ "$n" -lt 15 ] && echo yes || echo no)"
+git reset -q; rm -rf many sub
+
 # Linked worktree: info/exclude is in the common git dir.
 git worktree add -q "$T/wt" -b wt; cp -R .agents "$T/wt/"
 cd "$T/wt" || exit 1
@@ -45,7 +63,7 @@ git reset -q; rm -f s.local bad.sh x.json; save
 cfg() { jq "$1" .agents/harness.json > "$T/h" && cp "$T/h" .agents/harness.json; }
 err() { "$BASH" .agents/githooks/pre-commit 2>&1 >/dev/null; }
 # A PATH with the tools the hook needs, so that gitleaks and jq can be left out or faked.
-mkdir "$T/bin"; for t in bash env git jq head grep sed awk wc tr dirname cat cp rm ln; do ln -s "$(command -v $t)" "$T/bin/$t"; done
+mkdir "$T/bin"; for t in bash env git jq head grep sed awk wc tr dirname cat cp rm ln sort comm; do ln -s "$(command -v $t)" "$T/bin/$t"; done
 printf '#!/bin/sh\nexit 0\n' > "$T/leaks"; chmod +x "$T/leaks"
 FULL_PATH=$PATH; PATH=$T/bin
 u=/Users h=/home # split, so this file passes the check itself

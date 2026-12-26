@@ -24,17 +24,23 @@ fi
 exclude="$(git rev-parse --git-common-dir)/info/exclude" # common dir: a linked worktree has no info/ of its own
 if [ -f "$exclude" ]; then
   exclude="$(cd "$(dirname "$exclude")" && pwd -P)/exclude"
-  added=()
-  while IFS= read -r -d '' f; do
-    git rev-parse -q --verify "MERGE_HEAD:$f" >/dev/null 2>&1 || added+=("$f")
-  done < <(git diff --cached --name-only --no-renames --diff-filter=A -z)
-  if [ "${#added[@]}" -gt 0 ]; then
-    hidden=$(git --literal-pathspecs -C "$root" -c core.quotePath=false ls-files --cached --ignored --exclude-from="$exclude" -- "${added[@]}") || { echo "pre-commit: could not check for files hidden in .git/info/exclude" >&2; fail=1; }
-    if [ -n "$hidden" ]; then
-      echo "pre-commit: these files are hidden in .git/info/exclude and must not be committed (unstage: git rm --cached <file>):" >&2
-      printf '%s\n' "$hidden" | head -n 10 >&2
-      fail=1
+  # Lists are NUL-separated; as lines (a newline in a name is \001) they sort and compare with one process each.
+  as_lines() { tr '\n\000' '\001\n' | LC_ALL=C sort; }
+  added_since() { git -C "$root" diff --cached --no-relative --name-only --no-renames --diff-filter=A -z "$@" | as_lines; }
+  both() { LC_ALL=C comm -12 <(printf '%s\n' "$1") <(printf '%s\n' "$2"); }
+  hidden=$(set -o pipefail
+    added=$(added_since) || exit 1
+    [ -n "$added" ] || exit 0
+    if git rev-parse -q --verify MERGE_HEAD >/dev/null; then
+      from_us=$(added_since MERGE_HEAD) || exit 1
+      added=$(both "$added" "$from_us")
     fi
+    ignored=$(git -C "$root" ls-files --cached --ignored --exclude-from="$exclude" -z | as_lines) || exit 1
+    both "$added" "$ignored") || { echo "pre-commit: could not check for files hidden in .git/info/exclude" >&2; fail=1; }
+  if [ -n "$hidden" ]; then
+    echo "pre-commit: these files are hidden in .git/info/exclude and must not be committed (unstage: git rm --cached <file>):" >&2
+    printf '%s\n' "$hidden" | head -n 10 | tr '\001' '?' >&2
+    fail=1
   fi
 fi
 max=$(jq -r '.agentsMdMaxLines // 150' "$root/.agents/harness.json" 2>/dev/null || echo 150)
