@@ -54,6 +54,25 @@ git branch -q chore/ABC-9-dirty; git worktree add -q "$T/repo/.claude/worktrees/
 git merge -q chore/ABC-9-dirty >/dev/null 2>&1; echo x >> "$T/repo/.claude/worktrees/ABC-9-dirty/f.txt"
 check "finish odd dirty" "DIRTY" "$(PATH=/usr/bin:/bin st $g finish chore/ABC-9-dirty)"
 git -C "$T/repo/.claude/worktrees/ABC-9-dirty" checkout -q f.txt; git worktree remove "$T/repo/.claude/worktrees/ABC-9-dirty"; git branch -q -D chore/ABC-9-dirty
+# a handoff that exists only in the worktree (or differs there) stops finish: removing the worktree would lose it
+printf '\n.agents/work\n' >> .git/info/exclude
+git branch -q chore/ABC-30-h; w30="$T/repo/.claude/worktrees/ABC-30-h"; git worktree add -q "$w30" chore/ABC-30-h
+mkdir -p "$w30/.agents/work" .agents/work; echo notes > "$w30/.agents/work/ABC-30.md"; echo cache > "$w30/.agents/work/board.md"
+out=$(PATH=/usr/bin:/bin $g finish chore/ABC-30-h)
+check "handoff only in worktree" "STATUS: HANDOFF_ONLY_IN_WORKTREE .agents/work/ABC-30.md" "$(printf '%s\n' "$out" | tail -n1)"
+contains "says how to go on" "rerun" "$out"
+check "nothing removed" "yes yes" "$([ -f "$w30/.agents/work/ABC-30.md" ] && echo yes) $(git branch --list chore/ABC-30-h | grep -q . && echo yes)"
+echo older > .agents/work/ABC-30.md
+check "handoff differs" "HANDOFF_ONLY_IN_WORKTREE" "$(PATH=/usr/bin:/bin st $g finish chore/ABC-30-h)"
+echo notes > .agents/work/ABC-30.md
+check "handoff copied back" "OK_CLEANED" "$(PATH=/usr/bin:/bin st $g finish chore/ABC-30-h)"
+# a linked work folder is shared: no stop, and removing the worktree leaves its contents alone
+mv .agents/work "$T/work.real"; mkdir -p "$T/notes/scratch"; echo keep > "$T/notes/ABC-31.md"; echo s > "$T/notes/scratch/s"; ln -s "$T/notes" .agents/work
+git branch -q chore/ABC-31-l; w31="$T/repo/.claude/worktrees/ABC-31-l"; git worktree add -q "$w31" chore/ABC-31-l; .agents/setup --links "$w31" >/dev/null
+check "work linked" "$T/notes" "$(readlink "$w31/.agents/work")"
+check "finish with linked work" "OK_CLEANED" "$(PATH=/usr/bin:/bin st $g finish chore/ABC-31-l)"
+check "linked contents untouched" "keep s no" "$(cat "$T/notes/ABC-31.md") $(cat "$T/notes/scratch/s") $([ -e "$w31" ] && echo yes || echo no)"
+rm .agents/work; mv "$T/work.real" .agents/work
 # the main checkout is never removed, and the branch still being there is not reported as cleaned
 git switch -q -c chore/ABC-10-main; git merge -q main >/dev/null 2>&1
 check "finish branch of main checkout" "FAILED" "$(PATH=/usr/bin:/bin st $g finish chore/ABC-10-main)"

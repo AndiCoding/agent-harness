@@ -132,6 +132,18 @@ case "$1" in
     [ $merged = yes ] || out NOT_MERGED "$br"
     # The worktree that has the branch checked out, whatever its folder is called; the main checkout is never removed.
     d=$(git worktree list --porcelain | awk -v b="refs/heads/$br" '/^worktree /{p=substr($0,10)} $0=="branch " b{print p; exit}')
+    # Handoffs are gitignored, so removing the worktree would delete one that exists only there.
+    if [ -n "$d" ] && [ "$d" != "$MAIN_WT" ] && [ ! -L "$d/.agents/work" ]; then
+      only=""
+      for f in "$d"/.agents/work/*.md; do
+        [ -f "$f" ] && [ "${f##*/}" != board.md ] && ! cmp -s "$f" "$MAIN_WT/.agents/work/${f##*/}" && only="$only .agents/work/${f##*/}"
+      done
+      if [ -n "$only" ]; then
+        echo "These handoffs in $d are missing or different in $MAIN_WT/.agents/work/."
+        echo "Copy each to the main checkout's .agents/work/ (or delete it if the task is closed), then rerun git-task finish $br."
+        out HANDOFF_ONLY_IN_WORKTREE "${only# }"
+      fi
+    fi
     if [ -n "$d" ] && [ "$d" != "$MAIN_WT" ]; then git -C "$MAIN_WT" worktree remove "$d" 2>/dev/null || out DIRTY "$d has uncommitted changes"; fi
     git -C "$MAIN_WT" branch -D "$br" >/dev/null 2>&1
     git show-ref --verify --quiet "refs/heads/$br" && out FAILED "branch $br still exists${d:+ (checked out in $d)}"

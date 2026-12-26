@@ -43,5 +43,6 @@ Read only the last line, `STATUS: <CODE> [detail]`, then do the matching action.
 | OK_AUTO_MERGE | merges when checks pass | wait; tell the user |
 | OK_MERGED / OK_ALREADY_MERGED | done | `git-task finish <branch>` |
 | NOT_MERGED | finish refused | merge first |
+| HANDOFF_ONLY_IN_WORKTREE | finish refused: a handoff (files in detail) exists only in the worktree; nothing removed | copy it to the main checkout's `.agents/work/`, or delete it if the task is closed; rerun `finish` |
 | OK_CLEANED | worktree and local branch removed, main pulled | handoff Close |
 | USAGE / NOT_A_REPO | wrong call | read `.agents/bin/help` |
