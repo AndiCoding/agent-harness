@@ -5,7 +5,8 @@
 # verify: .agents/tests/test_pre_commit.sh
 root=$(git rev-parse --show-toplevel)
 fail=0
-. "$root/.agents/githooks/public-repo.sh" || exit 1
+lib="$(dirname "$0")/public-repo.sh"; [ -f "$lib" ] || lib="$root/.agents/githooks/public-repo.sh" # beside the hook, or the hook was copied
+. "$lib" || exit 1
 public_repo_config "$root" pre-commit || fail=1
 if command -v gitleaks >/dev/null 2>&1; then
   gitleaks git --staged --no-banner --redact -v >/dev/null 2>&1 || gitleaks protect --staged --no-banner --redact >/dev/null 2>&1 || { echo "pre-commit: gitleaks found a secret in the staged changes (run: gitleaks git --staged -v)" >&2; fail=1; }

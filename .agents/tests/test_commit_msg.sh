@@ -47,4 +47,7 @@ echo '{bad' > .agents/harness.json
 check "invalid config fails" 1 "$(m 'fix: bug')"
 rm .agents/harness.json
 check "no harness.json is off" 0 "$(m 'fix: ABC-123 bug')"
+# git-task pr runs the hook that sits next to it, also in a repository without the harness
+hookfile="$PWD/.agents/githooks/commit-msg"; git init -q "$T/plain"; cd "$T/plain" || exit 1
+"$BASH" "$hookfile" "$T/msg" >/dev/null 2>&1; check "repo without the harness" 0 "$?"
 done_
