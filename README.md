@@ -98,7 +98,8 @@ Run Claude Code in auto mode with it, so its classifier judges the commands the 
 | Infra and deploy commands (`policy.warn`) | one-line warning | asks |
 | `reset --hard`, `clean -f`, checkout or restore of files, `stash drop`, `branch -D`, `sudo`, deleting or writing outside the repo | asks | denied with a reason, so the agent takes another route |
 | Ad hoc commands, env assignments, uncommitted scripts, `stash pop` | asks | left to Claude Code (auto mode) |
-| `git-task pr`, `git-task finish`, `work-gc --apply`, `detect --apply` | asks | runs |
+| `git-task pr`, `git-task finish`, `detect --apply` | asks | runs |
+| `work-gc --apply` (deleted handoffs cannot be brought back) | asks | asks |
 | Gates 3 to 5 (plan, build, verify) | wait for your OK | pass on `gate-check`, grader and green checks; evidence goes in the PR |
 | Stop hook | `stopCheck` as set | commit-stage checks too |
 

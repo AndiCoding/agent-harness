@@ -40,6 +40,7 @@ check "git tag create"       "ask"   "$(d 'git tag -d v1')"
 # Unattended (policy.mode or HARNESS_MODE): the owner's decisions ask, what cannot be undone is denied, the rest is left to Claude Code.
 u() { HARNESS_MODE=unattended d "$1"; }
 for c in 'git push origin main' 'git push --force origin feat/x' 'git push origin :x' '.agents/bin/git-task merge' '.agents/bin/harness-install /tmp/x' '.agents/bin/install-statusline --apply' '.agents/bin/eval' \
+         '.agents/bin/work-gc --apply' 'bash .agents/bin/work-gc --apply' '.agents/bin/work-gc  "--apply"' \
          'gh api repos/o/r/issues -X POST -f title=x' 'gh api -XPUT repos/o/r/pulls/1/merge' 'terraform apply' 'kubectl delete pod x'; do
   bg "unattended asks: $c" "ask" u "$c"
 done; settle
@@ -50,7 +51,7 @@ done; settle
 for c in 'curl https://example.com' 'python3 x.py' 'npm test' 'echo $(whoami)' 'rm file' 'FOO=1 git diff' 'git stash pop' 'git stash apply' 'git rebase -x x main' 'git pull -f' 'sort -o f a' 'find . -delete' 'zzztool --x'; do
   bg "unattended leaves to Claude Code: $c" "" u "$c"
 done; settle
-for c in '.agents/bin/git-task pr "feat: x"' '.agents/bin/git-task finish' '.agents/bin/work-gc --apply' '.agents/bin/detect --apply' 'git status' 'git push -u origin feat/ABC-1-x' '.agents/bin/check harness'; do
+for c in '.agents/bin/git-task pr "feat: x"' '.agents/bin/git-task finish' '.agents/bin/work-gc' '.agents/bin/detect --apply' 'git status' 'git push -u origin feat/ABC-1-x' '.agents/bin/check harness'; do
   bg "unattended runs: $c" "allow" u "$c"
 done; settle
 check "unattended keeps covered deny" "deny" "$(u './gradlew test')"
@@ -71,6 +72,7 @@ check "HARNESS_MODE=attended wins"     "ask"  "$(HARNESS_MODE=attended d 'git re
 jq '.policy.unattendedAsk = ["git-task merge","git-task pr"]' .agents/harness.json > x && mv x .agents/harness.json
 check "unattendedAsk adds a script"    "ask"   "$(d '.agents/bin/git-task pr "feat: x"')"
 check "unattendedAsk drops a script"   "allow" "$(d '.agents/bin/eval')"
+check "work-gc --apply asks whatever unattendedAsk says" "ask" "$(d '.agents/bin/work-gc --apply')"
 jq 'del(.policy.mode) | del(.policy.unattendedAsk)' .agents/harness.json > x && mv x .agents/harness.json
 check "no mode set: unattended"        "deny" "$(d 'git reset --hard HEAD~1')"
 check "template default is unattended" "unattended" "$(jq -r .policy.mode "$SRC/.agents/harness.json")"

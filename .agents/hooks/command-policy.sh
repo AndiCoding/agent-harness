@@ -170,12 +170,14 @@ while IFS= read -r seg; do
     if [ -n "$a" ] && [ "$mode" = unattended ]; then
       a=$(cfg '.policy.unattendedAsk // ["git-task merge","harness-install","install-statusline --apply","eval"] | .[]' | while IFS= read -r p; do starts "$rest" "$p" && { printf '%s' "$p"; break; }; done)
     fi
+    # Deleted handoffs cannot be brought back (they are gitignored): this asks in every mode, whatever harness.json lists.
+    printf '%s' "$rest" | grep -Eq "^work-gc[\"']?[[:space:]]+(.*[[:space:]])?[\"']?--apply" && a="work-gc --apply"
     if [ -n "$a" ]; then
       case "$a" in
         "git-task merge") w="merges the pull request on GitHub, which cannot be undone" ;;
         "git-task finish") w="removes the finished branch and its worktree" ;;
         "git-task pr") w="pushes the branch and opens a pull request on GitHub" ;;
-        "work-gc --apply") w="deletes leftover task files" ;;
+        "work-gc --apply") w="deletes leftover task files, which cannot be undone" ;;
         "install-statusline --apply") w="changes your user-level Claude Code settings" ;;
         "harness-install") w="writes harness files into another repository" ;;
         "detect --apply") w="edits harness.json" ;;
