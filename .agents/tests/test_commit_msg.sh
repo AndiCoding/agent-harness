@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # githooks/commit-msg: Conventional Commits; with publicRepo.enabled also no co-author or "Generated with" lines and no issue ids.
 . "$(dirname "$0")/lib.sh"; mkrepo
+unset GIT_EDITOR # git sets it to ":" for hooks when no editor opens; the caller's own value must not count
 m() { printf '%s\n' "$1" > "$T/msg"; "$BASH" .agents/githooks/commit-msg "$T/msg" >/dev/null 2>&1; echo $?; } # "$BASH": /bin/bash runs test with 3.2
 check "feat"            0 "$(m 'feat: add ring')"
 check "scope + bang"    0 "$(m 'feat(api)!: drop v1 endpoints')"
@@ -36,6 +37,30 @@ check "merge format"      0 "$(m 'Merge branch x')"
 check "fixup format"      0 "$(m 'fixup! add ring')"
 check "format still"      1 "$(m 'add ring')"
 contains "says how to fix" "remove" "$("$BASH" .agents/githooks/commit-msg "$T/msg" 2>&1; printf 'fix: ABC-123\n' > "$T/msg"; "$BASH" .agents/githooks/commit-msg "$T/msg" 2>&1)"
+# Without an editor git keeps "#" lines (git commit -m, -F), so they are checked too.
+note="$(printf '# Notes on ABC-123')"
+check "no editor: # line"   1 "$(GIT_EDITOR=: body "$note")"
+check "editor: # line"      0 "$(GIT_EDITOR=vi body "$note")"
+check "no editor: nothing is cut at scissors" 1 "$(GIT_EDITOR=: body "$(printf '# ------------------------ >8 ------------------------\nABC-123')")"
+git config commit.cleanup strip
+check "cleanup=strip drops # lines" 0 "$(GIT_EDITOR=: body "$note")"
+git config commit.cleanup whitespace
+check "cleanup=whitespace keeps them with an editor" 1 "$(GIT_EDITOR=vi body "$note")"
+git config commit.cleanup scissors
+check "cleanup=scissors keeps # lines" 1 "$(GIT_EDITOR=vi body "$note")"
+check "cleanup=scissors cuts in the editor" 0 "$(GIT_EDITOR=vi body "$(printf '# ------------------------ >8 ------------------------\nABC-123')")"
+git config --unset commit.cleanup
+
+# Real commits: what git itself hands the hook.
+cp .agents/githooks/commit-msg .git/hooks/
+gc() { git commit -q --allow-empty "$@" >/dev/null 2>&1; echo $?; }
+printf 'fix: bug\n\n%s\n' "$note" > "$T/f"
+check "commit -m with a # line" 1 "$(gc -m 'fix: bug' -m "$note")"
+check "commit -F with a # line" 1 "$(gc -F "$T/f")"
+git checkout -q -b feat/ABC-123-x 2>/dev/null
+printf '#!/bin/sh\n{ echo "fix: bug"; cat "$1"; } > "$1.new" && mv "$1.new" "$1"\n' > "$T/ed"; chmod +x "$T/ed"
+check "editor commit on a branch named after an issue" 0 "$(GIT_EDITOR="$T/ed" gc)"
+
 cfg '.publicRepo.issuePattern = "#[0-9]+|TASK_[0-9]+"'
 check "own pattern"       1 "$(m 'fix: bug TASK_9')"
 check "own pattern, #"    1 "$(body 'see #12')"

@@ -61,11 +61,22 @@ public_repo_paths() {
   return 1
 }
 
-# The whole message without comment lines and what follows the scissors line: no co-author or tool credit, no issue ids.
+# The message as git will keep it: no co-author or tool credit, no issue ids.
 public_repo_message() { # message-file
-  local c msg ids rc bad=0
+  local c msg ids rc bad=0 editor=1 strip=0
   c=$(git config core.commentString || git config core.commentChar); case "$c" in ''|auto) c='#' ;; esac
-  msg=$(C="$c" awk 'index($0, ENVIRON["C"]) == 1 { if ($0 ~ / -+ >8 -+$/) exit; next } { print }' "$1") || { echo "commit-msg: cannot read $1" >&2; return 1; }
+  # Git sets GIT_EDITOR=: for the hook when no editor opens; "#" lines then stay in the commit (git commit -m, -F).
+  [ "$GIT_EDITOR" != : ] || editor=0
+  case "$(git config commit.cleanup)" in
+    strip) strip=1 ;;
+    whitespace|verbatim|scissors) ;;
+    *) strip=$editor ;;
+  esac
+  # In an editor the scissors line cuts off the rest (git commit -v).
+  msg=$(C="$c" STRIP="$strip" CUT="$editor" awk 'index($0, ENVIRON["C"]) == 1 {
+      if (ENVIRON["CUT"] == 1 && $0 ~ / -+ >8 -+$/) exit
+      if (ENVIRON["STRIP"] == 1) next
+    } { print }' "$1") || { echo "commit-msg: cannot read $1" >&2; return 1; }
   if printf '%s\n' "$msg" | grep -qi '^[[:space:]]*co-authored-by:'; then
     echo "commit-msg: public repo: remove the Co-authored-by line" >&2; bad=1
   fi
