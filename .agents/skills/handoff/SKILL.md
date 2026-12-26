@@ -9,7 +9,7 @@ The handoff file is the only thing a fresh session needs to resume. Keep it at m
 ## Write
 Order: save first, ask second, so nothing is lost if the user clears early.
 1. Find the issue id: branch `<type>/<ISSUE>-slug`, else `.agents/work/current`, else ask.
-2. Overwrite `.agents/work/<issue>.md` from `.agents/templates/handoff.md` (same headings, same order).
+2. Overwrite `.agents/work/<issue>.md` from `.agents/templates/handoff.md` (same headings, same order). Fill in the `branch:` line with the task's branch (`git branch --show-current`): `work-gc` only removes a handoff whose recorded branch is gone.
 3. Move conclusions out of `.agents/work/scratch/<issue>/` into this file or the plan. Delete scratch files that only held findings.
 4. Run `.agents/bin/repeats` and list `.agents/bin/playground/`. On CANDIDATES or drafts, add one line under Memories: "script candidate: <kind>", and offer it in the picker (step 7).
 4b. If `.agents/work/harness-events.log` has lines, add a `## Harness gaps` section at the end (max 4 lines): what was blocked or could not be followed (hook, tool, numbers) and a suggested fix each. Omit it when there are no events. Count it in the 30 lines.
@@ -21,4 +21,4 @@ Order: save first, ask second, so nothing is lost if the user clears early.
 
 ## Close (after the PR merges)
 1. Draft a closing board comment: decisions, gotchas, follow-ups. Show it; post via the board skill only after a yes.
-2. Then delete `.agents/work/<issue>.md` and `.agents/work/scratch/<issue>/`, or run `.agents/bin/work-gc`.
+2. Then delete this task's `.agents/work/<issue>.md` and `.agents/work/scratch/<issue>/`. For other leftovers run `.agents/bin/work-gc` (dry run), read the list, and only then `--apply` (it always asks; deleted files cannot be brought back). Where `.agents/work` is a link to a shared folder, do not run it and delete only this task's own files.
