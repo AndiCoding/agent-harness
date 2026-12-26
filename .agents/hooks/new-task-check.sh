@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # usage: UserPromptSubmit hook. Reads the prompt JSON on stdin.
-# output: once per session, a note to start a new session when the harness changed since it started; one line asking for /handoff then /clear when the prompt starts a new task; once per band, a context reminder for the user (context.compactAt, default 150K tokens: /compact, or say you want to clear; context.clearAt, default 250K: say you want to clear now); a clear-the-chat phrase gets only the handoff reminder; silent otherwise.
+# output: once per session, a note to start a new session when the harness changed since it started; one line asking for /handoff then /clear when the prompt starts a new task (judged on the user's own words, not on machine-made blocks in the prompt); once per band, a context reminder for the user (context.compactAt, default 150K tokens: /compact, or say you want to clear; context.clearAt, default 250K: say you want to clear now); a clear-the-chat phrase gets only the handoff reminder; silent otherwise.
 # verify: .agents/tests/test_new_task_check.sh
 . "$(dirname "$0")/lib.sh"
 prompt=$(inp '.prompt // empty')
@@ -17,6 +17,10 @@ if [ -n "$sid" ] && [ -f "$WORK/.sessions/$sid" ]; then
     exit 0
   fi
 fi
+# Only the user's own words count below: machine-made blocks (agent reports, notifications, reminders, command
+# output, pasted text) become a line break; a block that is never closed runs to the end.
+tags='task-notification|system-reminder|side-sessions-event|ci-monitor-event|agent-message|teammate-message|command-message|command-name|local-command-[a-z]+|pasted_content'
+prompt=$(inp '.prompt // empty | gsub("<(?<t>'"$tags"')(?![-_A-Za-z0-9])[^>]*?(/>|>[\\s\\S]*?(</\\k<t>>|\\z))"; "\n") | gsub("(?m)^[ \t]+"; "")')
 cur=$(issue_id)
 reason=""
 ids=$(printf '%s' "$prompt" | grep -Eo '[A-Z][A-Z0-9]{1,9}-[0-9]+' | sort -u)

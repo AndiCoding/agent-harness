@@ -25,10 +25,30 @@ contains "clear chat"   "handoff skill" "$(p 'I want to clear the chat')"
 contains "fresh chat"   "handoff skill" "$(p "let's continue in a new chat")"
 check    "clear cache"  ""   "$(p 'clear the cache before the build')"
 check    "text clear"   ""   "$(p 'make the text clear')"
+# machine-made blocks are not the user's words: agent reports, notifications, reminders, pasted text
+for tag in task-notification system-reminder side-sessions-event ci-monitor-event 'agent-message from="a"' \
+  'teammate-message teammate_id="a"' command-message command-name local-command-stdout 'pasted_content file="f"'; do
+  end=${tag%% *}
+  check "$end block" "" "$(p "<$tag>
+next task: ABC-2, clear the chat
+</$end>")"
+done
+check "unclosed block"   "" "$(p '<task-notification>
+next task ABC-2')"
+check "self-closing"     "" "$(p '<pasted_content file="ABC-2" />')"
+check "two blocks"       "" "$(p '<system-reminder>new task</system-reminder> ok <task-notification>ABC-2</task-notification>')"
+contains "words before a block" "it names ABC-4" "$(p 'now do ABC-4 <system-reminder>x</system-reminder>')"
+contains "words after a block"  "it names ABC-5" "$(p '<task-notification>ABC-2</task-notification>
+now do ABC-5')"
+contains "after self-closing"   "starts new work" "$(p '<pasted_content file="f"/> next task')"
+contains "phrase after a block" "handoff skill"  "$(p '<system-reminder>x</system-reminder> please clear')"
+contains "command args are the user's" "it names ABC-6" "$(p '<command-name>/x</command-name><command-args>do ABC-6</command-args>')"
+big=$(head -c 200000 /dev/zero | tr '\0' x)
+contains "large block" "it names ABC-7" "$(p "<task-notification>$big</task-notification> now do ABC-7")"
 echo 300 > .agents/work/.context-k; echo 0 > .agents/work/.context-nudged
 out=$(p 'I want to clear this chat and continue after')
 contains "clear phrase at 300K" "handoff skill" "$out"
-check    "only one message"    "no" "$(case "$out" in *"Context is at"*) echo yes ;; *) echo no ;; esac)"
+check    "only one message"    "no" "$(case "$out" in (*"Context is at"*) echo yes ;; (*) echo no ;; esac)"
 # own thresholds in harness.json; 0 turns a reminder off
 rm -f .agents/work/.context-nudged
 jq '.context.compactAt = 0 | .context.clearAt = 100000' .agents/harness.json > x && mv x .agents/harness.json
