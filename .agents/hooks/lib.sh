@@ -11,12 +11,19 @@ INPUT=$(cat 2>/dev/null) || INPUT='{}'
 inp() { printf '%s' "$INPUT" | jq -r "$1" 2>/dev/null; }
 cfg() { [ -f "$CFG" ] && jq -r "$1" "$CFG" 2>/dev/null; }
 
-# Current issue id: from branch <type>/<ISSUE-123>-slug, else .agents/work/current.
+# The id a branch <type>/<ISSUE-123>-slug names, else nothing. A number never starts with 0 and, after a lower-case
+# prefix, is not followed by more digits, so release-0-8-1 and release-1-0-0 are versions, not issues.
+branch_id() {
+  printf '%s' "$1" | sed -n -e 's#^[a-z]*/\([A-Z][A-Z0-9]*-[1-9][0-9]*\)\(-.*\)\{0,1\}$#\1#p' \
+    -e 's#^[a-z]*/\([A-Za-z0-9]*[a-z][A-Za-z0-9]*-[1-9][0-9]*\)\(-[A-Za-z].*\)\{0,1\}$#\1#p'
+}
+# Current issue id (may be empty: branches without one are fine): .agents/work/current, else the branch.
+# In a linked worktree whose work folder is a link, `current` is shared by all worktrees, so the branch goes first.
 issue_id() {
-  b=$(git -C "$ROOT" branch --show-current 2>/dev/null)
-  id=$(printf '%s' "$b" | sed -n 's#^[a-z]*/\([A-Za-z][A-Za-z0-9]*-[0-9][0-9]*\).*#\1#p')
-  [ -z "$id" ] && [ -f "$WORK/current" ] && id=$(head -n1 "$WORK/current")
-  printf '%s' "$id"
+  id=$(branch_id "$(git -C "$ROOT" branch --show-current 2>/dev/null)")
+  c=""; [ -f "$WORK/current" ] && c=$(head -n1 "$WORK/current")
+  if [ -L "$WORK" ]; then case "$(git -C "$ROOT" rev-parse --git-dir 2>/dev/null)" in */worktrees/*) printf '%s' "${id:-$c}"; return ;; esac; fi
+  printf '%s' "${c:-$id}"
 }
 
 # unattended (default) or attended: the HARNESS_MODE environment variable wins over harness.json policy.mode.

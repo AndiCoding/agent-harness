@@ -8,7 +8,7 @@ The handoff file is the only thing a fresh session needs to resume. Keep it at m
 
 ## Write
 Order: save first, ask second, so nothing is lost if the user clears early.
-1. Find the issue id: branch `<type>/<ISSUE>-slug`, else `.agents/work/current`, else ask.
+1. Find the issue id: `.agents/work/current`, else branch `<type>/<ISSUE>-slug`, else ask. In a linked worktree whose `.agents/work` is a link (`current` is shared then) the branch goes first.
 2. Overwrite `.agents/work/<issue>.md` from `.agents/templates/handoff.md` (same headings, same order). Fill in the `branch:` line with the task's branch (`git branch --show-current`): `work-gc` only removes a handoff whose recorded branch is gone.
 3. Move conclusions out of `.agents/work/scratch/<issue>/` into this file or the plan. Delete scratch files that only held findings.
 4. Run `.agents/bin/repeats` and list `.agents/bin/playground/`. On CANDIDATES or drafts, add one line under Memories: "script candidate: <kind>", and offer it in the picker (step 7).
