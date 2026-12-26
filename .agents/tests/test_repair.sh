@@ -66,7 +66,9 @@ out=$(r); check "unwired needs you" "PROBLEMS" "$(last "$out")"
 check "settings untouched" "yes" "$(cmp -s .claude/settings.json ../settings.mine && echo yes)"
 check "settings .new written" "yes" "$([ -f .claude/settings.json.new ] && echo yes)"
 check "unwired offline" "PROBLEMS" "$(last "$(FROM= r)")"
+check "unwired found from another folder" "1" "$(cd "$T" && FROM= "$T/repo/.agents/bin/repair" --dry-run "$T/repo" | grep -c 'found   hook not wired.*delegation-nudge')"
 rm -f .claude/settings.json.new; cp "$SRC/.claude/settings.json" .claude/settings.json
+check "healthy from another folder" "STATUS: HEALTHY" "$(cd "$T" && "$T/repo/.agents/bin/repair" --check "$T/repo")"
 # the session-start line
 jq 'del(.hooks.PostToolUse[] | select(.hooks[0].command | endswith("delegation-nudge.sh")))' .claude/settings.json > x && mv x .claude/settings.json
 contains "session start warns" "Protection may be off" "$(hook session-context.sh '{"source":"startup"}')"

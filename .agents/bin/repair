@@ -58,7 +58,7 @@ scan() {
   if uses claude; then
     have=$(for s in $(wired_in claude); do hooks_of "$s"; done | sort -u)
     if [ -n "$have" ]; then
-      for h in .agents/hooks/*.sh; do case "$h" in */lib.sh) continue ;; esac
+      for h in "$T"/.agents/hooks/*.sh; do h=${h#"$T"/}; case "$h" in */lib.sh|*'*'*) continue ;; esac
         printf '%s\n' "$have" | grep -qx "$h" || echo "U|hook not wired in the Claude settings: $h"
       done
     fi
