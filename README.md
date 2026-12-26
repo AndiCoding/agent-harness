@@ -10,6 +10,12 @@ Agents start every session from zero, so you repeat yourself and decisions get l
 
 Prompting until something works sends you down a street, and you only find out it was the wrong one after the code exists. The harness works in short stages instead, like agile iterations: each one makes the cheapest artifact that can prove you wrong, and you decide whether to go on before more is spent.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/workflow-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/workflow-light.svg" />
+  <img alt="Vibe Coding vs. AI Engineer Framework — Workflow and Time to Release" src="docs/assets/workflow-light.svg" width="100%" />
+</picture>
+
 | Stage | What you get | What it settles |
 |---|---|---|
 | Intake | a one-page brief | the actual problem, users and non-goals |
@@ -125,6 +131,12 @@ Auto mode decides from rules in your own `~/.claude/settings.json`. A repo canno
 Source: [Rethinking Claude Code best practices](https://claude.dev/blog/rethinking-claude-code-best-practices/).
 
 ## Clear the chat without losing your place
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/memory-handoff-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/memory-handoff-light.svg" />
+  <img alt="Vibe Coding vs. AI Engineer Framework — Memory and Context Across Sessions" src="docs/assets/memory-handoff-light.svg" width="100%" />
+</picture>
 
 Tell the agent: **"I want to clear this chat and continue after."** It saves the status, next steps and notes to `.agents/work/<issue>.md`, then asks what to take along:
 
