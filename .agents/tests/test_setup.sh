@@ -47,6 +47,8 @@ cp .agents/gitignore .gitignore; git add -A >/dev/null; git commit -q -m "chore:
 rm -rf .agents/work; ln -s "$T/shared/work" .agents/work; ln -s ../../shared/design docs/design
 ln -s "$T/gone" docs/lost; ln -s guide.md docs/tracked; git add docs/tracked; git commit -q -m "chore: tracked link"
 check "linked work not committable" "" "$(git status --porcelain | grep agents/work)"
+# links that stay inside the project are ordinary files of it: left completely alone, also when dangling
+mkdir docs/v2; echo v > docs/v2/a.md; ln -s v2 docs/latest; ln -s not-yet docs/next; ln -s "$T/repo/docs/v2/a.md" docs/file
 w="$T/wt"; git worktree add -q -b feat/x "$w"
 mkdir -p "$w/.agents/work/logs" "$w/.agents/work/scratch"; touch "$w/.agents/work/.setup" "$w/.agents/work/harness-events.log" "$w/.agents/work/.context-k"
 out=$(.agents/setup --links "$w")
@@ -59,6 +61,10 @@ check "worktree clean" "" "$(git -C "$w" status --porcelain)"
 check "links only" "no" "$([ -e "$w/.claude" ] && echo yes || echo no)"
 check "again" "STATUS: OK" "$(.agents/setup --links "$w" | tail -n1)"
 check "shared untouched" "keep" "$(cat "$T/shared/work/n.md")"
+for l in latest next file; do
+  check "inside link docs/$l: not linked, not hidden" "no no" "$([ -L "$w/docs/$l" ] && echo yes || echo no) $(git check-ignore -q "docs/$l" && echo yes || echo no)"
+done
+rm docs/latest docs/next docs/file; rm -r docs/v2
 # a worktree made without --links gets them from plain setup, before any mkdir
 w2="$T/wt2"; git worktree add -q -b feat/y "$w2"; "$w2/.agents/setup" --quick >/dev/null
 check "setup links first" "$T/shared/work" "$(readlink "$w2/.agents/work")"
