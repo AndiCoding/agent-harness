@@ -59,3 +59,28 @@ public_repo_paths() {
   echo "  fix: use \$HOME, ~ or a relative path; if the line is right, add 'public-ok: <reason>' on it" >&2
   return 1
 }
+
+# The whole message without comment lines and what follows the scissors line: no co-author or tool credit, no issue ids.
+public_repo_message() { # message-file
+  local c msg ids rc bad=0
+  c=$(git config core.commentString || git config core.commentChar); case "$c" in ''|auto) c='#' ;; esac
+  msg=$(C="$c" awk 'index($0, ENVIRON["C"]) == 1 { if ($0 ~ / -+ >8 -+$/) exit; next } { print }' "$1") || { echo "commit-msg: cannot read $1" >&2; return 1; }
+  if printf '%s\n' "$msg" | grep -qi '^[[:space:]]*co-authored-by:'; then
+    echo "commit-msg: public repo: remove the Co-authored-by line" >&2; bad=1
+  fi
+  if printf '%s\n' "$msg" | LC_ALL=C grep -qi '^[^[:alnum:]]*generated with'; then
+    echo "commit-msg: public repo: remove the \"Generated with\" line" >&2; bad=1
+  fi
+  if [ -n "$ISSUE_PATTERN" ]; then
+    ids=$(printf '%s\n' "$msg" | grep -Eo -e "$ISSUE_PATTERN" 2>/dev/null); rc=$?
+    [ $rc -le 1 ] || { echo "commit-msg: publicRepo.issuePattern in .agents/harness.json is not a valid extended regex" >&2; return 1; }
+  else # common technical names look like ids and are not
+    ids=$(printf '%s\n' "$msg" | LC_ALL=C grep -Eow '[A-Z][A-Z0-9]+-[0-9]+' | LC_ALL=C grep -Ev '^(UTF|SHA[0-9]*|ISO|RFC|CVE|WCAG|HTTP|AES|MD|X)-')
+  fi
+  if [ -n "$ids" ]; then
+    echo "commit-msg: public repo: remove the issue id(s): $(printf '%s\n' "$ids" | sort -u | head -n 5 | tr '\n' ' ')" >&2
+    echo "  a name that only looks like an id: set publicRepo.issuePattern in .agents/harness.json to your tracker's form" >&2
+    bad=1
+  fi
+  return $bad
+}
