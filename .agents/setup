@@ -82,7 +82,7 @@ mode=$(cat .agents/MODE 2>/dev/null); mode=${mode:-committed}
 MARK=.harness-copy   # marks a .claude/<dir> that is a copy made by setup (standard mode)
 clients=$(cat .agents/CLIENTS 2>/dev/null); clients=${clients:-antigravity,claude,codex,gemini}
 case ",$clients," in *,claude,*) ;; *) echo "ok      Claude not selected: no .claude links" ;; esac
-for d in $(case ",$clients," in *,claude,*) echo skills agents ;; esac); do
+for d in $(case ",$clients," in (*,claude,*) echo skills agents ;; esac); do
   # Switching layouts: our own copy becomes a link again, or a link becomes a copy.
   if [ "$mode" != standard ] && [ -d ".claude/$d" ] && [ ! -L ".claude/$d" ] && [ -f ".claude/$d/$MARK" ]; then rm -rf ".claude/$d"; fi
   mkdir -p .claude

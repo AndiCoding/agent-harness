@@ -99,7 +99,7 @@ if [ $check = yes ]; then
 fi
 for c in claude codex gemini; do
   uses $c && continue
-  for f in $(case $c in claude) echo CLAUDE.md .claude/settings.json ;; codex) echo .codex/hooks.json ;; gemini) echo .gemini/settings.json ;; esac); do
+  for f in $(case $c in (claude) echo CLAUDE.md .claude/settings.json ;; (codex) echo .codex/hooks.json ;; (gemini) echo .gemini/settings.json ;; esac); do
     [ -e "$T/$f" ] && say "note    $f is left over from $c, which this project does not use (delete it if you like; repair never deletes)"
   done
 done
