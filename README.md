@@ -173,7 +173,7 @@ Each commit then needs:
 - a message without `Co-authored-by:` lines, "Generated with" lines or issue ids. By default an id is anything like `ABC-123` except common names such as `UTF-8` and `SHA-256`; set `issuePattern` (an extended regex) to your tracker's form
 - `gitleaks` installed, and `jq` with a readable `harness.json`
 
-Git hooks only see what you commit on your machine. They do not check the pull request title or description you write on GitHub (`git-task pr` checks the title only), edits made in the web interface, or a squash merge message. Commits skipped with `--no-verify`, and some that git makes itself (a clean merge, a rebase), are not checked either.
+Git hooks only see what you commit on your machine. They do not check the pull request title or description you write on GitHub (`git-task pr` checks the title only), edits made in the web interface, or a squash merge message. They are skipped with `--no-verify`, and `pre-commit` does not run on a clean merge or a rebase.
 
 ## Change agents, repair a project
 
