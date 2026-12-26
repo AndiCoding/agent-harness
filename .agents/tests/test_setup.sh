@@ -9,6 +9,8 @@ check "hooksPath" ".agents/githooks" "$(git config core.hooksPath)"
 check "skills link" "../.agents/skills" "$(readlink .claude/skills)"
 check "work dir" "yes" "$([ -d .agents/work/scratch ] && echo yes)"
 check "marker" "OK $(cat .agents/VERSION) committed" "$(cat .agents/work/.setup)"
+chmod -x .agents/bin/help .agents/hooks/format.sh; s >/dev/null
+check "scripts made executable" "yes yes" "$([ -x .agents/bin/help ] && echo yes) $([ -x .agents/hooks/format.sh ] && echo yes)"
 check "idempotent" "STATUS: OK" "$(s)"
 rm .claude/agents; printf '../.agents/agents' > .claude/agents
 s >/dev/null; check "plain file replaced" "../.agents/agents" "$(readlink .claude/agents)"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# usage: .agents/setup [--quick] [--direnv] [--force-hooks] | --links [dir]   (--quick: skip the selftest; used by harness-install and the session-context hook. --links: only give a worktree the main checkout's linked work and docs folders)
-# output: one line per step (ok/fixed/kept/missing), then STATUS: OK | HOOKS_PATH_TAKEN <path> | SKILLS_DIR_TAKEN | NOT_A_REPO. Idempotent; never replaces another tool's git hooks or a real .claude folder.
+# usage: .agents/setup [--quick] [--direnv] [--force-hooks] | --links [dir] | --allow-notes-edits   (--quick: skip the selftest; used by harness-install and the session-context hook. --links: only give a worktree the main checkout's linked work and docs folders. --allow-notes-edits: write the permission rules for Markdown edits in linked folders; nothing else does)
+# output: one line per step (ok/fixed/kept/missing), then STATUS: OK | HOOKS_PATH_TAKEN <path> | SKILLS_DIR_TAKEN | NOT_A_REPO; with --allow-notes-edits OK | OK_NOTHING | CLIENT_NOT_SELECTED | NO_JQ | SETTINGS_IS_LINK | BAD_SETTINGS | WRITE_FAILED. Idempotent; never replaces another tool's git hooks or a real .claude folder.
 # verify: .agents/tests/test_setup.sh
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 caller=$PWD
@@ -55,6 +55,99 @@ links() { # dir
   if [ -L "$main/docs" ]; then link_one "$main" "$d" docs
   else for p in "$main"/docs/* "$main"/docs/.[!.]*; do link_one "$main" "$d" "docs/${p##*/}"; done; fi
 }
+# Markdown edits in linked folders (shared notes). Claude Code asks for each, as the real folder is outside the project.
+# An allow rule through a link needs both the real folder and the link path. Files that steer agents keep asking.
+SETTINGS=.claude/settings.local.json
+claude_selected() { case ",$(cat .agents/CLIENTS 2>/dev/null || echo claude)," in *,claude,*) return 0 ;; esac; return 1; }
+under() { [ "$2" = / ] && return 0; case "${1%/}/" in "${2%/}"/*) return 0 ;; esac; return 1; } # path, folder
+plain_path() { # no rule syntax in it: glob characters, "!", "\", newline, or a parenthesis without its pair
+  case "$1" in *\**|*\?*|*\[*|*\]*|*\{*|*\}*|*\!*|*\\*|*"
+"*) return 1 ;; esac
+  p=$(printf '%s' "$1" | tr -cd '()')
+  while [ "${p#*"()"}" != "$p" ]; do p="${p%%"()"*}${p#*"()"}"; done
+  [ -z "$p" ]
+}
+steering() { # /path/ -> 0 when it goes through a folder whose files steer agents
+  case "$1" in */.claude/*|*/.agents/*|*/.codex/*|*/.gemini/*|*/skills/*|*/agents/*|*/rules/*|*/commands/*) return 0 ;; esac; return 1
+}
+# Sets ALLOW and ASK (one rule per line) and REFUSED (one reason per line) from the links of this checkout.
+note_rules() {
+  ALLOW=""; ASK=""; REFUSED=""
+  root=$(pwd -P); home=$(cd "$HOME" 2>/dev/null && pwd -P) || home=$HOME
+  main=$(git worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p'); main=$(cd "$main" 2>/dev/null && pwd -P) || main=$root
+  if [ -L docs ]; then set -- .agents/work docs; else set -- .agents/work docs/* docs/.[!.]*; fi
+  for rel in "$@"; do
+    [ -L "$rel" ] || continue
+    why=""; real=""
+    if [ ! -e "$rel" ]; then why="the link is dangling"
+    elif [ ! -d "$rel" ]; then continue
+    else
+      real=$(cd "$rel" 2>/dev/null && pwd -P); case "$real" in //*) real=${real#/} ;; esac # bash says "//" for a link to /
+      # Inside this project there is no prompt to remove; only the part below the project is judged there.
+      in=""; if under "$real" "$root"; then in=$root; elif under "$real" "$main"; then in=$main; fi
+      if [ ! "$real" -ef "$rel" ] || ! plain_path "$rel" || ! plain_path "$real"; then why="its path has characters that mean something in a rule"
+      elif under "$home" "$real"; then why="it is too wide (/, your home folder or above it)"
+      elif under "$root" "$real" || under "$main" "$real"; then why="it contains the project"
+      elif steering "/${rel#.agents/work}/"; then why="it lies in a folder whose files steer agents"
+      elif [ -n "$in" ]; then
+        p="${real#"$in"}/"; steering "${p%/.agents/work/}/" && why="it points at a folder whose files steer agents" || continue
+      else
+        p="$real/"; p=${p%/.agents/work/}; p="${p%/}/" # a shared .agents/work itself is a notes folder
+        case "$p" in */.claude/*|*/.agents/*|*/.codex/*|*/.gemini/*|*/skills/|*/agents/|*/rules/|*/commands/) why="it points at a folder whose files steer agents" ;; esac
+      fi
+    fi
+    if [ -n "$why" ]; then REFUSED="${REFUSED}no rule for $rel: $why
+"; continue; fi
+    for b in "/$real" "/$rel"; do
+      ALLOW="${ALLOW}Edit($b/**/*.md)
+"
+      for n in AGENTS.md CLAUDE.md CLAUDE.local.md GEMINI.md REVIEW.md SKILL.md; do ASK="${ASK}Edit($b/**/$n)
+"; done
+      for n in skills agents rules commands .claude .agents .codex .gemini; do ASK="${ASK}Edit($b/**/$n/**)
+"; done
+    done
+  done
+}
+json_list() { printf '%s' "$1" | jq -R . | jq -cs 'reduce .[] as $r ([]; if index([$r]) then . else . + [$r] end)'; }
+settings_ok() { jq -es 'length == 1 and (.[0] | type == "object" and ((.permissions // {}) | type == "object" and ((.allow // []) | type == "array") and ((.ask // []) | type == "array")))' "$SETTINGS" >/dev/null 2>&1; }
+rules_present() {
+  [ -f "$SETTINGS" ] && command -v jq >/dev/null 2>&1 && settings_ok &&
+    jq -e --argjson a "$(json_list "$ALLOW")" --argjson k "$(json_list "$ASK")" \
+      '($a - (.permissions.allow // [])) == [] and ($k - (.permissions.ask // [])) == []' "$SETTINGS" >/dev/null 2>&1
+}
+offer_notes() { # part of a normal setup: says what could be allowed, writes nothing
+  claude_selected || return 0
+  note_rules
+  printf '%s' "$REFUSED" | sed 's/^/kept    notes: /'
+  [ -n "$ALLOW" ] || return 0
+  rules_present && { echo "ok      notes: Markdown edit rules for linked folders are in $SETTINGS"; return 0; }
+  echo "notes   Claude Code asks before edits in a linked folder outside the project. These rules in $SETTINGS let Markdown edits through:"
+  printf '%s' "$ALLOW" | sed 's/^/notes     allow  /'
+  echo "notes     ask    $(printf '%s' "$ASK" | tr '\n' ' ')(files that steer agents keep asking)"
+  echo "notes   Nothing was written. To switch it on, run: .agents/setup --allow-notes-edits"
+}
+allow_notes() {
+  claude_selected || { echo "STATUS: CLIENT_NOT_SELECTED (claude is not in .agents/CLIENTS; nothing written)"; return 1; }
+  note_rules
+  printf '%s' "$REFUSED" | sed 's/^/kept    notes: /'
+  [ -n "$ALLOW" ] || { echo "STATUS: OK_NOTHING (no linked folder that needs a rule)"; return 0; }
+  command -v jq >/dev/null 2>&1 || { echo "STATUS: NO_JQ (install jq; nothing written)"; return 1; }
+  { [ -L "$SETTINGS" ] || [ -L .claude ]; } && { echo "STATUS: SETTINGS_IS_LINK ($SETTINGS is reached through a link; add the rules there by hand)"; return 1; }
+  [ ! -e "$SETTINGS" ] || settings_ok || { echo "STATUS: BAD_SETTINGS ($SETTINGS is not the JSON expected; nothing written)"; return 1; }
+  rules_present && { echo "ok      notes: the rules are already in $SETTINGS"; echo "STATUS: OK"; return 0; }
+  mkdir -p .claude && tmp=$(mktemp "$SETTINGS.XXXXXX") || { echo "STATUS: WRITE_FAILED ($SETTINGS)"; return 1; }
+  if [ -f "$SETTINGS" ]; then cp -p "$SETTINGS" "$tmp"; src=$SETTINGS; else chmod 644 "$tmp"; src=/dev/null; fi
+  if { [ $src = /dev/null ] && echo '{}' || cat "$src"; } |
+      jq --argjson a "$(json_list "$ALLOW")" --argjson k "$(json_list "$ASK")" \
+        '.permissions = (.permissions // {}) | .permissions.allow = ((.permissions.allow // []) as $h | $h + ($a - $h)) | .permissions.ask = ((.permissions.ask // []) as $h | $h + ($k - $h))' > "$tmp" &&
+      mv "$tmp" "$SETTINGS"; then
+    printf '%s' "$ALLOW" | sed 's/^/fixed   allow /'
+    echo "ok      notes: written to $SETTINGS; it applies from the next Claude session"
+    echo "STATUS: OK"
+  else rm -f "$tmp"; echo "STATUS: WRITE_FAILED ($SETTINGS)"; return 1; fi
+}
+if has --allow-notes-edits; then allow_notes; exit; fi
+
 if [ "$1" = --links ]; then
   to=$ROOT; [ -z "$2" ] || to=$(cd "$caller" && cd "$2" 2>/dev/null && pwd) || to=""
   [ -n "$to" ] && git -C "$to" rev-parse --git-dir >/dev/null 2>&1 || { echo "STATUS: NOT_A_REPO ($2)"; exit 1; }
@@ -125,6 +218,7 @@ if [ "$ui" = true ]; then
   done
   [ -n "$made" ] && echo "fixed   docs/design/:$made (from .agents/templates/design/)" || echo "ok      docs/design/"
 fi
+offer_notes
 chmod +x .agents/bin/* .agents/hooks/*.sh .agents/githooks/* .agents/statusline.sh .agents/tests/*.sh .agents/setup 2>/dev/null
 echo "ok      scripts executable"
 for t in git jq; do command -v $t >/dev/null 2>&1 && echo "ok      $t" || echo "missing $t (required; macOS: brew install $t)"; done

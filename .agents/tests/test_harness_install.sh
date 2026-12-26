@@ -85,6 +85,12 @@ check "owned kept" "OK_WITH_NEW" "$(printf '%s\n' "$out" | tail -n1 | cut -d' ' 
 contains "upgrade summary" "1 to merge by hand: AGENTS.md.new" "$out"
 check "not overwritten" "# mine" "$(cat "$T/tgt/AGENTS.md")"
 check ".new written" "yes" "$([ -f "$T/tgt/AGENTS.md.new" ] && echo yes)"
+# setup's offer of edit rules for linked notes folders shows on install and on upgrade
+mkdir -p "$T/ln" "$T/lnotes/.keep" && git -C "$T/ln" init -q && mkdir -p "$T/ln/.agents" && ln -s "$T/lnotes" "$T/ln/.agents/work"
+export HARNESS_SETUP_NO_SELFTEST=1
+contains "install shows the offer" "setup   notes" "$("$I" "$T/ln")"
+printf '0.0.1\n' > "$T/ln/.agents/VERSION"
+contains "upgrade shows the offer" "setup   notes" "$("$I" "$T/ln" --upgrade)"
 # Skills, agents and templates you edited survive an upgrade: kept with a .new when the harness version changed, silent when it did not.
 mkdir -p "$T/ed" && git -C "$T/ed" init -q && "$I" "$T/ed" --no-setup >/dev/null
 S=.agents/skills/checks/SKILL.md; D=.agents/skills/design/SKILL.md; G=.agents/agents/scout.md

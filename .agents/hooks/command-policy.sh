@@ -33,6 +33,12 @@ note() { # class (own | undo | routine) reason
   case "$1" in undo) undo="$undo $2;" ;; *) defer=1 ;; esac
 }
 
+# Switching on edit rules widens what the agent may change without asking: the owner's call in every mode, whatever
+# harness.json lists. Looked for in the whole command, so no way of calling setup (bash, npx, cd, quotes) gets past.
+case "$(printf '%s' "$cmd" | tr -d "\"'\\\\\n")" in
+  *setup*--allow-notes-edits*|*--allow-notes-edits*setup*) note own "\`setup --allow-notes-edits\` lets Markdown edits in linked folders through without asking" ;;
+esac
+
 starts() { # segment prefix -> 0 if segment is prefix or starts with "prefix "
   case "$1" in "$2"|"$2 "*) return 0 ;; esac; return 1
 }

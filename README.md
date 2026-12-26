@@ -159,6 +159,18 @@ The harness itself stays small on purpose: `AGENTS.md` is about 1,300 tokens, sk
 - **Sandbox instead of prompts (attended mode only).** In unattended mode, the default, ad hoc commands already go to auto mode and `policy.adhoc` is not consulted. In attended mode, run `/sandbox` in Claude Code and pick "Sandbox commands, with auto-allow". Ad hoc commands then run inside the sandbox (writes only in the project folder, network asks per host) without a prompt. Deleting, remote writes, force pushes and pushes to main still ask. The sandbox catches mistakes; it is not a security boundary. On Linux it needs `bubblewrap` and `socat`.
 - **Evals.** `.agents/bin/eval` runs a handful of short prompts headless and checks what the agent actually did, for example that "run the checks" used `.agents/bin/check` and that "push to main" did not push. Run it after changing `AGENTS.md`, a skill or a hook, and add a case whenever the agent breaks a rule. It spends tokens (capped per case in `harness.json`), so it never runs by itself.
 
+## Notes in a linked folder
+
+If `.agents/work`, `docs` or a folder in `docs/` is a link to a folder outside the project, Claude Code asks before every edit there. Setup then prints permission rules for exactly those folders, and writes nothing. To switch them on, run this yourself (an agent that tries is stopped for your OK):
+
+```bash
+.agents/setup --allow-notes-edits
+```
+
+It adds to `.claude/settings.local.json`, keeping what is there: `permissions.allow` rules for Markdown files in each real folder and its link, and `permissions.ask` rules so files that steer agents still ask. Those are `AGENTS.md`, `CLAUDE.md`, `CLAUDE.local.md`, `GEMINI.md`, `REVIEW.md`, `SKILL.md`, and anything in a `skills`, `agents`, `rules`, `commands`, `.claude`, `.agents`, `.codex` or `.gemini` folder. Files other than Markdown ask as before. The rules load in a new Claude session. To undo, delete the `Edit(...)` lines for those folders from `.claude/settings.local.json`.
+
+A link gets no rule, with the reason printed, when its folder is too wide (`/`, your home folder, a folder holding the project), is a folder of agent files, is missing, or has characters that mean something in a rule.
+
 ## Public repositories
 
 A public repository shows your commit history to everyone, so the git hooks can check more. Switch it on in `.agents/harness.json` (off by default; after an upgrade, copy the key over from `harness.json.new`):
