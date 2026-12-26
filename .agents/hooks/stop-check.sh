@@ -60,6 +60,6 @@ if ! { mkdir -p "$WORK" && echo "$n" > "$tries"; } 2>/dev/null; then
   [ "$(inp '.stop_hook_active // false')" != true ] || give_up "and the try count cannot be saved"
 fi
 harness_event stop-check block "$mode" - -
-jq -n --arg r "[harness] Not done yet (try $n of $max): $why. $todo
-$(printf '%s\n' "${out:-no output}" | tail -n 15)" --arg u "[harness] $seen; it was sent back to fix them (try $n of $max)." '{decision:"block",reason:$r,systemMessage:$u}'
+json_out '{decision:"block",reason:$t[0],systemMessage:$t[1]}' "[harness] Not done yet (try $n of $max): $why. $todo
+$(printf '%s\n' "${out:-no output}" | tail -n 15 | cut -c1-500)" "[harness] $seen; it was sent back to fix them (try $n of $max)."
 exit 0

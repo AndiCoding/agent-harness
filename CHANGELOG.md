@@ -32,6 +32,7 @@ Edited scripts, hooks and githooks are overwritten, as before. If you changed `.
 - **`git-task pr` works in a repository without the harness.** It refused every title.
 - **`check` says `LOG_FAILED` when it cannot write its log**, instead of reporting a failed check.
 - **`repair --check` exits 0 when it says HEALTHY**, and `repair` looks for hooks in the folder it repairs, not the one you stand in.
+- **Hooks work with very large texts on Linux.** Linux refuses an argument over 128 KB, so a failing check with one very long output line did not send the agent back, and a very large handoff could cost the session its start message.
 - **Pictures no longer count as text** in the reminder to delegate.
 - **The handoff reminder reacts to your own words only**, not to text in agent reports, notifications or pasted blocks.
 

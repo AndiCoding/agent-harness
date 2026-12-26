@@ -78,6 +78,6 @@ $line Tell the user in one line."
 }$line" ;;
 esac
 if [ -n "$user" ]; then
-  jq -n --arg t "$text" --arg u "$user" '{systemMessage:$u,hookSpecificOutput:{hookEventName:"SessionStart",additionalContext:$t}}'
+  json_out '{systemMessage:$t[1],hookSpecificOutput:{hookEventName:"SessionStart",additionalContext:$t[0]}}' "$text" "$user"
 else printf '%s\n' "$text"; fi
 exit 0

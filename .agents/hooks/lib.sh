@@ -42,15 +42,19 @@ sandbox_auto() {
   return 1
 }
 
+# Texts go to jq through stdin: Linux refuses one argument over 128 KB, and a hook without output loses its decision.
+json_out() { # jq-filter text... -> the filter's JSON; the texts are $t[0], $t[1], ...
+  jf=$1; shift
+  printf '%s\001' "$@" | jq -Rs 'split("\u0001") as $t | '"$jf"
+}
 pre_decide() { # decision reason [user-visible line]
-  jq -n --arg d "$1" --arg r "$2" --arg u "${3:-}" \
-    '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:$d,permissionDecisionReason:$r}} | if $u != "" then .systemMessage = $u else . end'
+  json_out '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:$t[0],permissionDecisionReason:$t[1]}} | if $t[2] != "" then .systemMessage = $t[2] else . end' "$1" "$2" "${3:-}"
 }
 context() { # event text  -> text reaches the model
-  jq -n --arg e "$1" --arg t "$2" '{hookSpecificOutput:{hookEventName:$e,additionalContext:$t}}'
+  json_out '{hookSpecificOutput:{hookEventName:$t[0],additionalContext:$t[1]}}' "$1" "$2"
 }
 warn() { # event text -> shown to user and model, never blocks
-  jq -n --arg e "$1" --arg t "$2" '{systemMessage:$t,hookSpecificOutput:{hookEventName:$e,additionalContext:$t}}'
+  json_out '{systemMessage:$t[1],hookSpecificOutput:{hookEventName:$t[0],additionalContext:$t[1]}}' "$1" "$2"
 }
 
 # Log one line per warn/stop/deny to .agents/work/harness-events.log (tab separated, last 200 lines).
