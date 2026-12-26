@@ -83,6 +83,10 @@ if [ -n "$base" ] && [ -n "$marks" ]; then
 fi
 out=$("$ROOT/.agents/bin/check" --stage lint); rc=$?
 printf '%s\n' "$out" | grep -v '^STATUS:' | grep -v '^$'
-[ $rc -eq 0 ] || p "a lint-stage check failed"
+st=$(printf '%s\n' "$out" | grep '^STATUS:' | tail -n 1)
+if [ -z "$st" ]; then p "the lint-stage checks could not run (no STATUS line, exit $rc)"
+elif [ $rc -ne 0 ]; then
+  case "$st" in "STATUS: FAILED"*) p "a lint-stage check failed" ;; *) p "the lint-stage checks could not run (${st#STATUS: })" ;; esac
+fi
 if [ $n -eq 0 ]; then echo "STATUS: OK"; exit 0; fi
 echo "STATUS: PROBLEMS $n"; exit 1

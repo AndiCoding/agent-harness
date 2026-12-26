@@ -60,6 +60,11 @@ rm -f .agents/work/.stop-check-tries; mkdir .agents/work/.stop-check-tries
 check "count not writable: a repeat stop is let through" "null" "$(s '{"stop_hook_active":true}' | jq -r .decision)"
 rmdir .agents/work/.stop-check-tries
 cp ../lint.ok .agents/bin/lint
+# A check log that cannot be written is not a failed check: the hook says it could not run.
+jq '.checks = {c:{stage:"commit", os:"any", cmd:"true"}}' .agents/harness.json > x && mv x .agents/harness.json
+rm -rf .agents/work/logs; : > .agents/work/logs
+contains "log not writable: could not run" "could not run" "$(HARNESS_MODE=unattended s | jq -r .reason)"
+rm .agents/work/logs
 # Without jq the hook cannot read its config or run the checks: it says so, and sends the agent back only once.
 mkdir -p "$T/nojq"; for c in bash sh cat dirname git grep; do ln -s "$(command -v $c)" "$T/nojq/$c"; done
 nojq() { printf '%s' "$1" | PATH="$T/nojq" "$T/repo/.agents/hooks/stop-check.sh" 2>&1; }
