@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # usage: PreToolUse hook (matcher mcp__.*). Reads the tool call JSON on stdin.
 # output: for scout and board-scout only, deny MCP tools whose action name (after the last "__") is not a read:
-#         split into words at _ - and case changes, the first must be a read verb and none a write verb.
+#         split into words at _ - and case changes, the first must be a read verb and none a write verb;
+#         "resolve" only as "resolve <noun> [noun] id"; after "and", "then", "or" only another read verb.
 #         Server names (often UUIDs) are never matched. Silent otherwise.
 # verify: .agents/tests/test_mcp_readonly_guard.sh
 . "$(dirname "$0")/lib.sh"
@@ -13,13 +14,23 @@ words=" $(echo $words) "
 read_only() {
   case "$words" in
     " get "*|" list "*|" read "*|" search "*|" query "*|" fetch "*|" find "*|" extract "*|" describe "*|" retrieve "*) ;;
-    # "resolve" is also a write (ResolveComment): it only reads when it looks something up by id.
-    " resolve "*" id "|" resolve "*" ids ") ;;
+    # "resolve" is also a write (ResolveComment): it only reads as the lookup "resolve <one or two nouns> id(s)".
+    " resolve "*)
+      printf '%s' "$words" | grep -Eq '^ resolve( [a-z]+){1,2} ids? $' || return 1
+      case "$words" in *" by "*|*" thread"*|*" comment"*|*" issue"*|*" conversation"*|*" review"*) return 1 ;; esac ;;
     *) return 1 ;;
   esac
-  case "$words" in *" and open "*|*" or open "*|*" then open "*) return 1 ;; esac
+  # A name that joins actions (FindAndBook) reads only if a read verb follows every joiner.
+  prev=
+  for w in $words; do
+    case "$prev" in and|then|or)
+      case "$w" in get|list|read|search|query|fetch|find|extract|describe|retrieve) ;; *) return 1 ;; esac ;;
+    esac
+    prev=$w
+  done
+  case "$prev" in and|then|or) return 1 ;; esac
   # Write words that are nouns only right after the read verb (get_commit) or in these pairs (list_merge_requests, get_workflow_run).
-  rest=$(printf '%s' "$words" | sed -E 's/^ (get|list|read|fetch|find|retrieve) (commit|post|export) / \1 /; s/ merge (requests? )/ \1/g; s/ (workflow|check) run / \1 /g; s/ (status|project|initiative) update / \1 /g')
+  rest=$(printf '%s' "$words" | sed -E 's/^ (get|list|read|fetch|find|retrieve) (commit|post|export|run|order|schedule|store|book|charge|refund|transfer|reply|email|purchase|deposit|checkout) / \1 /;s/ merge (requests? )/ \1/g; s/ (workflow|check) run / \1 /g; s/ (status|project|initiative) update / \1 /g')
   for w in $rest; do
     case "$w" in
       create|update|delete|remove|add|set|edit|write|save|send|post|publish|unpublish|merge|move|archive|unarchive|restore|retire) return 1 ;;
@@ -28,6 +39,9 @@ read_only() {
       revoke|grant|mark|complete|lock|unlock|subscribe|unsubscribe|follow|unfollow|copy|duplicate|clone|import|export|deploy|apply) return 1 ;;
       commit|push|make|generate|init|sync|dismiss|acknowledge|snooze|unlink|attach|detach|transfer|activate|deactivate) return 1 ;;
       terminate|kill|invoke|call|toggle|change|modify|append|prepend|register|deregister) return 1 ;;
+      book|reserve|store|forward|reply|notify|email|schedule|reschedule|order|pay|buy|purchase|sell|charge|refund|transfer) return 1 ;;
+      redeem|checkout|withdraw|deposit|accept|decline|confirm|sign|mute|unmute|hide|unhide|ban|unban|escalate|overwrite|truncate) return 1 ;;
+      erase|wipe|rollback|revert|undo|redo|migrate|install|uninstall|upgrade|downgrade|provision) return 1 ;;
     esac
   done
   return 0

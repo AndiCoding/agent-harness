@@ -25,6 +25,17 @@ for a in CreateIssue UpdateIssue DeleteComment PostComment BulkUpdateIssue Merge
   find_and_merge get_commit_and_push get_post_delete retrieveOrInsert notion-update-page; do
   bg "deny $a" deny g_decision "$a"
 done
+# resolve is a lookup only as "resolve <noun> [noun] id"; a joined name needs a read verb after every joiner;
+# run, order, schedule and other nouns are readable only directly after the read verb
+for a in resolve_package_ids search_and_fetch GetThenList get_run_logs GetRun get_order get_schedule get_charge get_book list_orders get_email get_purchase get_deposit get_checkout; do
+  bg "allow $a" "" g_scout "$a"
+done
+for a in resolve_review_thread_by_id resolve_comment_id resolve_issue_ids resolve_user_by_id resolve_conversation_id ResolveReviewId \
+  resolve_thread resolve_id FindAndBook fetchAndStore read_and_forward get_and_resolve get_or_insert_row get_terms_and_conditions get_and \
+  find_flight_book get_user_notify list_then_reply search_schedule_meeting get_invoice_pay fetch_item_buy get_card_charge \
+  get_payment_refund get_funds_transfer get_message_forward get_page_store get_cart_order get_job_run get_email_reply; do
+  bg "deny $a" deny g_decision "$a"
+done
 settle
 contains "reason" "read-only" "$(g ${U}__save_issue scout)"
 contains "user line" "systemMessage" "$(g ${U}__save_issue scout)"
