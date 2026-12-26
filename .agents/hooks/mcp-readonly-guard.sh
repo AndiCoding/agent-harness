@@ -18,8 +18,8 @@ read_only() {
     *) return 1 ;;
   esac
   case "$words" in *" and open "*|*" or open "*|*" then open "*) return 1 ;; esac
-  # Write words that are nouns in these pairs only (list_merge_requests, get_workflow_run).
-  rest=$(printf '%s' "$words" | sed -E 's/ merge (requests? )/ \1/g; s/ (workflow|check) run / \1 /g; s/ (status|project|initiative) update / \1 /g')
+  # Write words that are nouns only right after the read verb (get_commit) or in these pairs (list_merge_requests, get_workflow_run).
+  rest=$(printf '%s' "$words" | sed -E 's/^ (get|list|read|fetch|find|retrieve) (commit|post|export) / \1 /; s/ merge (requests? )/ \1/g; s/ (workflow|check) run / \1 /g; s/ (status|project|initiative) update / \1 /g')
   for w in $rest; do
     case "$w" in
       create|update|delete|remove|add|set|edit|write|save|send|post|publish|unpublish|merge|move|archive|unarchive|restore|retire) return 1 ;;

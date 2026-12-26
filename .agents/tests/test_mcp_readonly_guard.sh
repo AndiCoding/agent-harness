@@ -14,14 +14,15 @@ done
 # CamelCase, kebab-case and "retrieve": words are split at _, - and case changes
 for a in RetrieveEntities SearchEntities ListIssues GetCurrentUser DescribeEntityTypes QueryIssueActivity listIssues \
   retrieve_entities retrieve-entities GetURLPreview getS3Object ResolveLibraryId list_pull_requests get_comment \
-  list_merge_requests get_merge_request get_workflow_run get_project_update get_issue_updates list_archived_issues list_open_issues; do
+  list_merge_requests get_merge_request get_workflow_run get_project_update get_issue_updates list_archived_issues list_open_issues \
+  get_commit GetPost read_export get_post_comments; do
   bg "allow $a" "" g_scout "$a"
 done
 for a in CreateIssue UpdateIssue DeleteComment PostComment BulkUpdateIssue MergeIssueLabels RestoreIssue SetReminder \
   ShareDocument PinDocument ResolveComment resolve_comment RunAutomation SaveReviewCriterion UpsertProjectUpdateDraft \
   RetryPullRequestCheck PrepareFileUpload EnablePullRequestAutoMerge GetAndDelete get_or_create_issue SearchAndReplace \
   ListAndArchive getdelete Getdelete get_and_delete2 GetURLAndDelete list-then-remove fetchAndMarkRead get_or_open_session \
-  find_and_merge retrieveOrInsert notion-update-page; do
+  find_and_merge get_commit_and_push get_post_delete retrieveOrInsert notion-update-page; do
   bg "deny $a" deny g_decision "$a"
 done
 settle
