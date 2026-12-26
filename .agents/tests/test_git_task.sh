@@ -109,4 +109,12 @@ git switch -q main; mkdir -p "$T/shared"; rm -rf .agents/work; ln -s "$T/shared"
 $g start feat/ABC-20-link >/dev/null 2>&1; w="$T/repo/wt/feat-ABC-20-link"
 check "start links work" "$T/shared" "$(readlink "$w/.agents/work")"
 check "start leaves it clean" "" "$(git -C "$w" status --porcelain | grep work)"
+# pr in a repository without the harness: the title is checked by the hook beside the script
+mkdir "$T/plain"; cd "$T/plain" || exit 1
+git init -q -b main . && git -c user.email=t@example.com -c user.name=test -c commit.gpgsign=false commit -q --allow-empty -m "chore: init"; git switch -q -c feat/x
+check "plain repo, good title" "NO_REMOTE" "$(st "$T/repo/.agents/bin/git-task" pr 'feat: x')"
+check "plain repo, bad title"  "BAD_TITLE" "$(st "$T/repo/.agents/bin/git-task" pr 'added stuff')"
+# a repository's own hook wins
+mkdir -p .agents/githooks; printf '#!/bin/sh\nexit 1\n' > .agents/githooks/commit-msg; chmod +x .agents/githooks/commit-msg
+check "own hook wins" "BAD_TITLE" "$(st "$T/repo/.agents/bin/git-task" pr 'feat: x')"
 done_

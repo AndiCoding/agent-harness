@@ -88,7 +88,9 @@ case "$1" in
     b=$(cur); m=$(main_branch)
     [ "$b" = "$m" ] || [ -z "$b" ] && out ON_MAIN "create a branch first: git-task start"
     printf '%s\n' "$title" > "${TMPDIR:-/tmp}/git-task-title.$$"
-    "$ROOT/.agents/githooks/commit-msg" "${TMPDIR:-/tmp}/git-task-title.$$" >/dev/null 2>&1 || { rm -f "${TMPDIR:-/tmp}/git-task-title.$$"; out BAD_TITLE "$title"; }
+    hook="$ROOT/.agents/githooks/commit-msg" # a repository without the harness: the copy beside this script
+    [ -x "$hook" ] || hook="$(dirname "$0")/../githooks/commit-msg"
+    "$hook" "${TMPDIR:-/tmp}/git-task-title.$$" >/dev/null 2>&1 || { rm -f "${TMPDIR:-/tmp}/git-task-title.$$"; out BAD_TITLE "$title"; }
     rm -f "${TMPDIR:-/tmp}/git-task-title.$$"
     dirty && out DIRTY "commit first"
     has_remote || out NO_REMOTE
