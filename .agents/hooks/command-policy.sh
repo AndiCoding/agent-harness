@@ -42,7 +42,7 @@ esac
 # Deleted handoffs cannot be brought back (they are gitignored): --apply asks in every mode, however work-gc is called.
 # Quotes and line continuations are dropped first; --apply must follow in the same command, so a dry run stays free.
 printf '%s\n' "$cmd" | tr -d "\"'" | sed -e ':a' -e '/\\$/{' -e 'N' -e 's/\\\n//' -e 'ba' -e '}' |
-  grep -Eq 'work-gc([^;&|]|>&)*--apply' && note own "\`work-gc --apply\` deletes leftover task files, which cannot be undone"
+  grep -Eq 'work-gc([^;&|]|>&|&>|>[|])*--apply' && note own "\`work-gc --apply\` deletes leftover task files, which cannot be undone"
 
 starts() { # segment prefix -> 0 if segment is prefix or starts with "prefix "
   case "$1" in "$2"|"$2 "*) return 0 ;; esac; return 1
