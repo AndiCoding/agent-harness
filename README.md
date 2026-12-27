@@ -53,7 +53,9 @@ npx github:AndiCoding/agent-harness#vX.Y.Z upgrade
 | Skills, subagents and templates (`.agents/skills/`, `agents/`, `templates/`, `rules/`) | Updated if you never edited them. If you did, yours stay, and the harness version is saved as `<file>.new` when it changed since your last upgrade |
 | Harness scripts, hooks and tests | **Overwritten**, including your edits. Make those changes in this repo instead |
 
-Then:
+**Or let Claude do it.** `/harness-upgrade [version]` in Claude Code runs these steps for you: it upgrades on a branch, shows what to merge from each `.new` file, runs the self-tests and commits. Then you quit and reopen Claude in the folder it names and run `/harness-upgrade` again: it checks that the new hooks are loaded and opens the PR. After you merge, a third run syncs your open branches. It starts only when you type it. A project gets the skill with its next upgrade, so do that one by hand.
+
+By hand, after the upgrade:
 
 1. Read the `summary` line: how many files were updated or added, and which `.new` files need merging. Merge what you want from each `.new` file and delete it. They are gitignored, so `git status` won't list them; the upgrade output does, and every new session reminds you until none are left.
 2. Start a new Claude session (quit and reopen; `/clear` is not enough) so the new hooks and settings load. A session that was already running says so once.
