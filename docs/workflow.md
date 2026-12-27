@@ -28,12 +28,35 @@ The agent stops for your OK at fixed points. At each stop it lists the files you
 
 | Stop | You review | Then |
 |---|---|---|
-| Plan (gate 3) | `.agents/work/scratch/<ISSUE>/plan.md`: each task's files at `path:line`, the change and its tests | you approve the scope and order |
+| Brief (gate 0) and design (gate 2) | `docs/design/<ISSUE>/brief.md`: your answers, what the agent assumed, the shape | you type `approve brief`, `approve design` |
+| Plan (gate 3) | `.agents/work/scratch/<ISSUE>/plan.md`: each task's files at `path:line`, the change and its tests | you type `approve plan` |
 | Progress (every handoff) | the handoff file and the files changed since the last one | you pick what carries over, then `/clear` |
 | Code review (gate 5) | `.agents/work/scratch/<ISSUE>/code-review.md` (`/code-review` on the diff) and the changed files | you OK the findings or ask for fixes |
 | Pull request | the PR on GitHub | you merge, or say yes when `git-task merge` asks |
 
 One-way doors (force push, push to main, deleting data, a release, writing to the board) ask every time, whatever stage you're at. The one exception: on an Obsidian board an agent sets `status` and `assigned` on its own task without asking. The fast lane skips the gates, but it still stops at the handoff and the PR.
+
+## Design comes before code
+
+A hook refuses code edits until the task has a lane, so an agent cannot start building on a guess.
+
+- **Fast lane**, for a small change: the agent records one line on why it is small (`.agents/bin/lane fast "<why>"`) and builds. You are not asked anything. When the branch grows past 10 files or 400 lines it is stopped, and the agent moves it to the full lane or asks you.
+- **Full lane**, for a new screen, flow or interface, or work that spans sessions: the agent questions you first (users, main flow, edge cases, failure, data, scope, risk), writes the brief, then the design, then the plan. Code opens when you have approved all three.
+
+You approve by typing it on a line of its own:
+
+```
+approve brief
+approve design and plan
+approve all
+approve fast lane      (let a small change grow, or skip the gates for this task)
+```
+
+An approval counts only when the file behind it is complete (`gate-check 0`, `2` and `3`). The agent cannot record one: the command is refused to it. You can also run `.agents/bin/lane ok brief` in a terminal. Approvals are kept in the git folder of this computer, so type them again when you continue on another one.
+
+Notes, `docs/` and Markdown are never locked. A branch with code but no lane, for example from edits made with a script, is stopped at `git-task pr`. Limits and exceptions are in `lane` in `.agents/harness.json`; `"lock": "off"` turns it off. Like the rest of the harness this catches mistakes and shortcuts; it is not a security boundary.
+
+The hooks run in Claude Code and Codex. Other agents, and cloud threads that do not load the repo's hooks, are only stopped at `git-task pr`.
 
 ## Clear the chat without losing your place
 

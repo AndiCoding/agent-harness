@@ -21,9 +21,15 @@ Every `.agents/bin` script ends with `STATUS: <CODE> [detail]`. Act on the code;
 | | OK_PASSING | the log shows no error: nothing to fix, rerun `check <name>` |
 | `lint` | OK / PROBLEMS `<n>` | fix each listed line |
 | `selftest` (only after editing `.agents/` files; never for project work) | OK / FAILED `<tests>` | fix the script or hook, never the call site; rerun selftest |
-| `gate-check <2\|3\|4\|5>` (2 is run by the design skill) | OK | ask the user for the gate OK (unattended: gates 3–5 pass without asking, see the gate-review skill) |
+| `gate-check <0\|2\|3\|4\|5>` (0 is run by the intake-qa skill, 2 by the design skill) | OK | ask the user for the gate OK (unattended: gates 4 and 5 pass without asking, see the gate-review skill) |
 | | FAILED `<n>` | fix each FAIL line, rerun |
 | `gate-check artifacts` | OK / FAILED `<n>` | design files only: export each listed artifact to `docs/design/`, fix each broken link, rerun |
+| `lane` | OK / OFF | continue |
+| | NO_LANE | choose: `lane fast "<why it is small>"`, or `lane full <task>` and the intake-qa skill |
+| | NEEDS_OK `<steps>` | finish the first step named (brief: intake-qa, design: design, plan: gate-review), show it, ask the user to type `approve <step>` |
+| | TOO_BIG `<size>` | it is no longer a small change: `lane full <task>`, or say why it still is and ask the user to type `approve fast lane` |
+| | NOT_READY `<step>` | the approval was not recorded: fix the FAIL lines, show it again |
+| | FULL_LANE `<task>` | only the user moves a task back to the fast lane (`approve fast lane`) |
 | `board-cache` (not for provider obsidian) | FRESH | use the lines shown; no board call |
 | | STALE / MISSING / TOO_LONG | board-scout `related` |
 | `board` (provider obsidian) | any | the table in the board skill |

@@ -68,6 +68,7 @@ case "$1" in
     "$(dirname "$0")/../setup" --links "$d" 2>/dev/null | grep -v '^STATUS:'
     [ "$(cat "$ROOT/.agents/MODE" 2>/dev/null)" = ignore ] && (cd "$d" && .agents/setup --quick >/dev/null 2>&1)
     [ -L "$d/.agents/work" ] || mkdir -p "$d/.agents/work"
+    HARNESS_ROOT="$ROOT" "$(dirname "$0")/lane" move "$br" >/dev/null 2>&1 # what was approved before the branch existed
     out OK_CREATED "$d" ;;
   list)
     git worktree list
@@ -106,6 +107,9 @@ case "$1" in
     "$hook" "${TMPDIR:-/tmp}/git-task-title.$$" >/dev/null 2>&1 || { rm -f "${TMPDIR:-/tmp}/git-task-title.$$"; out BAD_TITLE "$title"; }
     rm -f "${TMPDIR:-/tmp}/git-task-title.$$"
     dirty && out DIRTY "commit first"
+    if [ -x "$(dirname "$0")/lane" ]; then
+      res=$(HARNESS_ROOT="$ROOT" "$(dirname "$0")/lane" pr 2>&1) || { printf '%s\n' "$res" | grep -v '^STATUS:'; out LANE "$(printf '%s\n' "$res" | sed -n 's/^STATUS: //p' | tail -n 1)"; }
+    fi
     has_remote || out NO_REMOTE
     need_gh
     git push -q -u origin HEAD >/dev/null 2>"${TMPDIR:-/tmp}/git-task-push.$$" || { tail -n 3 "${TMPDIR:-/tmp}/git-task-push.$$"; rm -f "${TMPDIR:-/tmp}/git-task-push.$$"; out PUSH_REJECTED "see lines above"; }

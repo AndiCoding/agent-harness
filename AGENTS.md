@@ -29,9 +29,9 @@ Fresh clone or worktree: if `git config core.hooksPath` is not `.agents/githooks
 - Edit files with the Edit/Write tools, not `sed -i` or redirects. Bash calls are short, single-purpose and carry a one-sentence `description` (what, why, effect); hooks deny the rest.
 
 ## Workflow
-Pick the lane by size and say which one you take.
-- **Fast lane (default):** a change with no new screen, flow or public interface that fits one session. Build in a worktree (`.agents/bin/git-task start <branch>`), prove it with `check` and `lint`, open the PR, hand off once at the end. Use `grader` only for criteria the checks cannot prove.
-- **Full gates:** a new screen or flow, a new interface, or work that spans sessions. Follow the `gate-review` skill (intake, options, cheap artifact, plan, build, verify, ship).
+Pick the lane by size, record it with `.agents/bin/lane` and say which one you take. Code edits are refused until you do.
+- **Fast lane:** a change with no new screen, flow or public interface that fits one session. `lane fast "<why>"`, build in a worktree (`.agents/bin/git-task start <branch>`), prove it with `check` and `lint`, open the PR, hand off once at the end. Use `grader` only for criteria the checks cannot prove.
+- **Full gates:** a new screen or flow, a new interface, or work that spans sessions. `lane full <task>`, then the `intake-qa` skill (grill the user first) and `gate-review` (options, cheap artifact, plan, build, verify, ship). Code stays locked until the user types `approve brief`, `approve design` and `approve plan`; never record or work around an approval.
 - **Unattended is the default** (`policy.mode` in harness.json, `HARNESS_MODE=attended` to switch for a session): stop only for decisions that depend on what the user wants; a denied command stays denied (skill `gate-review`). Attended: every flagged command and gate asks.
 - Designs live in `docs/design/`, never only as an artifact. With an Obsidian board all of `docs/design`, `docs/decisions`, `docs/spec` and plans are links into the vault and are never committed. Read `docs/design/README.md` before UI work (skill `design`).
 

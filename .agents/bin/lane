@@ -1,0 +1,161 @@
+#!/usr/bin/env bash
+# usage: lane | lane fast "<why>" | lane full [task] | lane ok <brief|design|plan|all|fast>... | lane edit <path>... | lane pr | lane move <branch>
+# what: record how big a task is and what the user approved; code edits are refused until the lane allows them
+# output: reasons, then STATUS: OK [detail] | OFF | NO_LANE | NEEDS_OK <steps> | TOO_BIG <size> | NOT_READY <step> | FULL_LANE <task> | USAGE; exit 0 = OK or OFF, 1 = needs action, 2 = usage.
+# verify: .agents/tests/test_lane.sh
+# "ok" is the user's: new-task-check.sh runs it when the user types "approve brief" (or design, plan, all, fast lane), and
+# command-policy.sh refuses it to the agent. "edit" is called by guard-write.sh, "pr" by git-task pr, "move" by git-task start.
+# State is in the git folder (harness-lane/), shared by all worktrees: branch/<branch> = the lane, task/<id>/<step> = an OK.
+out() { echo "STATUS: $*"; case "$1" in OK*|OFF) exit 0 ;; USAGE) exit 2 ;; *) exit 1 ;; esac; }
+HERE="$(cd "$(dirname "$0")" && pwd)"
+ROOT="${HARNESS_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || cd "$HERE/../.." && pwd)}"
+cd "$ROOT" 2>/dev/null || out USAGE "no folder $ROOT"
+CFG="$ROOT/.agents/harness.json"
+cfg() { [ -f "$CFG" ] && jq -r "$1" "$CFG" 2>/dev/null; }
+[ "$(cfg '.lane.lock // "on"')" = off ] && out OFF
+common() { (cd "$1" 2>/dev/null && cd "$(git rev-parse --git-common-dir 2>/dev/null)" 2>/dev/null && pwd -P); }
+GITDIR=$(common "$ROOT"); [ -n "$GITDIR" ] || out OFF "not a git repository"
+S="$GITDIR/harness-lane"
+branch=$(git branch --show-current 2>/dev/null); branch=${branch:-HEAD}
+head=$(git rev-parse -q --verify HEAD 2>/dev/null || echo none)
+main=$(git symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null); main=${main#origin/}
+[ -n "$main" ] || { git show-ref --verify --quiet refs/heads/main && main=main || main=master; }
+key() { printf '%s' "$1" | tr '/' '%'; }
+safe() { printf '%s' "$1" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]*$'; }
+write_lane() { mkdir -p "$S/branch" && printf '%s\t%s\t%s\n' "$1" "$(printf '%s' "$2" | tr '\t\n' '  ')" "$head" > "$S/branch/$(key "$branch")"; }
+# Sets lane (fast | full | empty) and value (the reason or the task). On the default branch, and without a branch, a lane
+# ends when the commit changes: those are shared by many tasks, and one task's lane must not cover the next.
+lane=""; value=""
+read_lane() {
+  local at=""
+  [ -f "$S/branch/$(key "$branch")" ] && IFS=$(printf '\t') read -r lane value at < "$S/branch/$(key "$branch")"
+  case "$branch" in "$main"|HEAD) [ "$at" = "$head" ] || { lane=""; value=""; } ;; esac
+}
+missing() { local s m=""; for s in brief design plan; do [ -f "$S/task/$value/$s" ] || m="$m $s"; done; printf '%s' "${m# }"; }
+# Files that are never locked: notes, designs and plans have to be written before the code.
+free_path() { # path relative to the repository
+  case "$1" in *.md|docs/*|.agents/work/*|.agents/handoffs/*|.agents/bin/playground/*) return 0 ;; esac
+  local g
+  while IFS= read -r g; do
+    # shellcheck disable=SC2254 # the setting is a pattern
+    [ -n "$g" ] && case "$1" in $g) return 0 ;; esac
+  done <<GLOBS
+$(cfg '.lane.free[]?')
+GLOBS
+  return 1
+}
+changed() { # "<lines>\t<path>" of every locked file this branch changed: committed, uncommitted and new
+  local base n d p
+  base=$(git merge-base HEAD "origin/$main" 2>/dev/null || git merge-base HEAD "$main" 2>/dev/null || echo "$head")
+  [ "$base" != none ] || return 0
+  { git -c core.quotePath=false diff --no-renames --numstat "$base" 2>/dev/null
+    git -c core.quotePath=false ls-files --others --exclude-standard 2>/dev/null | head -n 200 | while IFS= read -r p; do
+      [ -f "$p" ] && printf '%s\t0\t%s\n' "$(wc -l < "$p" | tr -d ' ')" "$p"; done
+  } | while IFS=$(printf '\t') read -r n d p; do
+    case "$n" in -) n=0; d=0 ;; esac
+    case "${p##*/}" in package-lock.json|yarn.lock|pnpm-lock.yaml|*.lock|*.lockfile|go.sum) continue ;; esac
+    free_path "$p" || printf '%s\t%s\n' "$((n + d))" "$p"
+  done
+}
+num() { local v; v=$(cfg "$1 // $2"); case "$v" in ''|*[!0-9]*) v=$2 ;; esac; printf '%s' "$v"; }
+# Ends the script unless the lane lets code be written.
+judge() {
+  local files lines m
+  read_lane
+  case "$lane" in
+    "") echo "No lane chosen for this task. A change with no new screen, flow or public interface that fits one session: .agents/bin/lane fast \"<why it is small>\". Anything bigger: .agents/bin/lane full <task>, then the intake-qa skill."
+        out NO_LANE "$branch" ;;
+    full) m=$(missing)
+        [ -z "$m" ] && return
+        echo "Full lane: the user has not approved: $m. Skills: intake-qa (brief), design (design), gate-review (plan). Notes, docs/ and Markdown can be written now, code cannot."
+        out NEEDS_OK "$m" ;;
+    fast) [ -f "$S/branch/$(key "$branch").big" ] && return
+        files=$(printf '%s\n' "$1" | grep -c .); lines=$(printf '%s\n' "$1" | awk '{ n += $1 } END { print n + 0 }')
+        [ "$files" -le "$(num .lane.fastMaxFiles 10)" ] && [ "$lines" -le "$(num .lane.fastMaxLines 400)" ] && return
+        echo "This has outgrown the fast lane ($files files, $lines lines; limits $(num .lane.fastMaxFiles 10) and $(num .lane.fastMaxLines 400)). Commit what works, then .agents/bin/lane full <task>; or explain why it is still one small change and ask the user to type: approve fast lane"
+        out TOO_BIG "$files files, $lines lines" ;;
+  esac
+}
+approve() { # step
+  local g o
+  case "$1" in brief) g=0 ;; design) g=2 ;; plan) g=3 ;; esac
+  case "$1" in design) [ -f "$S/task/$value/brief" ] || { echo "The brief comes first."; out NOT_READY "$1"; } ;;
+    plan) [ -f "$S/task/$value/design" ] || { echo "The design comes first."; out NOT_READY "$1"; } ;; esac
+  o=$(HARNESS_ROOT="$ROOT" "$HERE/gate-check" "$g" "$value" 2>&1)
+  case "$(printf '%s\n' "$o" | tail -n 1)" in "STATUS: OK"*) ;; *) printf '%s\n' "$o" | grep '^FAIL'; out NOT_READY "$1" ;; esac
+  mkdir -p "$S/task/$value" && date -u +%Y-%m-%dT%H:%M:%SZ > "$S/task/$value/$1" || out NOT_READY "$1: cannot write $S"
+}
+
+case "${1:-}" in
+  "")
+    read_lane
+    case "$lane" in
+      "") out NO_LANE "$branch" ;;
+      fast) echo "fast lane: $value"; out OK fast ;;
+      full) m=$(missing); echo "full lane: $value"; [ -z "$m" ] || out NEEDS_OK "$m"; out OK "full $value" ;;
+    esac ;;
+  fast)
+    [ "$(printf '%s' "${2:-}" | wc -w | tr -d ' ')" -ge 3 ] || out USAGE 'lane fast "<why this is small, at least three words>"'
+    read_lane
+    [ "$lane" != full ] || { echo "This task is in the full lane. Only the user can move it back, by typing: approve fast lane"; out FULL_LANE "$value"; }
+    write_lane fast "$2" || out NOT_READY "cannot write $S"
+    out OK fast ;;
+  full)
+    t=${2:-$(CLAUDE_PROJECT_DIR="$ROOT" bash -c '. "$0"; issue_id' "$HERE/../hooks/lib.sh" </dev/null 2>/dev/null)}
+    [ -n "$t" ] && safe "$t" || out USAGE "lane full <task>: the issue or task id, letters, digits, - . _"
+    write_lane full "$t" || out NOT_READY "cannot write $S"
+    rm -f "$S/branch/$(key "$branch").big"
+    value=$t; m=$(missing); [ -z "$m" ] || out OK "full $t, needs the user's OK on: $m"
+    out OK "full $t" ;;
+  ok)
+    shift; [ $# -gt 0 ] || out USAGE "lane ok <brief|design|plan|all|fast>..."
+    read_lane; done=""
+    for s in "$@"; do case "$s" in brief|design|plan|all|fast) ;; *) out USAGE "lane ok <brief|design|plan|all|fast>..." ;; esac; done
+    [ -n "$lane" ] || { echo "There is no task to approve on this branch."; out NO_LANE "$branch"; }
+    for s in "$@"; do
+      if [ "$s" = fast ]; then
+        [ "$lane" = fast ] || write_lane fast "the user moved $value to the fast lane"
+        : > "$S/branch/$(key "$branch").big" || out NOT_READY "cannot write $S"
+        out OK "fast lane approved"
+      fi
+      [ "$lane" = full ] || { echo "This task is in the fast lane, which has no brief, design or plan to approve."; out NOT_READY "$s"; }
+      if [ "$s" = all ]; then for a in brief design plan; do approve $a; done; else approve "$s"; fi
+      done="$done $s"
+    done
+    out OK "approved for $value:$done" ;;
+  edit)
+    shift; [ $# -gt 0 ] || out USAGE "lane edit <path>..."
+    locked=no
+    for p in "$@"; do
+      case "$p" in *harness-lane/*) echo "The lane records are written by .agents/bin/lane only."; out NEEDS_OK "not an agent's file" ;; esac
+      case "$p" in /*) ;; *) p="$ROOT/$p" ;; esac
+      d=$(dirname "$p"); rest=$(basename "$p") # the folder may not exist yet: go up to one that does
+      while [ ! -d "$d" ]; do rest="$(basename "$d")/$rest"; d=$(dirname "$d"); done
+      d=$(cd "$d" && pwd -P); top=$(git -C "$d" rev-parse --show-toplevel 2>/dev/null) || continue
+      top=$(cd "$top" && pwd -P)
+      [ "$(common "$top")" = "$GITDIR" ] || continue # another repository, or a link out of this one
+      rel="${d#"$top"}/$rest"; rel=${rel#/}
+      free_path "$rel" && continue
+      # A worktree has its own branch, so its own lane.
+      [ "$top" = "$(pwd -P)" ] || { HARNESS_ROOT="$top" "$HERE/lane" edit "$top/$rel" || exit $?; continue; }
+      locked=yes
+    done
+    [ $locked = yes ] || out OK "not locked"
+    judge "$(changed)"
+    out OK "$lane" ;;
+  pr)
+    c=$(changed); [ -n "$c" ] || out OK "nothing locked changed"
+    judge "$c"
+    out OK "$lane" ;;
+  move) # to a branch that has no lane yet; the old branch's lane ends, so the next task starts without one
+    [ -n "${2:-}" ] || out USAGE "lane move <branch>"
+    read_lane; to="$S/branch/$(key "$2")"
+    case "$branch" in "$main"|HEAD) ;; *) out OK "nothing to move" ;; esac
+    [ -n "$lane" ] && [ ! -f "$to" ] || out OK "nothing to move"
+    id=$(bash -c '. "$0"; branch_id "$1"' "$HERE/../hooks/lib.sh" "$2" </dev/null 2>/dev/null)
+    [ "$lane" = full ] && [ -n "$id" ] && [ "$id" != "$value" ] && out OK "nothing to move: $2 is another task"
+    mv "$S/branch/$(key "$branch")" "$to"
+    [ -f "$S/branch/$(key "$branch").big" ] && mv "$S/branch/$(key "$branch").big" "$to.big"
+    out OK "moved to $2" ;;
+  *) out USAGE 'lane | lane fast "<why>" | lane full [task]' ;;
+esac
