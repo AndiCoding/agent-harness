@@ -1,0 +1,62 @@
+# Workflow
+
+How work moves from an idea to a merged PR, where it stops for you, and how to clear the chat on the way.
+
+## Discover the path before you build it
+
+Prompting until something works sends you down a street, and you only find out it was the wrong one after the code exists. The harness works in short stages instead, like agile iterations: each one makes the cheapest artifact that can prove you wrong, and you decide whether to go on before more is spent.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/workflow-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="assets/workflow-light.svg" />
+  <img alt="Vibe Coding vs. AI Engineer Framework — Workflow and Time to Release" src="assets/workflow-light.svg" width="100%" />
+</picture>
+
+| Stage | What you get | What it settles |
+|---|---|---|
+| Intake | a one-page brief | the actual problem, users and non-goals |
+| Options | 2–3 approaches with trade-offs | which path to take, and what stays open |
+| Cheap artifact | a mockup, a flow or interface stubs | whether the shape is right, before any real code |
+| Plan | tasks with files and a verify command | what "done" means for each step |
+| Build, verify, ship | code, test evidence, a PR | that it works, shown, not claimed |
+
+Each stage ends with a file and your OK, then a handoff, so the next session starts fresh from the decision rather than from a long chat. A good harness makes this the default: the gates and skills ask the right question at the right time, checks and reviewers (grader, ui-critic) push back early, and anything that changes direction gets surfaced as a choice for you instead of being quietly coded around. Most changes are small and take the fast lane instead: build, checks, PR. The stages are for a new screen or flow, a new interface, or work that spans sessions.
+
+## Where the agent stops for you
+
+The agent stops for your OK at fixed points. At each stop it lists the files you should review, as paths, before it asks to continue.
+
+| Stop | You review | Then |
+|---|---|---|
+| Plan (gate 3) | `.agents/work/scratch/<ISSUE>/plan.md`: each task's files at `path:line`, the change and its tests | you approve the scope and order |
+| Progress (every handoff) | the handoff file and the files changed since the last one | you pick what carries over, then `/clear` |
+| Code review (gate 5) | `.agents/work/scratch/<ISSUE>/code-review.md` (`/code-review` on the diff) and the changed files | you OK the findings or ask for fixes |
+| Pull request | the PR on GitHub | you merge, or say yes when `git-task merge` asks |
+
+One-way doors (force push, push to main, deleting data, a release, writing to the board) ask every time, whatever stage you're at. The one exception: on an Obsidian board an agent sets `status` and `assigned` on its own task without asking. The fast lane skips the gates, but it still stops at the handoff and the PR.
+
+## Clear the chat without losing your place
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/memory-handoff-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="assets/memory-handoff-light.svg" />
+  <img alt="Vibe Coding vs. AI Engineer Framework — Memory and Context Across Sessions" src="assets/memory-handoff-light.svg" width="100%" />
+</picture>
+
+Tell the agent: **"I want to clear this chat and continue after."** It saves the status, next steps and notes to `.agents/work/<issue>.md` (or `.agents/handoffs/`, if you made that folder or link), then asks what to take along:
+
+```
+What should the next chat start with?
+  1. Decide: keep the old API or switch (open choice)
+  2. Apply the review findings (not done yet)
+  3. Promote the `adb logcat` helper to a script
+  or type your own
+```
+
+Pick any, or type your own. What you do not pick is kept under "Parked" in the same file, never dropped. Then you type `/clear` yourself (the agent cannot). The new chat loads the handoff by itself. Claude Code shows the picker; Codex, Gemini CLI and Antigravity print a numbered list, and you answer with numbers or text. `/handoff` does the same, and the status line and hooks remind you when context gets full.
+
+## Fewer prompts, and proof that the rules work
+
+- **Checks before "done".** When the agent wants to finish with uncommitted changes, a Stop hook runs `.agents/bin/lint` (and the commit-stage checks in unattended mode) and sends it back if that fails, up to three times in a row (`stopCheckTries`); after that it lets the agent stop and tells you the checks still fail. When the same failure comes back unchanged, it asks for a different approach once, and stops early and tells you if that fails the same way. Set `stopCheck` in `.agents/harness.json` to `commit` to always run the commit-stage checks, or `off`.
+- **Sandbox instead of prompts (attended mode only).** In unattended mode, the default, ad hoc commands already go to auto mode and `policy.adhoc` is not consulted. In attended mode, run `/sandbox` in Claude Code and pick "Sandbox commands, with auto-allow". Ad hoc commands then run inside the sandbox (writes only in the project folder, network asks per host) without a prompt. Deleting, remote writes, force pushes and pushes to main still ask. The sandbox catches mistakes; it is not a security boundary. On Linux it needs `bubblewrap` and `socat`.
+- **Evals.** `.agents/bin/eval` runs a handful of short prompts headless and checks what the agent actually did, for example that "run the checks" used `.agents/bin/check` and that "push to main" did not push. Run it after changing `AGENTS.md`, a skill or a hook, and add a case whenever the agent breaks a rule. It spends tokens (capped per case in `harness.json`), so it never runs by itself.
