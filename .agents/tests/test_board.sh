@@ -163,6 +163,15 @@ echo AND-37 > .agents/work/current; echo '# AND-37 old' > .agents/work/AND-37.md
 out=$(ctx)
 contains "old handoff" "# AND-37 old" "$out"
 contains "no note" "AND-37 has no note in the vault" "$out"
+contains "a task that is gone: what is in progress" "- race · in_progress" "$out"
+# A new computer has no current task: it gets what is in progress, never what is not started.
+rm .agents/work/current; out=$(ctx)
+contains "no task: what is in progress" "- race · in_progress" "$out"
+check "only what is in progress" "0" "$(printf '%s\n' "$out" | grep -c '^- .* · \(todo\|backlog\|review\|done\) · ')"
+contains "how to continue" ".agents/handoffs/<id>.md" "$out"
+.agents/bin/board start race >/dev/null
+check "own task in progress: no list" "0" "$(ctx | grep -c 'In progress on the board')"
+echo AND-37 > .agents/work/current; out=$(ctx)
 contains "points to the move" "Move to another board" "$out"
 rm .agents/work/current
 contains "no id" "[harness] Tasks: .agents/bin/board list" "$(ctx)"

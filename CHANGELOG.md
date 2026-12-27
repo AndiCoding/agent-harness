@@ -1,7 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.9.1
 
+- **Continue on another computer.** `/handoff` finds work that is only on this computer and offers to commit and push the task branch. It asks first, opens no pull request and never pushes main.
+- **Sessions without a task show what is in progress.** With an Obsidian board, a session with no current task, or one whose task is done, lists up to 5 tasks in progress and how to pick one up.
 - **A repeated npm failure counts as a repeat.** npm names its log after the time on every failure, so the Stop hook never saw the same failure twice in npm projects and did not ask for a different approach.
 - `test_stop_check` no longer runs the project's own checks, so it passes in npm projects.
 

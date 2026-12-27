@@ -15,7 +15,7 @@ It works with Claude Code, Codex, Gemini CLI and Antigravity, in new and existin
 You need `git`, `jq`, `bash` and Node 18. In your project:
 
 ```sh
-npx 'github:AndiCoding/agent-harness#v0.9.0' init
+npx 'github:AndiCoding/agent-harness#v0.9.1' init
 ```
 
 It asks which agents you use, finds your stack and adds matching checks. Your own files are never overwritten. [More about installing](docs/install.md)
