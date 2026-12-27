@@ -28,10 +28,11 @@ echo "VERDICT: BLOCK" > .agents/work/scratch/ABC-4/ui-review.md
 check "ui blocks"     "STATUS: FAILED 1" "$(last 5)"
 .agents/bin/gate-check 9 >/dev/null; check "usage" 2 "$?"
 # design: artifact links need an exported copy in docs/design/
-check "no designs passes" "STATUS: OK" "$(last 2)"
+check "no brief fails" "STATUS: FAILED 1" "$(last 2)"
+check "gate 0 needs a brief too" "STATUS: FAILED 1" "$(last 0)"
 check "no designs artifacts" "STATUS: OK" "$(last artifacts)"
 mkdir -p docs/design/ABC-4
-printf '# brief\n- Mockup: https://claude.ai/public/artifacts/abc · copy: docs/design/ABC-4/mockup.html\n' > docs/design/ABC-4/brief.md
+printf '# brief\n## Shape\n[ list ]\n## Links\n- Mockup: https://claude.ai/public/artifacts/abc · copy: docs/design/ABC-4/mockup.html\n' > docs/design/ABC-4/brief.md
 out=$(.agents/bin/gate-check 2)
 check "missing copy fails" "STATUS: FAILED 1" "$(printf '%s' "$out" | tail -n1)"
 contains "names the file" "https://claude.ai/public/artifacts/abc in docs/design/ABC-4/brief.md has no exported copy" "$out"

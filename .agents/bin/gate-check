@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# usage: gate-check <2|3|4|5|artifacts> [issue]
-# what: check a gate's fixed exit items (handoff, plan, checks, reviews); before asking the user to close gate 2-5
-# output: PASS/FAIL <item> per deterministic exit item of the gate, then STATUS: OK | FAILED <n>. Judgment items stay with the user and the grader. 3 also checks .agents/work/scratch/<issue>/plan.md (template: .agents/templates/plan.md). artifacts: only the design checks (artifact links have an exported copy; relative links in docs/design/README.md and decisions.md exist).
+# usage: gate-check <0|2|3|4|5|artifacts> [issue]
+# what: check a gate's fixed exit items (handoff, plan, checks, reviews); before asking the user to close gate 0 or 2-5
+# output: PASS/FAIL <item> per deterministic exit item of the gate, then STATUS: OK | FAILED <n>. Judgment items stay with the user and the grader. 0 and 2 check docs/design/<issue>/brief.md (template: .agents/templates/design-brief.md): the intake answers, then the shape. 3 also checks .agents/work/scratch/<issue>/plan.md (template: .agents/templates/plan.md). artifacts: only the design checks (artifact links have an exported copy; relative links in docs/design/README.md and decisions.md exist).
 # verify: .agents/tests/test_gate_check.sh
 ROOT="${HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
 cd "$ROOT" || exit 2
-g="$1"; case "$g" in 2|3|4|5|artifacts) ;; *) echo "STATUS: USAGE gate-check <2|3|4|5|artifacts> [issue]"; exit 2 ;; esac
+g="$1"; case "$g" in 0|2|3|4|5|artifacts) ;; *) echo "STATUS: USAGE gate-check <0|2|3|4|5|artifacts> [issue]"; exit 2 ;; esac
 b=$(git branch --show-current 2>/dev/null)
 id="$2" # else the hooks' rule (hooks/lib.sh issue_id), so a gate never reads another task's files than the session does
 [ -n "$id" ] || id=$(CLAUDE_PROJECT_DIR="$ROOT" bash -c '. "$0"; issue_id' "$ROOT/.agents/hooks/lib.sh" </dev/null 2>/dev/null)
@@ -40,6 +40,34 @@ EOT
     done
   done
 }
+brief="docs/design/${id:-none}/brief.md"
+section() { awk -v h="$1" '/^## /{ on = ($0 ~ ("^## (" h ")")); next } on' "$brief"; } # heading pattern -> the lines under it
+# The intake: every topic has an answer that says where it comes from, and the user answered at least three of them.
+intake() {
+  bad=$(section Intake | awk -F'|' '
+    function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+    BEGIN { n = split("Users,Main flow,Edge cases,Failure,Data,Out of scope,Risk", want, ",") }
+    /^\|/ { t = trim($2); a = trim($3); f = tolower(trim($4)); seen[t] = 1
+      if (t == "Topic" || t ~ /^:?-+:?$/) next
+      if (a == "" || a ~ /^<.*>$/) print "intake topic \"" t "\" has no answer"
+      else if (f !~ /^(user|code|assumed)$/) print "intake topic \"" t "\" does not say where the answer is from (user, code or assumed)"
+      else if (f == "user") u++ }
+    END { for (i = 1; i <= n; i++) if (!(want[i] in seen)) print "intake topic \"" want[i] "\" is missing"
+      if (u < 3) print "intake: only " u + 0 " answers are from the user (at least 3)" }')
+  if [ -z "$bad" ]; then echo "PASS intake topics are answered"
+  else printf '%s\n' "$bad" | sed 's/^/FAIL /'; f=$((f + $(printf '%s\n' "$bad" | wc -l))); fi
+}
+if [ "$g" = 0 ] || [ "$g" = 2 ]; then
+  item "brief $brief exists" "[ -f '$brief' ]"
+  if [ -f "$brief" ] && [ "$g" = 0 ]; then
+    item "brief states the problem" "section Intake | grep -Eq '^[*][*]Problem:[*][*][[:space:]]*[^<[:space:]]'"
+    intake
+    item "brief has a criterion under Done when" "section 'Done when' | grep -Eq '^- \\[[ xX]\\] *[^<[:space:]]'"
+  elif [ -f "$brief" ]; then
+    item "brief shows the shape (wireframe, flow, stubs) or has a mockup" "section 'Shape|Wireframe' | grep -v '^\`\`\`' | grep -Ev '^[[:space:]]*(<.*>)?[[:space:]]*\$' | grep -q . || ls docs/design/'${id:-none}'/mockup.*"
+  fi
+  [ "$g" = 0 ] && { [ $f -eq 0 ] && { echo "STATUS: OK"; exit 0; }; echo "STATUS: FAILED $f"; exit 1; }
+fi
 if [ "$g" = artifacts ] || [ "$g" = 2 ]; then
   artifacts
   [ $f -eq 0 ] && { echo "STATUS: OK"; exit 0; }
