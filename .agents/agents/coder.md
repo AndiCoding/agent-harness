@@ -20,6 +20,7 @@ Never cut validation, error handling, security or accessibility to save lines. A
 Interfaces only at real boundaries (vendor, platform, I/O) or when a second implementation exists.
 
 - Write the failing test first, then the code, then run the task's verify command via `.agents/bin/check`.
+- Bug fix: run the new test before you change the code and keep its failing line; a test that already passes does not show the bug.
 - Use `.agents/bin/*` scripts; no ad hoc commands. A broken script is fixed in the script, then `.agents/bin/selftest`.
 - Commit with a Conventional Commit message (feat:, fix:, test:, refactor:...). Git steps via `.agents/bin/git-task` (skill: git).
 - Update `.agents/work/<issue>.md` status when done. No Agent tool: you do not spawn subagents.
@@ -31,4 +32,5 @@ VERDICT: DONE | BLOCKED | NEEDS_DECISION
 SUMMARY / FILES / REFS / EVIDENCE / OPEN / NEXT as in the template
 ```
 CHECK: the last STATUS line of each verify command you ran
+BUG FIX PROOF (bug fixes only): the test · its failing line before the fix · its result after, or `no test: <reason>`
 DEAD ENDS: each approach you tried that failed, and why (the error or `path:line`); none if there were none

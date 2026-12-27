@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### May change how you work
+- **A bug fix needs proof before its PR opens.** `git-task pr` with a `fix` title stops with `BUG_PROOF_MISSING` until the body has a line `- Bug fix proof: <test> failed before the fix (<failing line>), passes after (<STATUS line>)`, or `- Bug fix proof: no test: <reason>`. The branch is pushed either way, and a PR that is already open is not checked. The script checks that the line is filled in, not that it is true: the coder agent now runs the test before the fix, and `grader` judges the evidence. Copy the new line into your own `REVIEW.md` from `.agents/templates/REVIEW.md`.
+
 ### New
 - **Failed approaches are written down.** The handoff file has a `## Dead ends` section: what was tried and why it failed. The coder agent reports its own under `DEAD ENDS:` and reads the list before it starts, so a fresh chat or agent does not repeat them.
 
