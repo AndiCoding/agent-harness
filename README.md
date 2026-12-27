@@ -32,10 +32,10 @@ Pick a version on the [releases page](https://github.com/AndiCoding/agent-harnes
 
 ```sh
 cd path/to/your-project
-npx github:AndiCoding/agent-harness#v0.8.2 init
+npx github:AndiCoding/agent-harness#v0.9.0 init
 ```
 
-(Quote the argument if your shell treats `#` specially: `'github:AndiCoding/agent-harness#v0.8.2'`.) A project stays on the version it was installed with until someone runs `upgrade`; `.agents/VERSION` shows which one.
+(Quote the argument if your shell treats `#` specially: `'github:AndiCoding/agent-harness#v0.9.0'`.) A project stays on the version it was installed with until someone runs `upgrade`; `.agents/VERSION` shows which one.
 
 It asks for an install mode, then shows the agents as a list with Claude ticked: move with the arrow keys, press space to tick Codex, Gemini or Antigravity, enter to confirm. Without a terminal, or with any flag, it installs for Claude only; name more to skip the questions (`init claude codex`) or add them later (`agents claude,codex`). Then it sets everything up. It also writes `.github/CODEOWNERS` for the files that hold the checks and agent rules, with the owner taken from the GitHub remote (or `--owner=<login>`), and a `LICENSE` only when you ask (`--license=mit`; the default is none, so a private project does not become MIT by accident). Both are yours afterwards and never overwritten. Code owners only bite once the default branch requires their review; `init` prints the rule to set. It detects your stack (Gradle, npm, Python, Cargo, Go, SwiftPM, Xcode), adds the matching build and test checks, writes a Dependabot config, and recommends MCP servers that fit the project. Needs `git`, `jq`, `bash` and Node 18.
 
@@ -236,6 +236,21 @@ project: <folder name in AI/Projects>
 ```
 
 Each computer sets its own vault path, which is never committed: `git config --global harness.vault ~/path/to/vault` (or `HARNESS_VAULT`). Agents then use `.agents/bin/board` instead of the board-scout. They may change `status` and `assigned` on the task they work on without asking; creating, deleting or changing other tasks needs your yes. Moving over from Linear? Ask the agent to move the board: only issues in progress or in review are migrated, after one yes. See the [guide](docs/guide.md#obsidian-board).
+
+Decisions, designs, plans, specs and handoffs live in the same project folder, not in git. `.agents/bin/board link` links the usual paths to it:
+
+| In the project | In `AI/Projects/<project>/` |
+|---|---|
+| `docs/design`, `docs/decisions`, `docs/spec` | `Design`, `Decisions`, `Spec` |
+| `docs/superpowers/plans`, `docs/superpowers/specs` | `Plans`, `Spec` |
+| `.agents/handoffs` | `Handoffs` |
+
+- **What is in the vault is never overwritten.** A project folder that exists is reused, also after you removed the harness and installed it again or tried another board. A new one is only made with `board link --create`.
+- **Files already in the project are left where they are.** `board link` names them (`KEPT`); move them yourself or let the agent do it after your yes. Removing them from git does not remove them from its history.
+- **Branches that still have these folders in git replace the links** when you check them out or merge them. Remove the folders on main first; session start names the links that are gone, and `board link` makes them again. An ignored folder with real files in it can be overwritten by such a merge, so keep notes only in the vault.
+- **The commit hook refuses files in those folders** (`notesOutsideGit` in `harness.json`).
+- **Several repositories in one project?** Add `area: <name>` to each `board.md`, and each gets its own subfolder, such as `Design/app`.
+- **Every session starts with the vault's `AI/AGENTS.md`**, and with the paths of the project's CONTEXT and STATUS notes and the titles in `AI/Memory`. Skills, subagents and hooks come from the harness, not from the vault.
 
 ## Change agents, repair a project
 

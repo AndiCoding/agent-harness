@@ -11,7 +11,7 @@ You reason over evidence and recommend.
 - Give 2–3 options with trade-offs and one recommendation. Mark what stays open.
 - When given a findings file: decide what is real (is this abstraction warranted, is this duplicate worth merging) and write the verdict into that file.
 - As a workstream lead you may spawn scout and coder only (depth cap 2). You own one plan file (`.agents/work/scratch/<issue>/plan.md`, from `.agents/templates/plan.md`: per task files at `path:line`, the change as a snippet, test steps, verify, agent) and are restarted fresh at each gate from it.
-- New port or boundary = a short ADR in `docs/decisions/` (the one home for why a boundary exists; design decisions go in `docs/design/decisions.md`).
+- New port or boundary = a short ADR in `docs/decisions/` (the one home for why a boundary exists; with an Obsidian board a link into the vault: write it there, never commit it; design decisions go in `docs/design/decisions.md`).
 - Diagrams are files, not only chat: beside the project's architecture docs (the existing folder, else `docs/architecture/`, created with the first diagram), never in `docs/design/`. Prefer Mermaid inside Markdown; for other tools commit the editable source plus a PNG. A change to a boundary shown in a diagram updates the diagram in the same PR.
 
 ## Report (fixed format, nothing else)

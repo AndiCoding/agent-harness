@@ -157,7 +157,7 @@ contains "slug issue" "issue: race" "$out"
 contains "state" "race in the vault: in_progress, assigned agent, 2 open criteria" "$out"
 contains "board wins" ".agents/bin/board show race; the board wins" "$out"
 case "$out" in *"from the board"*|*"24 h old"*) echo "  old board lines for obsidian"; FAILS=$((FAILS + 1)) ;; esac
-case "$(ctx compact)" in *"in the vault"*) echo "  obsidian line after compact"; FAILS=$((FAILS + 1)) ;; esac
+case "$(ctx compact)" in *"race in the vault"*) echo "  obsidian line after compact"; FAILS=$((FAILS + 1)) ;; esac
 contains "own status needs no yes" "own task's status" "$(HARNESS_MODE=unattended ctx)"
 echo AND-37 > .agents/work/current; echo '# AND-37 old' > .agents/work/AND-37.md
 out=$(ctx)

@@ -27,7 +27,7 @@ artifacts() {
     if [ $ok = yes ]; then echo "PASS artifact $url has an exported copy"
     else echo "FAIL artifact $url in $file has no exported copy (expected $(dirname "$file")/<mockup> plus a PNG, named on the same line)"; f=$((f + 1)); fi
   done <<EOT
-$(grep -rE --include='*.md' "^.*https?://[^ )>\`\"']*($hosts).*$" docs/design 2>/dev/null)
+$(grep -rE --include='*.md' "^.*https?://[^ )>\`\"']*($hosts).*$" docs/design/ 2>/dev/null | sed 's#^docs/design//*#docs/design/#')
 EOT
   [ $n -eq 0 ] && echo "PASS no artifact links in docs/design/"
   # Relative links in the index and the decisions file must point at files that exist.

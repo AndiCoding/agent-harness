@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # usage: git pre-commit hook (via core.hooksPath).
-# output: nothing on success; one line per failed check (exit 1): secrets (gitleaks), files hidden in .git/info/exclude, AGENTS.md size budget, shell syntax.
+# output: nothing on success; one line per failed check (exit 1): secrets (gitleaks), files hidden in .git/info/exclude, AGENTS.md size budget, shell syntax, project notes when the board is an Obsidian vault.
 # With publicRepo.enabled: also a missing gitleaks, a personal author or committer email and home folder paths (public-repo.sh).
 # verify: .agents/tests/test_pre_commit.sh
 root=$(git rev-parse --show-toplevel)
@@ -42,6 +42,24 @@ if [ -f "$exclude" ]; then
     echo "pre-commit: these files are hidden in .git/info/exclude and must not be committed (unstage: git rm --cached <file>):" >&2
     printf '%s\n' "$hidden" | head -n 10 | tr '\001' '?' >&2
     fail=1
+  fi
+fi
+# With an Obsidian board, decisions, designs, plans and specs live in the vault (bin/board link), never in git.
+# Deleting them is fine: that is how an older project moves out. In a merge only what this side adds counts.
+if grep -q '^provider:[[:space:]]*obsidian' "$root/.agents/board.md" 2>/dev/null; then
+  notes=$(jq -r '(.notesOutsideGit // ["docs/decisions","docs/design","docs/spec","docs/plans","docs/superpowers"])[]' "$root/.agents/harness.json" 2>/dev/null) ||
+    { echo "pre-commit: cannot read notesOutsideGit in .agents/harness.json" >&2; fail=1; }
+  if [ -n "$notes" ]; then
+    set --; while IFS= read -r p; do set -- "$@" ":(top,literal)${p%/}"; done <<EOF
+$notes
+EOF
+    staged() { git -C "$root" -c core.quotePath=false diff --cached --name-only --no-renames --diff-filter=ACMT "$@" | LC_ALL=C sort; }
+    inrepo=$(staged -- "$@")
+    if [ -n "$inrepo" ] && git rev-parse -q --verify MERGE_HEAD >/dev/null; then inrepo=$(LC_ALL=C comm -12 <(printf '%s\n' "$inrepo") <(staged MERGE_HEAD -- "$@")); fi
+    if [ -n "$inrepo" ]; then
+      echo "pre-commit: project notes belong in the Obsidian vault, not in git (move them to the project folder .agents/bin/board where shows, never over a file there; unstage: git rm --cached <file>):" >&2
+      printf '%s\n' "$inrepo" | head -n 10 >&2; fail=1
+    fi
   fi
 fi
 max=$(jq -r '.agentsMdMaxLines // 150' "$root/.agents/harness.json" 2>/dev/null || echo 150)

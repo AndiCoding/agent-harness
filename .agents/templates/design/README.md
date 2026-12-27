@@ -1,6 +1,6 @@
 # Design
 
-The repo is the source of truth for mockups, briefs and design decisions. A published artifact (for example on claude.ai) is only a copy for viewing.
+This folder is the source of truth for mockups, briefs and design decisions. A published artifact (for example on claude.ai) is only a copy for viewing.
 
 ## Reading rules
 - Check the status first. Build only from mockups marked **chosen**.

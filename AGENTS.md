@@ -33,7 +33,7 @@ Pick the lane by size and say which one you take.
 - **Fast lane (default):** a change with no new screen, flow or public interface that fits one session. Build in a worktree (`.agents/bin/git-task start <branch>`), prove it with `check` and `lint`, open the PR, hand off once at the end. Use `grader` only for criteria the checks cannot prove.
 - **Full gates:** a new screen or flow, a new interface, or work that spans sessions. Follow the `gate-review` skill (intake, options, cheap artifact, plan, build, verify, ship).
 - **Unattended is the default** (`policy.mode` in harness.json, `HARNESS_MODE=attended` to switch for a session): stop only for decisions that depend on what the user wants; a denied command stays denied (skill `gate-review`). Attended: every flagged command and gate asks.
-- Designs live in the repo, never only as an artifact: read `docs/design/README.md` before UI work (skill `design`).
+- Designs live in `docs/design/`, never only as an artifact. With an Obsidian board all of `docs/design`, `docs/decisions`, `docs/spec` and plans are links into the vault and are never committed. Read `docs/design/README.md` before UI work (skill `design`).
 
 ## Delegation
 - Delegate what would flood this context: wide searches, logs, big MCP lookups, files over ~400 lines, and review by a context that has not seen your reasoning. Handing the same task to an agent does not improve it; it only costs more. Hooks warn at 40 KB of direct tool output and stop at 80 KB.
