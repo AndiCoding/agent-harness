@@ -24,8 +24,9 @@ Every `.agents/bin` script ends with `STATUS: <CODE> [detail]`. Act on the code;
 | `gate-check <2\|3\|4\|5>` (2 is run by the design skill) | OK | ask the user for the gate OK (unattended: gates 3–5 pass without asking, see the gate-review skill) |
 | | FAILED `<n>` | fix each FAIL line, rerun |
 | `gate-check artifacts` | OK / FAILED `<n>` | design files only: export each listed artifact to `docs/design/`, fix each broken link, rerun |
-| `board-cache` | FRESH | use the lines shown; no board call |
+| `board-cache` (not for provider obsidian) | FRESH | use the lines shown; no board call |
 | | STALE / MISSING / TOO_LONG | board-scout `related` |
+| `board` (provider obsidian) | any | the table in the board skill |
 | `work-gc` | OK_NOTHING | nothing left over, or `.agents/work` is a link (nothing is ever removed there); continue |
 | | OK_DRY_RUN `<n>` | read the list, show it, `--apply` after a yes (it asks in every mode: it cannot be undone) |
 | | OK_REMOVED `<n>` | done |

@@ -8,7 +8,7 @@ Read only the last line, `STATUS: <CODE> [detail]`, then do the matching action.
 
 | Step | Command |
 |---|---|
-| New task | `git-task start <type>/<ISSUE>-<slug>` (worktree in `.claude/worktrees/`, set `worktreeDir` in harness.json; older `../<repo>-worktrees/` ones are still found; untracked `.agents/work`, `.agents/handoffs` and `docs` links of the main checkout that lead outside it are linked there too, or `.agents/setup --links <dir>` for one made by hand) |
+| New task | `git-task start <type>/<ISSUE>-<slug>`, or `<type>/<slug>` with no id (always so for an obsidian task in a public repo) (worktree in `.claude/worktrees/`, set `worktreeDir` in harness.json; older `../<repo>-worktrees/` ones are still found; untracked `.agents/work`, `.agents/handoffs` and `docs` links of the main checkout that lead outside it are linked there too, or `.agents/setup --links <dir>` for one made by hand) |
 | Where am I | `git-task status` |
 | Catch up with main | `git-task sync` (rebase; aborts cleanly on conflict) |
 | Open PR | `git-task pr "<type>(scope): summary" [body-file]` (body from `.agents/templates/pr.md`) |
@@ -18,7 +18,7 @@ Read only the last line, `STATUS: <CODE> [detail]`, then do the matching action.
 | CODE | Means | Next step |
 |---|---|---|
 | OK_CREATED / OK_EXISTS | worktree ready (path in detail) | work in that path |
-| BAD_NAME | branch breaks `<type>/<ISSUE>-<slug>` | fix the name, rerun |
+| BAD_NAME | branch breaks `<type>/<ISSUE>-<slug>` (the id is optional) | fix the name, rerun |
 | NO_BASE | base branch not found | `git-task list`; ask which base |
 | OK_CLEAN | nothing to push | continue |
 | DIRTY | uncommitted changes | commit (Conventional Commit) or ask the user; never stash silently |
@@ -32,9 +32,10 @@ Read only the last line, `STATUS: <CODE> [detail]`, then do the matching action.
 | FETCH_FAILED | network or auth | tell the user; stop |
 | ON_MAIN | on the main branch | `git-task start` first |
 | BAD_TITLE | PR title not a Conventional Commit | fix the title, rerun |
+| VAULT_LEAK | public repo with an obsidian board: a vault path or note text in the branch name, PR title or body (lines above) | rewrite in your own words (or pick another branch name), rerun; never copy from notes |
 | PUSH_REJECTED | pre-push checks failed or remote ahead (lines above) | if checks: fix and rerun; if remote ahead: `git-task sync` |
 | BUG_PROOF_MISSING | a `fix` PR whose body does not show the bug's test failing before and passing after; branch pushed, PR not opened | run the new test without the fix, note the failing line, then with the fix; add `- Bug fix proof: <test> failed before the fix (<line>), passes after (<STATUS>)` to the body and rerun; only when no test is possible, `- Bug fix proof: no test: <reason>` |
-| OK_PR_CREATED / OK_PR_EXISTS | PR url in detail | give the url; the board pr-impact runs next |
+| OK_PR_CREATED / OK_PR_EXISTS | PR url in detail | give the url; the board pr-impact runs next (obsidian: `board review`, see the board skill) |
 | NO_GH | gh missing or not signed in | ask the user to install / `gh auth login` |
 | GH_FAILED | gh call failed | show the command; ask the user |
 | FAILED | a git step failed (`worktree add`, or `finish` could not delete the branch, e.g. the main checkout has it) | read the detail; switch the main checkout to another branch, rerun `finish`; else ask the user |

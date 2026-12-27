@@ -5,6 +5,7 @@ FAILS=0
 unset HARNESS_MODE # the caller's own mode must not change the results
 T=$(mktemp -d "${TMPDIR:-/tmp}/harness-test.XXXXXX"); T=${T//\/\//\/} # macOS TMPDIR ends in "/": a "//" in the path would not match the hook's pwd
 trap 'rm -rf "$T"' EXIT
+export HARNESS_VAULT="$T/no-vault" # never the user's vault: a test that needs one builds it under $T
 mkrepo() {
   mkdir -p "$T/repo" && cd "$T/repo" || exit 1
   cp -R "$SRC/.agents" "$SRC/AGENTS.md" . 2>/dev/null

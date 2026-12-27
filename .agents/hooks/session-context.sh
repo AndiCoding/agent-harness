@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # usage: SessionStart hook (startup|resume|clear|compact). Reads session JSON on stdin.
-# output: at most ~40 lines: where you are (branch, worktree, dirty files, issue) + the task handoff (capped at 30 lines); a nudge to check the board for the issue (not after compact);a reminder while upgrade .new files wait to be merged; records what this session loaded (.agents/work/.sessions/).
+# output: at most ~40 lines: where you are (branch, worktree, dirty files, issue) + the task handoff (capped at 30 lines); a nudge to check the board for the issue (obsidian: the task's state from bin/board; not after compact);a reminder while upgrade .new files wait to be merged; records what this session loaded (.agents/work/.sessions/).
 # verify: .agents/tests/test_session_context.sh
 . "$(dirname "$0")/lib.sh"
 body() {
@@ -30,7 +30,8 @@ dirty=$(git -C "$ROOT" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
 id=$(issue_id)
 echo "[harness] branch: ${branch:-none} · worktree: $ROOT · dirty files: ${dirty:-0} · issue: ${id:-none}"
 echo "[harness] Commands: .agents/bin/help. New task = /handoff, then /clear. Rules: AGENTS.md."
-[ "$(harness_mode)" = unattended ] && echo "[harness] Unattended mode: nobody is watching this session. Stop only for a decision that depends on what the user wants (brief, option pick, design shape, merge, board writes, release, anything live). Gates 3 to 5 pass on gate-check, grader and green checks, with the evidence in the PR. A command the hook denies stays denied: take another route or report it at the end."
+bp=$(board_provider); bw="board writes"; [ "$bp" = obsidian ] && bw="board writes beyond your own task's status and assigned"
+[ "$(harness_mode)" = unattended ] && echo "[harness] Unattended mode: nobody is watching this session. Stop only for a decision that depends on what the user wants (brief, option pick, design shape, merge, $bw, release, anything live). Gates 3 to 5 pass on gate-check, grader and green checks, with the evidence in the PR. A command the hook denies stays denied: take another route or report it at the end."
 broken=$(handoffs_broken) && echo "[harness] $broken Tell the user in one line."
 if [ -n "$id" ] && [ -f "$HANDOFFS/$id.md" ]; then
   echo "[harness] Handoff ($HANDOFFS/$id.md, first 30 lines):"
@@ -40,9 +41,10 @@ elif [ -n "$id" ] && [ -z "$broken" ] && [ -f "$WORK/$id.md" ]; then # .agents/h
 fi
 # A fresh or cleared chat checks the board first; the handoff may be older than what changed there.
 # Only when .agents/board.md names a board (provider other than none): a project without one pays nothing.
-bp=$(sed -n 's/^provider:[[:space:]]*\([a-z]*\).*/\1/p' "$ROOT/.agents/board.md" 2>/dev/null | head -n 1)
-[ -n "$bp" ] && [ "$bp" != none ] && [ -n "$id" ] && [ "$(inp '.source // empty')" != compact ] && echo "[harness] Before you start, get $id from the board (board skill) for status or comments newer than the handoff; the board wins."
-if [ -f "$WORK/board.md" ]; then
+if [ "$bp" = obsidian ]; then # read straight from the vault: no board skill, no cache
+  [ "$(inp '.source // empty')" != compact ] && "$ROOT/.agents/bin/board" brief "$id" </dev/null 2>/dev/null | grep -v '^STATUS:'
+elif [ -n "$bp" ] && [ "$bp" != none ] && [ -n "$id" ] && [ "$(inp '.source // empty')" != compact ]; then echo "[harness] Before you start, get $id from the board (board skill) for status or comments newer than the handoff; the board wins."; fi
+if [ "$bp" != obsidian ] && [ -f "$WORK/board.md" ]; then
   age=$(( $(date +%s) - $(stat -c %Y "$WORK/board.md" 2>/dev/null || stat -f %m "$WORK/board.md" 2>/dev/null || date +%s) ))
   [ "$age" -gt 86400 ] && echo "[harness] .agents/work/board.md is over 24 h old: refresh it via the board skill when you need status."
 fi

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # usage: sourced by pre-commit and commit-msg (not a git hook itself).
 # what: the checks for public repositories, switched on with publicRepo.enabled in .agents/harness.json.
-# verify: .agents/tests/test_pre_commit.sh, test_commit_msg.sh
+# verify: .agents/tests/test_pre_commit.sh, test_commit_msg.sh, test_vault_leak.sh
+. "$(dirname "${BASH_SOURCE[0]}")/vault-leak.sh" || return 1
 
 # Sets PUBLIC (true|false) and ISSUE_PATTERN. A config that cannot be read fails: it must not switch the checks off.
 public_repo_config() { # repo-root hook-name
@@ -61,8 +62,20 @@ public_repo_paths() {
   return 1
 }
 
-# The message as git will keep it: no co-author or tool credit, no issue ids.
-public_repo_message() { # message-file
+# Added lines and new file names against the private vault (vault-leak.sh).
+public_repo_vault() { # repo-root
+  vault_leak_provider "$1" || return 0
+  ( set -o pipefail
+    git -c core.quotePath=false diff --cached -U0 -M --no-color --no-ext-diff --no-textconv --src-prefix=a/ --dst-prefix=b/ | LC_ALL=C awk '
+      /^diff / { body = 0; next }
+      !body && /^\+\+\+ / { f = substr($0, 5); sub(/\t$/, "", f); gsub(/^"|"$/, "", f); sub(/^b\//, "", f); if (f != "/dev/null") print f " (file name)\t" f; next }
+      !body && /^rename to / { print substr($0, 11) " (file name)\t" substr($0, 11); next }
+      /^@@ / { body = 1; next }
+      body && /^\+/ { print f "\t" substr($0, 2) }' | vault_leak "$1" pre-commit "HEAD MERGE_HEAD" )
+}
+
+# The message as git will keep it: no co-author or tool credit, no issue ids, nothing from the vault.
+public_repo_message() { # message-file repo-root
   local c msg ids rc bad=0 editor=1 strip=0
   c=$(git config core.commentString || git config core.commentChar); case "$c" in ''|auto) c='#' ;; esac
   # Git sets GIT_EDITOR=: for the hook when no editor opens; "#" lines then stay in the commit (git commit -m, -F).
@@ -93,6 +106,9 @@ public_repo_message() { # message-file
     echo "commit-msg: public repo: remove the issue id(s): $(printf '%s\n' "$ids" | sort -u | head -n 5 | tr '\n' ' ')" >&2
     echo "  a name that only looks like an id: set publicRepo.issuePattern in .agents/harness.json to your tracker's form" >&2
     bad=1
+  fi
+  if vault_leak_provider "$2"; then
+    printf '%s\n' "$msg" | awk '{ print "commit message\t" $0 }' | vault_leak "$2" commit-msg "HEAD MERGE_HEAD" || bad=1
   fi
   return $bad
 }

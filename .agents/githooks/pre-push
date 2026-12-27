@@ -3,7 +3,9 @@
 # output: one line naming the checks it runs, then their results; blocks pushes to main/master and runs the commit-stage checks (exit 1 on failure).
 # verify: .agents/tests/test_pre_push.sh
 root=$(git rev-parse --show-toplevel)
+branches=''
 while read -r lref lsha rref rsha; do
+  case "$lsha" in *[!0]*) branches="$branches${rref#refs/heads/}"$'\n' ;; esac # not for a deletion
   case "$rref" in
     refs/heads/main|refs/heads/master)
       if [ "$HARNESS_ALLOW_MAIN_PUSH" != "1" ]; then
@@ -13,6 +15,15 @@ while read -r lref lsha rref rsha; do
       fi ;;
   esac
 done
+# A branch name is public too: nothing from a private Obsidian vault in it (vault-leak.sh).
+if [ -n "$branches" ] && grep -q '^provider:[[:space:]]*obsidian' "$root/.agents/board.md" 2>/dev/null; then
+  lib="$(dirname "$0")/public-repo.sh"; [ -f "$lib" ] || lib="$root/.agents/githooks/public-repo.sh"
+  . "$lib" || exit 1
+  public_repo_config "$root" pre-push || exit 1
+  if [ "$PUBLIC" = true ]; then
+    printf '%s' "$branches" | awk '{ print "branch name\t" $0 }' | vault_leak "$root" pre-push "$(vault_leak_base "$root")" || exit 1
+  fi
+fi
 [ "$HARNESS_SKIP_PREPUSH_CHECKS" = "1" ] && exit 0
 echo "pre-push: running commit checks, this can take a minute (logs: .agents/work/logs/)" >&2
 "$root/.agents/bin/check" --stage commit >&2

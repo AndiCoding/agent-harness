@@ -21,7 +21,45 @@ segments=$(printf '%s\n' "$cmd" | awk -v sq="'" '
       buf = buf c } }
   END { if (buf != "") print buf }')
 
-redir=""; deny=""; ask=""; warnmsg=""; adhoc=""; noauto=""; undo=""; defer=""
+# A public repository with an Obsidian board: pull request text written with gh must not carry vault text (vault-leak.sh).
+vault_warn=""
+ghpr='(^|[^A-Za-z0-9._-])gh([[:space:]]+(-R|--repo)([[:space:]]+|=)[^[:space:]]+)*[[:space:]]+(pr[[:space:]]+(create|new|edit|comment|review|merge)|api[[:space:]].*(-[fFX]|--field|--raw-field|--input|--method))'
+vault_gh() { # prints the deny reason, nothing when clean; 2 = the notes could not be checked
+  local lib texts seg f p err
+  lib="$(dirname "$0")/../githooks/vault-leak.sh"
+  [ -f "$lib" ] && . "$lib" && vault_leak_provider "$ROOT" && [ "$(cfg '.publicRepo.enabled // false')" = true ] || return 0
+  printf '%s' "$cmd" | tr '\n' ' ' | grep -Eq -- "$ghpr" || return 0
+  texts=$(printf '%s\n' "$cmd" | awk '{ print "PR text in the gh command\t" $0 }')
+  while IFS= read -r seg; do
+    printf '%s' "$seg" | grep -Eq -- '(^|[^A-Za-z0-9._-])gh[[:space:]]|\$\((cat[[:space:]]|<)' || continue
+    while IFS= read -r f; do
+      f=$(printf '%s' "$f" | sed -E -e 's/^(--body-file|--input|-F|\$\(cat|\$\(<|=@)[[:space:]=]*//' -e "s/^[\"']//" -e 's/^[][A-Za-z0-9_.-]+=@//' -e "s/^[\"']//" -e "s/[\"']\$//")
+      case "$f" in ''|[A-Za-z_]*=*) continue ;; '~/'*) p="$HOME/${f#??}" ;; /*) p=$f ;; *) p="${hcwd:-$PWD}/$f" ;; esac
+      if [ "$f" != - ] && [ -f "$p" ] && [ -r "$p" ]; then
+        texts="$texts"$'\n'"$(awk '{ print "PR body file\t" $0 }' "$p")"
+      else
+        case "$cmd" in *'<<'*) ;; *) echo "this gh command takes its text from \"$f\", which cannot be read and so cannot be checked for private vault text. Put the text in a file, give its absolute path"; return 0 ;; esac
+      fi
+    done <<FILES
+$(printf '%s\n' "$seg" | grep -Eo -- "((--body-file|--input|-F)[[:space:]=]*|=@|\\\$\\(cat[[:space:]]+|\\\$\\(<[[:space:]]*)([][A-Za-z0-9_.-]+=@)?(\"[^\"]*\"|'[^']*'|[^[:space:]\"')]+)")
+FILES
+  done <<SEGS
+$segments
+SEGS
+  err=$(printf '%s\n' "$texts" | vault_leak "$ROOT" command-policy "$(vault_leak_base "$ROOT")" 2>&1) || { printf '%s' "$err"; return 1; }
+  [ -z "$err" ] || return 2
+}
+hcwd=$(inp '.cwd // empty')
+why=$(vault_gh); case $? in
+  2) vault_warn="vault: cannot reach the Obsidian vault, so this pull request text was not checked against the notes." ;;
+  *) if [ -n "$why" ]; then
+       harness_event command-policy deny-vault Bash - -
+       pre_decide deny "[harness] Blocked, private vault text must not reach a public repository: $why" "[harness] Blocked a gh command that could publish private vault text."
+       exit 0
+     fi ;;
+esac
+
+redir=""; deny=""; ask=""; warnmsg=$vault_warn; adhoc=""; noauto=""; undo=""; defer=""
 case "$cmd" in *'$('*|*'`'*) adhoc="command substitution" ;; esac
 
 # policy.mode (HARNESS_MODE wins): attended = every flagged command asks. unattended (default) = nobody is watching, so a

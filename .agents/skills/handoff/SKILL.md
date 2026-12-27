@@ -8,7 +8,7 @@ The handoff file is the only thing a fresh session needs to resume. Keep it at m
 
 ## Write
 Order: save first, ask second, so nothing is lost if the user clears early.
-1. Find the issue id: `.agents/work/current`, else branch `<type>/<ISSUE>-slug`, else ask. In a linked worktree whose `.agents/work` is a link (`current` is shared then) the branch goes first.
+1. Find the issue or task id: `.agents/work/current`, else branch `<type>/<ISSUE>-slug`, else ask. In a linked worktree whose `.agents/work` is a link (`current` is shared then) the branch goes first. Provider obsidian: a branch may carry no id, so check `current` against the task you started (`board start` writes it). `<issue>` below is that id.
 2. Overwrite `.agents/handoffs/<issue>.md` from `.agents/templates/handoff.md` (same headings, same order). Only where `.agents/handoffs` does not exist at all, use `.agents/work/<issue>.md`. A link that leads nowhere: tell the user, make no folder in its place and do not save elsewhere. Fill in the `branch:` line with the task's branch (`git branch --show-current`): `work-gc` only removes a handoff whose recorded branch is gone.
 2b. Under `## Dead ends`, one line per approach that was tried and failed: what, and why it failed (the error or `file:line`). Take them from this chat, the coder reports (`DEAD ENDS:`) and the old file: overwriting must not drop one that still applies. Remove a line only when it no longer applies. Leave the section out when there are none.
 3. Move conclusions out of `.agents/work/scratch/<issue>/` into this file or the plan. Delete scratch files that only held findings.
@@ -21,5 +21,5 @@ Order: save first, ask second, so nothing is lost if the user clears early.
 9. If background agents or unpushed/uncommitted work would be affected, say so. End with one line: the file path and that it is safe to run /clear (you cannot run it). After clearing, the session-context hook loads this file.
 
 ## Close (after the PR merges)
-1. Draft a closing board comment: decisions, gotchas, follow-ups. Show it; post via the board skill only after a yes.
+1. Draft a closing board comment: decisions, gotchas, follow-ups. Show it; post via the board skill only after a yes. Provider obsidian: no draft; do the board skill's Close steps (Obsidian).
 2. Then delete this task's `.agents/handoffs/<issue>.md` and `.agents/work/scratch/<issue>/`. Where `.agents/handoffs` is a link to shared notes, ask the user before deleting anything there: it is not in Git and syncs to other devices. For other leftovers run `.agents/bin/work-gc` (dry run), read the list, and only then `--apply` (it always asks; deleted files cannot be brought back). Where `.agents/work` is a link to a shared folder, do not run it and delete only this task's own files.

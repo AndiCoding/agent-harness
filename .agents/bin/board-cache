@@ -5,6 +5,8 @@
 # verify: .agents/tests/test_board_cache.sh
 ROOT="${HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
 f="$ROOT/.agents/work/board.md"
+# A cache left by an earlier provider must not count: the vault is read directly.
+grep -Eq '^provider:[[:space:]]*obsidian' "$ROOT/.agents/board.md" 2>/dev/null && { echo "obsidian has no cache: .agents/bin/board list"; echo "STATUS: MISSING"; exit 1; }
 [ -f "$f" ] || { echo "STATUS: MISSING"; exit 1; }
 now=$(date +%s); m=$(stat -c %Y "$f" 2>/dev/null || stat -f %m "$f")
 h=$(( (now - m) / 3600 ))

@@ -7,7 +7,7 @@ root=$(git rev-parse --show-toplevel)
 lib="$(dirname "$0")/public-repo.sh"; [ -f "$lib" ] || lib="$root/.agents/githooks/public-repo.sh" # beside the hook, or the hook was copied
 . "$lib" || exit 1
 public_repo_config "$root" commit-msg || exit 1
-if [ "$PUBLIC" = true ]; then public_repo_message "$1" || exit 1; fi # before the format check's merge/fixup exit
+if [ "$PUBLIC" = true ]; then public_repo_message "$1" "$root" || exit 1; fi # before the format check's merge/fixup exit
 header=$(sed -n '/^[^#]/{p;q;}' "$1")
 case "$header" in Merge\ *|Revert\ *|fixup!\ *|squash!\ *|amend!\ *) exit 0 ;; esac
 re='^(feat|fix|refactor|perf|test|docs|build|ci|chore|style|revert)(\([a-z0-9._/-]+\))?!?: [^ ].*$'

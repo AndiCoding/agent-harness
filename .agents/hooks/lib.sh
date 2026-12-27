@@ -36,6 +36,9 @@ handoffs_broken() {
   printf '%s' "${HANDOFFS#"$ROOT"/} links to $(readlink "$HANDOFFS"), which is not there, so handoffs cannot be loaded or saved. Let the notes finish syncing or repair the link; do not make a folder in its place."
 }
 
+# The provider .agents/board.md names, else nothing.
+board_provider() { sed -n 's/^provider:[[:space:]]*\([a-z]*\).*/\1/p' "$ROOT/.agents/board.md" 2>/dev/null | head -n 1; }
+
 # unattended (default) or attended: the HARNESS_MODE environment variable wins over harness.json policy.mode.
 # No value means unattended; a value that is neither word means attended, so a typo asks rather than runs.
 harness_mode() {
