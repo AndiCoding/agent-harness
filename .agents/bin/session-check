@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# usage: session-check <session-id>
+# what: tell whether this Claude session loaded the hooks and settings now on disk; after a harness upgrade, before relying on them
+# output: STATUS: OK_FRESH <version> | RESTART <reason> | USAGE. Reads what session-context.sh saved when the session started; changes nothing.
+# verify: .agents/tests/test_session_check.sh
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+sid=$(printf '%s' "$1" | tr -cd 'A-Za-z0-9_-')
+[ -n "$sid" ] || { echo "STATUS: USAGE session-check <session-id>"; exit 2; }
+again="quit Claude and reopen it in $ROOT; /clear is not enough"
+# This checkout, not the one the session was opened in: a session from another worktree runs that one's hooks.
+export CLAUDE_PROJECT_DIR="$ROOT"
+command -v jq >/dev/null 2>&1 || { echo "STATUS: RESTART jq is missing, so no hook runs: install it, then $again"; exit 1; }
+. "$ROOT/.agents/hooks/lib.sh" </dev/null
+f="$WORK/.sessions/$sid"
+[ -f "$f" ] || { echo "STATUS: RESTART this session was not started in this checkout, or its hooks did not run: $again"; exit 1; }
+[ "$(sed -n 1p "$f")" = "$(harness_stamp)" ] || { echo "STATUS: RESTART the harness changed after this session started: $again"; exit 1; }
+# After /clear the session has a new id but still the old hooks, so its saved fingerprint proves nothing.
+case "$(sed -n 2p "$f")" in
+  startup|resume) echo "STATUS: OK_FRESH $(cat "$ROOT/.agents/VERSION" 2>/dev/null)" ;;
+  *) echo "STATUS: RESTART this chat began with /clear, which does not load hooks: $again"; exit 1 ;;
+esac
