@@ -74,7 +74,7 @@ note() { # class (own | undo | routine) reason
 # Switching on edit rules widens what the agent may change without asking: the owner's call in every mode, whatever
 # harness.json lists. Looked for in the whole command, so no way of calling setup (bash, npx, cd, quotes) gets past.
 case "$(printf '%s' "$cmd" | tr -d "\"'\\\\\n")" in
-  *connect*--access*|*--access*connect*) note own "\`connect --access\` lets Claude write in the project's notes folder, AI/Log and AI/Memory without asking" ;;
+  *connect*--access*|*--access*connect*|*agent-harness*init*--access*|*HARNESS_ASK*connect*) note own "\`connect --access\` lets Claude write in the project's notes folder, AI/Log and AI/Memory without asking" ;;
   *setup*--allow-notes-edits*|*--allow-notes-edits*setup*) note own "\`setup --allow-notes-edits\` lets Markdown edits in linked folders through without asking" ;;
 esac
 

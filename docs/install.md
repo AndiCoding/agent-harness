@@ -17,14 +17,14 @@ It asks for an install mode, then shows the agents as a list with Claude ticked:
 
 ### Where things are saved
 
-In a terminal, `init` then runs `.agents/bin/connect`. It asks the questions below, shows what it will do, and writes nothing before your yes. Run it again at any time to change an answer.
+In a terminal, `init` then runs `.agents/bin/connect`. It asks the questions below, shows what it will do, and writes nothing before your yes. Run it again at any time to change an answer: links and write access for the old folder go, and the notes in it stay where they are.
 
 | Question | What it does |
 |---|---|
 | **Board** | Obsidian, Linear or none. For GitHub, Jira or a file, edit `.agents/board.md`. |
 | **Obsidian: vault** | Suggests the vaults Obsidian knows on this computer, and saves your choice in `git config harness.vault`. |
 | **Obsidian: project** | Suggests the folder in `AI/Projects` with the repository's name. A folder that exists is reused and none of its notes change. When several repositories share it, each gets a subfolder. Then it links the notes folders ([notes](notes.md)). |
-| **Obsidian: write access** | Lets Claude write in the project's folder, `AI/Log` and `AI/Memory` without asking, not in the rest of `AI/`. It goes in `.claude/settings.local.json`, for edits and for the Bash sandbox. Files that steer agents keep asking. |
+| **Obsidian: write access** | Lets Claude write in the project's folder, `AI/Log` and `AI/Memory` without asking, not in the rest of `AI/`. It goes in `.claude/settings.local.json`, for edits and for the Bash sandbox. Edits to files that steer agents keep asking. |
 | **Linear: team and project** | Picked in your first Claude session, which has the sign-in: say "connect Linear". It lists your teams and projects, and creates a project only after your yes. A new team you make in Linear yourself. |
 | **Git author** | For this repository only. Suggests your GitHub no-reply address when `gh` is signed in. Skipped when the repository has one. |
 

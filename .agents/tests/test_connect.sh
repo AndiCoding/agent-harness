@@ -49,8 +49,21 @@ check "nothing wider" "0" "$(jq --arg a "Edit(/$V/AI/**" --arg b "Edit(/$B/**" '
 j=$(cat $S); c --board=obsidian --access >/dev/null; check "twice adds nothing" "$j" "$(cat $S)"
 echo '{' > $S; out=$(c --board=obsidian --access); check "bad settings" "STATUS: FAILED access {" "$(last "$out") $(cat $S)"; rm $S
 
+# the mode stays, a link elsewhere gets nothing, and a parenthesis pair is fine
+mkdir -p "$T/company"; ln -s "$T/company" docs/company; echo '{}' > $S; chmod 600 $S
+c --board=obsidian --access >/dev/null; check "mode kept" "-rw-------" "$(ls -l $S | cut -c1-10)"
+check "only the promised folders" "false" "$(jq 'tostring | contains("company")' $S)"; rm docs/company
+mkdir -p "$B/a (1)"; check "parentheses" "STATUS: OK obsidian" "$(last "$(c --board=obsidian --project='a (1)' --access)")"
+# another answer: links and access move along, the notes stay
+check "moved" "$B/a (1)/Handoffs false true" "$(readlink .agents/handoffs) $(jq --arg o "$B/My-App" 'tostring | contains($o)' $S) $([ -d "$B/My-App/Handoffs" ] && echo true)"
+c --board=obsidian --project=My-App --access >/dev/null
+check "flags without their board" "STATUS: USAGE STATUS: USAGE" "$(last "$(c --author='A <a@b>' --access)" | cut -c1-13) $(last "$(c --board=none --vault=/x)" | cut -c1-13)"
+ln -s "$HOME" "$B/wide"; check "a linked folder gets no access" "STATUS: FAILED access" "$(last "$(c --board=obsidian --project=wide --access)")"
+c --board=obsidian --project=My-App --access >/dev/null; rm -r "$B/wide" "$B/a (1)"
+
 # linear: pending until Claude picked the project; obsidian's lines go
 check "linear pending" "STATUS: NEEDS_CLAUDE linear" "$(last "$(c --board=linear)")"
+check "links and access are gone" "no 0" "$([ -L docs/design ] && echo yes || echo no) $(jq '.sandbox.filesystem.allowWrite | length' $S)"; rm $S
 check "placeholder" "linear <not picked yet>" "$(val provider) $(val project)"
 start() { .agents/hooks/session-context.sh <<<'{"source":"startup"}' 2>&1; }
 contains "session offers it" "no team or project is picked yet" "$(start)"
@@ -84,6 +97,14 @@ check "local vault" "$V|$T/v2" "$(git config --global harness.vault)|$(git confi
 printf '#!/bin/sh\necho "42 octo"\n' > "$T/bin/gh"; c --author=auto >/dev/null
 check "no-reply author" "octo 42+octo@users.noreply.github.com" "$(git config user.name) $(git config user.email)"
 
+# a number is a place in the list, but the suggested name wins; a saved vault is offered, not forced
+mkdir -p "$T/v3/AI/Projects/2" "$T/v3/AI/Projects/alpha"; git remote set-url origin git@github.com:o/2.git; c --board=none >/dev/null
+printf '1\n%s\n\nn\ny\n' "$T/v3" | HARNESS_ASK=1 .agents/bin/connect >/dev/null 2>&1
+check "digits as a name, another vault" "2 $T/v3" "$(val project) $(.agents/bin/board where | head -n 1)"
+c --board=obsidian --vault="$T/v2" --project=My-App >/dev/null; check "vault back" "$T/v2" "$(.agents/bin/board where | head -n 1)"
+git config --global --unset harness.vault; c --board=obsidian --vault="$V" --project=My-App >/dev/null; check "an old local vault does not win" "$V" "$(.agents/bin/board where | head -n 1)"
+contains "HARNESS_VAULT wins: said" "wins over this choice" "$(HARNESS_VAULT="$V" c --board=obsidian --vault="$T/v2" --project=My-App)"
+
 # folders install made itself do not block the links; real files do
 rm -rf docs .agents/handoffs; mkdir -p docs/decisions docs/design; echo tpl > docs/decisions/0000-template.md; cp .agents/templates/design/README.md docs/design/
 check "fresh templates make way" "STATUS: OK obsidian tpl" "$(last "$(c --board=obsidian)") $(cat "$T/v2/AI/Projects/My-App/Decisions/0000-template.md")"
@@ -91,10 +112,14 @@ rm -rf docs .agents/handoffs; mkdir -p docs/decisions "$T/v2/AI/Projects/_templa
 out=$(c --board=obsidian --project=fresh --create); P="$T/v2/AI/Projects/fresh"
 check "a new folder gets its tasks and templates too" "STATUS: OK obsidian ctx tpl yes" "$(last "$out") $(cat "$P/CONTEXT.md" "$P/Decisions/0000-template.md" | paste -sd' ' -) $([ -d "$P/Tasks" ] && echo yes)"
 rm -rf docs .agents/handoffs; c --board=obsidian --project=My-App >/dev/null
+if [ -f "$SRC/docs/decisions/0000-template.md" ]; then
+  rm -rf docs/decisions; mkdir docs/decisions; cp "$SRC/docs/decisions/0000-template.md" docs/decisions/; echo own > "$T/v2/AI/Projects/My-App/Decisions/0000-template.md"
+  check "the vault's own template wins" "STATUS: OK obsidian own" "$(last "$(c --board=obsidian)") $(cat docs/decisions/0000-template.md)"
+fi
 rm -rf docs/design; mkdir docs/design; echo mine > docs/design/a.md
 check "own files stay" "STATUS: KEPT 1 mine" "$(last "$(c --board=obsidian)") $(cat docs/design/a.md)"
 
 # an agent cannot widen its own access unasked
-for x in '.agents/bin/connect --board=obsidian --access' 'npx agent-harness connect --access'; do check "policy: $x" "ask" "$(decision "$(HARNESS_MODE=unattended hook command-policy.sh "$(bashcall "$x")")")"; done
+for x in '.agents/bin/connect --board=obsidian --access' 'npx agent-harness connect --access' 'npx agent-harness init --board=obsidian --access' 'printf y | HARNESS_ASK=1 .agents/bin/connect'; do check "policy: $x" "ask" "$(decision "$(HARNESS_MODE=unattended hook command-policy.sh "$(bashcall "$x")")")"; done
 check "policy: linear is free" "allow" "$(decision "$(HARNESS_MODE=unattended hook command-policy.sh "$(bashcall '.agents/bin/connect --board=linear --team=AND --project=x')")")"
 done_

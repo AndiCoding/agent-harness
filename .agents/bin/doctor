@@ -46,7 +46,7 @@ case "$(field provider)" in
       vault=$(printf '%s\n' "$w" | sed -n 1p); dir=$(printf '%s\n' "$w" | sed -n 2p)
       ok "board: obsidian, $dir"
       loose=$(.agents/bin/board rules 2>/dev/null | sed -n 's/.*these are not linked to it:\(.*\)\. Run .*/\1/p')
-      if [ -z "$loose" ]; then ok "notes folders are linked to the vault"; else todo "not linked to the vault:$loose" ".agents/bin/board link"; fi
+      if [ -z "$loose" ]; then ok "notes folders are linked to the vault"; else todo "not linked to the vault:$loose" ".agents/bin/board link (it says what is in the way)"; fi
       case ",$clients," in *,claude,*)
         if jq -se --arg p "$dir" --arg l "$vault/AI/Log" 'any(.[]; (.sandbox.filesystem.allowWrite // []) as $w | ($w | index($p)) != null and ($w | index($l)) != null)' .claude/settings.local.json >/dev/null 2>&1
         then ok "Claude may write in the project's notes"
