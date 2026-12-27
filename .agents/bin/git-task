@@ -57,6 +57,14 @@ new_worktree() { # branch $br from $base in folder $d, with the harness and the 
   [ "$(cat "$ROOT/.agents/MODE" 2>/dev/null)" = ignore ] && (cd "$d" && .agents/setup --quick >/dev/null 2>&1)
   [ -L "$d/.agents/work" ] || mkdir -p "$d/.agents/work"
 }
+# A function, not inline in $( ): bash 3.2 cannot parse case patterns there.
+not_its_own() { # changed files on stdin -> a line for each that task $t may not change ($plan is the plan's path)
+  while IFS= read -r p; do
+    [ "$p" != "$plan" ] || { echo "$p: only git-task join and the lead change the plan"; continue; }
+    o=$(HARNESS_ROOT="$ROOT" "$(dirname "$0")/plan" owner "$p" | sed -n 's/^STATUS: OK *//p')
+    case " $o " in "  "|*" $t "*) ;; *) echo "$p belongs to task $o" ;; esac
+  done
+}
 keep_scratch() { # reports and evidence of task $t in worktree $d are not in git: they go to this worktree's scratch folder
   [ -n "$d" ] && [ ! -L "$d/.agents/work" ] && [ -n "$(ls -A "$d/.agents/work/scratch" 2>/dev/null)" ] || return 0
   to="$ROOT/.agents/work/scratch/t$t"
@@ -121,11 +129,7 @@ case "$1" in
     [ "$(git rev-list --count "HEAD..$br")" -gt 0 ] || out NO_COMMITS "$br"
     plan=$(HARNESS_ROOT="$ROOT" "$(dirname "$0")/plan" path | head -n 1)
     # A file that is another task's in the plan may be changing there right now.
-    bad=$(git -c core.quotePath=false diff --name-only "HEAD...$br" | while IFS= read -r p; do
-      [ "$p" != "$plan" ] || { echo "$p: only git-task join and the lead change the plan"; continue; }
-      o=$(HARNESS_ROOT="$ROOT" "$(dirname "$0")/plan" owner "$p" | sed -n 's/^STATUS: OK *//p')
-      case " $o " in "  "|*" $t "*) ;; *) echo "$p belongs to task $o" ;; esac
-    done)
+    bad=$(git -c core.quotePath=false diff --name-only "HEAD...$br" | not_its_own)
     [ -z "$bad" ] || { printf '%s\n' "$bad"; out OUTSIDE_TASK "$t"; }
     if ! e=$(git merge -q --no-ff --no-commit "$br" 2>&1); then
       files=$(git diff --name-only --diff-filter=U | sort | tr '\n' ' ')
