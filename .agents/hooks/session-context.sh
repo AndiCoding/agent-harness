@@ -49,7 +49,9 @@ text=$(body)
 sid=$(inp '.session_id // empty' | tr -cd 'A-Za-z0-9_-'); src=$(inp '.source // empty')
 if [ -n "$sid" ]; then
   mkdir -p "$WORK/.sessions" 2>/dev/null
-  case "$src" in startup|resume) harness_stamp > "$WORK/.sessions/$sid" ;; *) [ -f "$WORK/.sessions/$sid" ] || harness_stamp > "$WORK/.sessions/$sid" ;; esac
+  # Line 1: the fingerprint; line 2: how the session began, because /clear gives a new id without loading hooks (bin/session-check).
+  stamp() { harness_stamp; printf '%s\n' "$src"; }
+  case "$src" in startup|resume) stamp > "$WORK/.sessions/$sid" ;; *) [ -f "$WORK/.sessions/$sid" ] || stamp > "$WORK/.sessions/$sid" ;; esac
   find "$WORK/.sessions" -type f -mtime +7 -exec rm -f {} + 2>/dev/null
 fi
 user=""

@@ -8,6 +8,8 @@
 
 ### New
 - **Failed approaches are written down.** The handoff file has a `## Dead ends` section: what was tried and why it failed. The coder agent reports its own under `DEAD ENDS:` and reads the list before it starts, so a fresh chat or agent does not repeat them.
+- **`/harness-upgrade [version]` walks through an upgrade.** It upgrades on a branch, shows what to merge from each `.new` file, runs the self-tests, stops for the restart, then opens the PR and syncs open branches after the merge. It starts only when you type it. Projects get the skill with their next upgrade, so do that one by hand.
+- **`session-check <session-id>` says whether a session loaded the hooks now on disk.** A chat that began with `/clear` counts as not reloaded.
 
 ## 0.8.2
 

@@ -10,6 +10,12 @@ Agents start every session from zero, so you repeat yourself and decisions get l
 
 Prompting until something works sends you down a street, and you only find out it was the wrong one after the code exists. The harness works in short stages instead, like agile iterations: each one makes the cheapest artifact that can prove you wrong, and you decide whether to go on before more is spent.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/workflow-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/workflow-light.svg" />
+  <img alt="Vibe Coding vs. AI Engineer Framework — Workflow and Time to Release" src="docs/assets/workflow-light.svg" width="100%" />
+</picture>
+
 | Stage | What you get | What it settles |
 |---|---|---|
 | Intake | a one-page brief | the actual problem, users and non-goals |
@@ -53,7 +59,9 @@ npx github:AndiCoding/agent-harness#vX.Y.Z upgrade
 | Skills, subagents and templates (`.agents/skills/`, `agents/`, `templates/`, `rules/`) | Updated if you never edited them. If you did, yours stay, and the harness version is saved as `<file>.new` when it changed since your last upgrade |
 | Harness scripts, hooks and tests | **Overwritten**, including your edits. Make those changes in this repo instead |
 
-Then:
+**Or let Claude do it.** `/harness-upgrade [version]` in Claude Code runs these steps for you: it upgrades on a branch, shows what to merge from each `.new` file, runs the self-tests and commits. Then you quit and reopen Claude in the folder it names and run `/harness-upgrade` again: it checks that the new hooks are loaded and opens the PR. After you merge, a third run syncs your open branches. It starts only when you type it. A project gets the skill with its next upgrade, so do that one by hand.
+
+By hand, after the upgrade:
 
 1. Read the `summary` line: how many files were updated or added, and which `.new` files need merging. Merge what you want from each `.new` file and delete it. They are gitignored, so `git status` won't list them; the upgrade output does, and every new session reminds you until none are left.
 2. Start a new Claude session (quit and reopen; `/clear` is not enough) so the new hooks and settings load. A session that was already running says so once.
@@ -126,6 +134,12 @@ Auto mode decides from rules in your own `~/.claude/settings.json`. A repo canno
 Source: [Rethinking Claude Code best practices](https://claude.dev/blog/rethinking-claude-code-best-practices/).
 
 ## Clear the chat without losing your place
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/memory-handoff-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/memory-handoff-light.svg" />
+  <img alt="Vibe Coding vs. AI Engineer Framework — Memory and Context Across Sessions" src="docs/assets/memory-handoff-light.svg" width="100%" />
+</picture>
 
 Tell the agent: **"I want to clear this chat and continue after."** It saves the status, next steps and notes to `.agents/work/<issue>.md`, then asks what to take along:
 
