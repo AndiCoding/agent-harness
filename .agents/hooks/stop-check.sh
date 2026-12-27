@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # usage: Stop hook (lead session). Reads the stop JSON on stdin.
-# output: when the working tree changed since the last passing run, runs harness.json stopCheck (lint = .agents/bin/lint, commit = also check --stage commit, off = nothing); on failure blocks the stop with the failing lines so the agent fixes them, up to stopCheckTries times in a row (default 3), then lets it stop and tells the user. A check that could not run (no STATUS line, a log it cannot write, no jq) is reported the same way and never remembered as passed. Silent when nothing is uncommitted and when the checks pass.
+# output: when the working tree changed since the last passing run, runs harness.json stopCheck (lint = .agents/bin/lint, commit = also check --stage commit, off = nothing); on failure blocks the stop with the failing lines so the agent fixes them, up to stopCheckTries times in a row (default 3), then lets it stop and tells the user. When the same failure comes back unchanged it asks once for a different approach, and stops early if that fails the same way. A check that could not run (no STATUS line, a log it cannot write, no jq) is reported the same way and never remembered as passed. Silent when nothing is uncommitted and when the checks pass.
 # verify: .agents/tests/test_stop_check.sh
 # lib.sh leaves silently without jq. The checks cannot run without it either, so say that (fixed JSON, no jq needed).
 if ! command -v jq >/dev/null 2>&1; then
@@ -52,11 +52,21 @@ give_up() {
   exit 0
 }
 max=$(cfg_num .stopCheckTries 3); [ "$max" -gt 0 ] || max=1
-n=$(cat "$tries" 2>/dev/null); case "$n" in ''|*[!0-9]*) n=0 ;; esac
+# The file holds: tries so far, how often the last failure came back unchanged, and that failure's checksum.
+n=; same=; last=; [ -f "$tries" ] && read -r n same last < "$tries" 2>/dev/null
+case "$n" in ''|*[!0-9]*) n=0 ;; esac; case "$same" in ''|*[!0-9]*) same=0 ;; esac
 [ "$n" -lt "$max" ] || give_up "after $max tries"
+# The same output again, run times aside, means the last fix changed nothing: one try with a different approach, then stop.
+now=$(printf '%s\n' "$out" | sed -E -e 's/[0-9]+(\.[0-9]+)? ?(ms|s|secs?|seconds?)([^A-Za-z]|$)/T\3/g' -e 's/[0-9]{2}:[0-9]{2}:[0-9]{2}/T/g' | cksum | cut -d' ' -f1)
+if [ "$now" = "$last" ]; then same=$((same + 1)); else same=0; fi
+[ "$same" -lt 2 ] || give_up "the same way after $((n + 1)) attempts, also after a different approach"
+if [ "$same" -eq 1 ]; then
+  todo="This is the same failure as last time, so the last fix did not help. Do not repeat it: note it under Dead ends in the handoff file (.agents/work/<issue>.md), look for the cause again and try a different approach. If that fails too, or a check is wrong, or you cannot reach something, stop and tell the user what you tried and what blocks you."
+  seen="$seen, with the same failure as last time: it must try a different approach"
+fi
 n=$((n + 1))
 # A count that cannot be written would send the agent back forever: then one time is all it gets.
-if ! { mkdir -p "$WORK" && echo "$n" > "$tries"; } 2>/dev/null; then
+if ! { mkdir -p "$WORK" && echo "$n $same $now" > "$tries"; } 2>/dev/null; then
   [ "$(inp '.stop_hook_active // false')" != true ] || give_up "and the try count cannot be saved"
 fi
 harness_event stop-check block "$mode" - -

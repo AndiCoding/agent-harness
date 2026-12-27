@@ -21,6 +21,7 @@ Interfaces only at real boundaries (vendor, platform, I/O) or when a second impl
 
 - Write the failing test first, then the code, then run the task's verify command via `.agents/bin/check`.
 - Bug fix: run the new test before you change the code and keep its failing line; a test that already passes does not show the bug.
+- The same failure twice: try a different approach, not the same fix again. If that fails too, stop and report BLOCKED with the DEAD ENDS.
 - Use `.agents/bin/*` scripts; no ad hoc commands. A broken script is fixed in the script, then `.agents/bin/selftest`.
 - Commit with a Conventional Commit message (feat:, fix:, test:, refactor:...). Git steps via `.agents/bin/git-task` (skill: git).
 - Update `.agents/work/<issue>.md` status when done. No Agent tool: you do not spawn subagents.

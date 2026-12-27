@@ -15,18 +15,41 @@ contains "reason has the status" "STATUS: PROBLEMS" "$(printf '%s' "$out" | jq -
 contains "reason has the failing line" "AGENTS.md has" "$(printf '%s' "$out" | jq -r .reason)"
 contains "user sees a line" "sent back" "$(printf '%s' "$out" | jq -r .systemMessage)"
 contains "event logged" "stop-check	block" "$(cat .agents/work/harness-events.log)"
-# Sent back up to three times in a row, then the agent may stop and the user is told.
+# Sent back up to three times in a row while the failure changes, then the agent may stop and the user is told.
+again() { s '{"stop_hook_active":true}'; }
 contains "first try is counted" "try 1 of 3" "$(printf '%s' "$out" | jq -r .reason)"
-out=$(s '{"stop_hook_active":true}')
+echo more >> AGENTS.md; out=$(again)
 check "second try blocks" "block" "$(printf '%s' "$out" | jq -r .decision)"
 contains "second try is counted" "try 2 of 3" "$(printf '%s' "$out" | jq -r .reason)"
-check "third try blocks" "block" "$(s '{"stop_hook_active":true}' | jq -r .decision)"
-out=$(s '{"stop_hook_active":true}')
+check "a changed failure is not a repeat" "0" "$(printf '%s' "$out" | grep -c 'different approach')"
+echo more >> AGENTS.md
+check "third try blocks" "block" "$(again | jq -r .decision)"
+echo more >> AGENTS.md; out=$(again)
 check "after three tries: may stop" "null" "$(printf '%s' "$out" | jq -r .decision)"
 contains "after three tries: user is told" "still fail after 3 tries" "$(printf '%s' "$out" | jq -r .systemMessage)"
 contains "giving up is logged" "stop-check	gave-up" "$(cat .agents/work/harness-events.log)"
 check "a new stop starts at try 1" "try 1 of 3" "$(s | jq -r .reason | grep -o 'try 1 of 3')"
-jq '.stopCheckTries = 1' .agents/harness.json > x && mv x .agents/harness.json
+# The same failure twice: one try with a different approach. If that fails the same way too, stop early and tell the user.
+s >/dev/null; out=$(again)
+check "same failure: sent back once more" "block" "$(printf '%s' "$out" | jq -r .decision)"
+contains "same failure: asks for a different approach" "different approach" "$(printf '%s' "$out" | jq -r .reason)"
+contains "same failure: asks to note the dead end" "Dead ends" "$(printf '%s' "$out" | jq -r .reason)"
+contains "same failure: user sees it" "same failure" "$(printf '%s' "$out" | jq -r .systemMessage)"
+out=$(again)
+check "same failure again: may stop" "null" "$(printf '%s' "$out" | jq -r .decision)"
+contains "same failure again: user is told" "same way" "$(printf '%s' "$out" | jq -r .systemMessage)"
+check "the repeat count starts over at a new stop" "0" "$(s | grep -c 'different approach')"
+again >/dev/null; echo more >> AGENTS.md
+check "another failure resets the repeat count" "block" "$(again | jq -r .decision)"
+# Run times in the output do not make it a new failure.
+cp .agents/bin/lint ../lint.ok
+slow() { printf '#!/usr/bin/env bash\necho "test_login failed in %s"\necho "STATUS: FAILED login"\n' "$1" > .agents/bin/lint; }
+slow 1.24s; s >/dev/null; slow '980 ms'
+contains "a new run time is the same failure" "different approach" "$(again | jq -r .reason)"
+slow '3 of 9 tests'; s >/dev/null; slow '2 of 9 tests'
+check "fewer failing tests is progress" "0" "$(again | grep -c 'different approach')"
+cp ../lint.ok .agents/bin/lint
+jq '.stopCheckTries = 1' .agents/harness.json > x && mv x .agents/harness.json; s >/dev/null
 check "own limit: second try may stop" "null" "$(s '{"stop_hook_active":true}' | jq -r .decision)"
 jq 'del(.stopCheckTries)' .agents/harness.json > x && mv x .agents/harness.json
 check "subagent: silent" "" "$(s '{"agent_id":"a1"}')"
