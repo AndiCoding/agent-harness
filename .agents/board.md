@@ -2,7 +2,7 @@
 
 Which board this project uses and how the board-scout reaches it. No status here: status lives on the board.
 
-provider: none   # one of: linear | github | jira | file | none
+provider: none   # one of: linear | github | jira | file | obsidian | none
 project: <team key, repo or project>
 issue id pattern: <e.g. ABC-123>   # used in branch names <type>/<ISSUE>-slug
 
@@ -19,6 +19,9 @@ Jira MCP tools. Same operations; writes only after a yes.
 
 ### file
 `BOARD.md` in the repo: one `## <ID> <title>` per issue with `status:` and `criteria:` lines. Writes are edits to that file, after a yes.
+
+### obsidian
+Task notes in a local vault, `AI/Projects/<project>/Tasks/<Task name>.md`; `project:` above is the folder name in `AI/Projects`. The vault path differs per computer and never goes in this file: env `HARNESS_VAULT`, else git config `harness.vault` (`git config --global harness.vault ~/path`). No board-scout: read with `.agents/bin/board list` and `show <task>`. Status `doing` is in_progress. Read the vault's `AI/AGENTS.md` first and do only what it allows. Agents may change status and assigned on the task they work on without asking (`board start|review|done`); creating, deleting or changing any other task needs a yes. Issue id: the `ABC-39` at the start of the note's name, else a slug of the name (`board list` shows it).
 
 ### none
 No board yet. Use `.agents/work/<issue>.md` only, and say so when asked for status.

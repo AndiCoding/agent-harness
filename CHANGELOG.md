@@ -2,11 +2,19 @@
 
 ## Unreleased
 
+### After you upgrade
+1. **Want tasks in an Obsidian vault?** Copy the `obsidian` adapter from `.agents/board.md.new` into `.agents/board.md`, set `provider: obsidian` and `project:`, and on each computer run `git config --global harness.vault ~/path/to/vault`.
+2. Start a new session, so the new hooks load.
+
 ### May change how you work
+- **No pull request reminder without a board.** `pr-board-check` is now silent when the provider is `none`.
 - **A bug fix needs proof before its PR opens.** `git-task pr` with a `fix` title stops with `BUG_PROOF_MISSING` until the body has a line `- Bug fix proof: <test> failed before the fix (<failing line>), passes after (<STATUS line>)`, or `- Bug fix proof: no test: <reason>`. The branch is pushed either way, and a PR that is already open is not checked. The script checks that the line is filled in, not that it is true: the coder agent now runs the test before the fix, and `grader` judges the evidence. Copy the new line into your own `REVIEW.md` from `.agents/templates/REVIEW.md`.
 - **An agent that is stuck changes approach, then stops.** When a check fails exactly as it did the time before (run times aside), the Stop hook tells the agent to note the dead end and try a different approach. If that fails the same way too, the agent stops and you are told, instead of using up `stopCheckTries`. A failure that changes, for example fewer failing tests, still gets all its tries. `AGENTS.md` has the same rule for work between stops: it is yours, so copy the line from `AGENTS.md.new` after `upgrade`.
 
 ### New
+- **Board provider `obsidian`.** Task notes in a vault on this computer, handled by `.agents/bin/board` at session start and by the board skill instead of board-scout and its cache. Agents may set `status` and `assigned` on their own task without asking; creating, deleting or changing other tasks still needs a yes. See "Tasks in an Obsidian vault" in the README.
+- **Vault check for public repositories.** With `publicRepo.enabled` and an Obsidian board, commits, branch names and pull request text are checked for vault paths and copied note text (new `git-task` status `VAULT_LEAK`). It is a safety net with known gaps, listed under "Public repositories" in the README.
+- **Moving to another board.** The board skill has steps that migrate only the issues in progress or in review, after one yes, and cancel the old issue only once the new note is complete.
 - **Handoffs can live in a folder of their own.** Make `.agents/handoffs` a folder, or a link to synced notes such as an Obsidian vault, and handoffs are loaded from and saved there; logs, session state and `current` stay in `.agents/work`. Without it nothing changes. A link that leads nowhere is reported and nothing is saved elsewhere. Setup links it into worktrees, `--allow-notes-edits` covers it, and `work-gc` never touches it. A handoff left in `.agents/work` is pointed out at session start. The steps, with one folder per project, are in the README under "Handoffs in Obsidian or other synced notes".
 - **Failed approaches are written down.** The handoff file has a `## Dead ends` section: what was tried and why it failed. The coder agent reports its own under `DEAD ENDS:` and reads the list before it starts, so a fresh chat or agent does not repeat them.
 - **`/harness-upgrade [version]` walks through an upgrade.** It upgrades on a branch, shows what to merge from each `.new` file, runs the self-tests, stops for the restart, then opens the PR and syncs open branches after the merge. It starts only when you type it. Projects get the skill with their next upgrade, so do that one by hand.

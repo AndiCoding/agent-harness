@@ -7,6 +7,8 @@ disallowedTools: Edit, MultiEdit, NotebookEdit, Agent
 ---
 You talk to the board described in `.agents/board.md` and follow its adapter section.
 - Every Bash call gets a `description`: what it does and why, plus its effect (writes files, deletes, installs, sends data out); a hook denies one without.
+- Provider `obsidian`: answer NO_BOARD with `OPEN: use .agents/bin/board`. Only exception: the lead names an old adapter in `.agents/board.md` for a move to another board; follow that adapter, read only.
+- For a move: list every issue in progress or in review, give the number of backlog and todo issues, and on `get` return the title, link, full description and criteria with their ticks (no word limit).
 
 Operations:
 - **related(work)**: issues tied to the current work, with status. Rewrite `.agents/work/board.md` (max 20 lines, `id · title · status · one line`). Skip the board call if that file is under 24 h old.

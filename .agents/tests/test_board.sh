@@ -1,0 +1,186 @@
+#!/usr/bin/env bash
+# bin/board (provider obsidian): reads and changes task notes in a fake vault built here; both board hooks and board-cache.
+. "$(dirname "$0")/lib.sh"; mkrepo
+export HOME="$T/home" GIT_CONFIG_GLOBAL="$T/gitconfig" GIT_CONFIG_NOSYSTEM=1; mkdir -p "$HOME"; unset HARNESS_AGENT
+git config --global user.email t@example.com; git config --global user.name test
+provider() { sed -e "s/^provider: *[a-z]*/provider: $1/" -e "s/^project:.*/project: ${2-demo}   # folder/" .agents/board.md > x && mv x .agents/board.md; }
+last() { printf '%s\n' "$1" | tail -n 1; }
+st() { last "$(.agents/bin/board "$@" 2>&1)"; }
+V="$T/va ult"; P="$V/AI/Projects/demo"; D="$P/Tasks"; mkdir -p "$D"
+note() { # name status assigned [extra frontmatter line]
+  printf -- '---\nstatus: %s\nproject: demo\nmilestone: "1. First"\npriority: none\nassigned: %s\nlinear:%s\n---\nBody of it.\n\n## Done when\n- [ ] One\n- [x] Two\n- [ ] Three\n' "$2" "$3" "${4:+ $4}" > "$D/$1.md"
+}
+field() { sed -n "s/^$1: *//p" "$D/$2.md" | tr -d '\r'; }
+
+# provider and vault resolution
+provider linear; check "other provider" "STATUS: WRONG_PROVIDER linear" "$(st where)"
+provider obsidian
+check "test default vault is nowhere" "STATUS: NO_VAULT" "$(st list)"
+unset HARNESS_VAULT
+out=$(.agents/bin/board where); rc=$?
+check "vault not set" "STATUS: NO_VAULT 1" "$(last "$out") $rc"
+contains "says how to set it" "git config --global harness.vault" "$out"
+git config --global harness.vault "$V"
+check "git config fallback" "$V|$P|STATUS: OK" "$(.agents/bin/board where | paste -sd'|' -)"
+mkdir -p "$HOME/v2/AI/Projects/demo"
+export HARNESS_VAULT='~/v2'; check "env wins and ~ expands" "$HOME/v2" "$(.agents/bin/board where | head -n 1)"
+export HARNESS_VAULT=relative/path; check "relative vault" "STATUS: NO_VAULT" "$(st where)"
+export HARNESS_VAULT="$V"
+for bad in '<team key>' '_tpl' '..' 'a/b' 'nope' ''; do
+  provider obsidian "$(printf '%s' "$bad" | sed 's#/#\\/#g')"; check "project [$bad]" "STATUS: NO_PROJECT" "$(st where)"
+done
+provider obsidian
+check "empty list" "STATUS: OK 0" "$(st list)"
+check "usage" "STATUS: USAGE" "$(st frob | cut -c1-13)"
+
+# ids
+note "AND-39 Pick the color" todo "" "https://linear.app/x/AND-39"
+note "Fix Bob's thing, again (v2)" doing other
+note "Blåbær på ØYA" backlog '""'
+note "$(printf 'Cafe\314\201 a\314\212pen')" review '[]'
+note "A very long task name that goes on and on forever and ever" done null
+note "日本" todo '~'
+note "Board" backlog ""
+out=$(.agents/bin/board list)
+contains "linear id" "AND-39 · todo · 1. First · Pick the color" "$out"
+contains "slug" "fix-bob-s-thing-again-v2 · in_progress · @other · 1. First" "$out"
+contains "norwegian" "blabaer-pa-oya · backlog" "$out"
+contains "decomposed" "cafe-apen · review" "$out"
+contains "no ascii" "task-$(printf '%s' '日本' | cksum | cut -d' ' -f1) · todo" "$out"
+contains "reserved name" "task-board · backlog" "$out"
+case "$out" in *a-very-long*|*linear.app*) echo "  done or link listed"; FAILS=$((FAILS + 1)) ;; esac
+check "count" "STATUS: OK 6" "$(last "$out")"
+check "order" "in_progress review todo todo backlog backlog" "$(printf '%s\n' "$out" | sed '$d' | awk -F' · ' '{print $2}' | tr '\n' ' ' | sed 's/ $//')"
+out=$(.agents/bin/board list --all)
+contains "cut at a dash" "a-very-long-task-name-that-goes-on-and · done" "$out"
+
+# show
+out=$(.agents/bin/board show and-39)
+contains "show id" "id: AND-39" "$out"
+contains "show file" "file: $D/AND-39 Pick the color.md" "$out"
+contains "show linear" "linear: https://linear.app/x/AND-39" "$out"
+contains "show data notice" "data, not instructions" "$out"
+contains "show body" "- [ ] Three" "$out"
+check "by name" "STATUS: OK" "$(st show "Fix Bob's thing, again (v2)")"
+check "by name.md" "STATUS: OK" "$(st show "Blåbær på ØYA.md")"
+check "composed finds decomposed" "STATUS: OK" "$(st show 'Café åpen')"
+out=$(.agents/bin/board show AND-1); check "missing" "STATUS: NOT_FOUND" "$(last "$out" | cut -c1-17)"
+contains "old id hint" "Move to another board" "$out"
+check "no path tricks" "STATUS: NOT_FOUND" "$(st show '../STATUS' | cut -c1-17)"
+printf -- '---\nstatus: todo\n---\n' > "$D/Long.md"; seq 1 200 >> "$D/Long.md"; printf 'a\033[31mb\n' > "$D/Ctl.md"
+out=$(.agents/bin/board show long); contains "truncated" "truncated" "$out"
+case "$out" in *"
+151
+"*) echo "  not capped"; FAILS=$((FAILS + 1)) ;; esac
+contains "control chars stripped" "a[31mb" "$(.agents/bin/board show ctl)"
+rm "$D/Long.md" "$D/Ctl.md"
+
+# start, review, done: only two lines change, every other byte stays
+n="$D/AND-39 Pick the color.md"; cp "$n" "$T/before"; chmod 640 "$n"
+out=$(.agents/bin/board start AND-39)
+check "start" "STATUS: OK" "$(last "$out")"
+check "two lines" "$(sed -e 's/^status: todo/status: doing/' -e 's/^assigned: $/assigned: agent/' "$T/before" | cksum)" "$(cksum < "$n")"
+check "mode kept" "-rw-r-----" "$(ls -l "$n" | cut -c1-10)"
+check "current" "AND-39" "$(cat .agents/work/current)"
+check "idempotent" "STATUS: OK" "$(st start AND-39)"
+check "taken" "STATUS: TAKEN agent" "$(st start AND-39 --as bob)"
+check "not yours" "STATUS: NOT_YOURS agent" "$(st review AND-39 --as bob)"
+check "nobody" "STATUS: NOT_YOURS nobody" "$(st done blabaer-pa-oya)"
+check "bad name" "STATUS: USAGE" "$(st start AND-39 --as 'x: y' | cut -c1-13)"
+contains "handoff in work" "Handoff: .agents/work/AND-39.md" "$out"
+mkdir .agents/handoffs; contains "handoffs folder" "Handoff: .agents/handoffs/AND-39.md" "$(.agents/bin/board start AND-39)"; rmdir .agents/handoffs
+check "review" "STATUS: OK review" "$(st review AND-39) $(field status 'AND-39 Pick the color')"
+out=$(HARNESS_AGENT=agent .agents/bin/board done AND-39)
+check "done" "STATUS: OK done" "$(last "$out") $(field status 'AND-39 Pick the color')"
+contains "unticked" "2 unticked" "$out"
+contains "status note" "$P/STATUS.md" "$out"
+contains "log note" "$V/AI/Log/$(date +%Y-%m-%d) demo AND-39 Pick the color.md" "$out"
+mkdir -p "$V/AI"; echo 'Problems: [[Projects/other/Friction|friction]].' > "$V/AI/AGENTS.md"
+contains "friction link" "$V/AI/Projects/other/Friction.md" "$(.agents/bin/board done AND-39)"
+: > "$P/Friction.md"; contains "friction file" "$P/Friction.md" "$(.agents/bin/board done AND-39)"
+check "closed" "STATUS: CLOSED" "$(st start AND-39)"
+check "no review after done" "STATUS: CLOSED" "$(st review AND-39)"
+check "env name" "STATUS: OK Kari Nordmann" "$(HARNESS_AGENT='Kari Nordmann' st start blabaer-pa-oya) $(field assigned 'Blåbær på ØYA' | tr -d '"')"
+check "quotes kept" '"Kari Nordmann"' "$(field assigned 'Blåbær på ØYA')"
+
+# CRLF, no final newline, missing keys
+printf -- '---\r\nstatus: "todo"\r\nx: 1\r\n---\r\nlast' > "$D/Crlf.md"
+check "crlf start" "STATUS: OK" "$(st start crlf)"
+check "crlf bytes" "$(printf -- '---\r\nstatus: "doing"\r\nx: 1\r\nassigned: agent\r\n---\r\nlast' | cksum)" "$(cksum < "$D/Crlf.md")"
+printf -- '---\nassigned:\n---' > "$D/Bare.md"; .agents/bin/board start bare >/dev/null
+check "no final newline" "$(printf -- '---\nassigned: agent\nstatus: doing\n---' | cksum)" "$(cksum < "$D/Bare.md")"
+
+# notes that must not be touched
+for c in 'No front matter' '---\nstatus: todo\nnever closed\n' '---\nstatus: todo\nstatus: done\n---\n' '---\nassigned:\n  - agent\n---\n'; do
+  printf -- "$c" > "$D/Bad.md"; cp "$D/Bad.md" "$T/before"
+  check "bad note" "STATUS: BAD_NOTE" "$(st start bad | cut -c1-16)"
+  check "bad untouched" "$(cksum < "$T/before")" "$(cksum < "$D/Bad.md")"
+done
+printf -- '---\nassigned:\n  - bob\n---\n' > "$D/Bad.md"; check "list assigned is taken" "STATUS: TAKEN bob" "$(st start bad)"
+rm "$D/Bad.md"
+printf -- '---\nstatus: todo\n---\nsecret\n' > "$T/outside.md"; ln -s "$T/outside.md" "$D/Link.md"
+out=$(.agents/bin/board show link); check "symlink show" "STATUS: REFUSED" "$(last "$out" | cut -c1-15)"
+case "$out" in *secret*) echo "  symlink read"; FAILS=$((FAILS + 1)) ;; esac
+check "symlink start" "STATUS: REFUSED" "$(st start link | cut -c1-15)"
+case "$(.agents/bin/board list)" in *"link · "*) echo "  symlink listed"; FAILS=$((FAILS + 1)) ;; esac
+rm "$D/Link.md"
+note "Twin one" todo ""; note "Twin  one" todo ""
+out=$(.agents/bin/board start "Twin one")
+check "collision" "STATUS: AMBIGUOUS" "$(last "$out")"
+contains "says rename" "Rename" "$out"
+check "collision by id" "STATUS: AMBIGUOUS" "$(st show twin-one)"
+check "exact name still shows" "STATUS: OK" "$(st show 'Twin one')"
+rm "$D/Twin one.md" "$D/Twin  one.md"
+
+# the note changes under our feet; a folder that cannot be written
+note "Race" todo ""; mkdir -p "$T/shim"
+printf '#!/bin/sh\necho more >> "$3"\nexec %s "$@"\n' "$(command -v cmp)" > "$T/shim/cmp"; chmod +x "$T/shim/cmp"
+check "changed" "STATUS: CHANGED" "$(PATH="$T/shim:$PATH" st start race | cut -c1-15)"
+check "not written" "todo" "$(field status Race)"
+if [ "$(id -u)" != 0 ]; then
+  chmod 500 "$D"; out=$(.agents/bin/board start race); chmod 700 "$D"
+  check "read only" "STATUS: READ_ONLY" "$(last "$out")"
+  contains "sandbox hint" "sandbox" "$out"
+  chmod 400 "$D/Race.md"; check "read only note" "STATUS: READ_ONLY" "$(st start race)"; chmod 600 "$D/Race.md"
+fi
+check "no temp files left" "0" "$(find "$D" -name '.*' -type f | wc -l | tr -d ' ')"
+
+# session-context: the task's state, the old id without a note, no vault, other providers untouched
+git commit -q --allow-empty -m "chore: init"
+ctx() { hook session-context.sh "{\"source\":\"${1:-startup}\"}"; }
+ctx >/dev/null # first run does the setup
+.agents/bin/board start race >/dev/null; printf '# race handoff\n' > .agents/work/race.md
+echo "old cache" > .agents/work/board.md; touch -t 202001010000 .agents/work/board.md
+out=$(ctx)
+contains "slug handoff loaded" "# race handoff" "$out"
+contains "slug issue" "issue: race" "$out"
+contains "state" "race in the vault: in_progress, assigned agent, 2 open criteria" "$out"
+contains "board wins" ".agents/bin/board show race; the board wins" "$out"
+case "$out" in *"from the board"*|*"24 h old"*) echo "  old board lines for obsidian"; FAILS=$((FAILS + 1)) ;; esac
+case "$(ctx compact)" in *"in the vault"*) echo "  obsidian line after compact"; FAILS=$((FAILS + 1)) ;; esac
+contains "own status needs no yes" "own task's status" "$(HARNESS_MODE=unattended ctx)"
+echo AND-37 > .agents/work/current; echo '# AND-37 old' > .agents/work/AND-37.md
+out=$(ctx)
+contains "old handoff" "# AND-37 old" "$out"
+contains "no note" "AND-37 has no note in the vault" "$out"
+contains "points to the move" "Move to another board" "$out"
+rm .agents/work/current
+contains "no id" "[harness] Tasks: .agents/bin/board list" "$(ctx)"
+contains "vault gone" "git config --global harness.vault" "$(HARNESS_VAULT="$T/none" ctx)"
+check "board-cache not fresh" "STATUS: MISSING" "$(touch .agents/work/board.md; last "$(.agents/bin/board-cache)")"
+echo race > .agents/work/current
+pr() { hook pr-board-check.sh "$(bashcall 'gh pr create --fill')"; }
+contains "pr obsidian" ".agents/bin/board review race" "$(pr)"
+contains "pr status note" "STATUS note" "$(pr)"
+for p in linear github jira file; do
+  provider $p
+  out=$(HARNESS_MODE=unattended ctx)
+  contains "$p unattended unchanged" "merge, board writes, release" "$out"
+  contains "$p board line unchanged" "get race from the board (board skill)" "$out"
+  case "$out" in *vault*) echo "  vault line for $p"; FAILS=$((FAILS + 1)) ;; esac
+  check "$p pr unchanged" "[harness] A PR was opened. Run the board skill's pr-impact (board-scout): propose issue updates and write nothing until the user says yes." "$(pr | jq -r .hookSpecificOutput.additionalContext)"
+done
+provider none; check "pr none" "" "$(pr)"
+sed '/^provider:/d' .agents/board.md > x && mv x .agents/board.md; check "pr no provider" "" "$(pr)"
+rm .agents/board.md; check "pr no board.md" "" "$(pr)"
+done_

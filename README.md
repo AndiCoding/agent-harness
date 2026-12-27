@@ -92,7 +92,7 @@ The agent stops for your OK at fixed points. At each stop it lists the files you
 | Code review (gate 5) | `.agents/work/scratch/<ISSUE>/code-review.md` (`/code-review` on the diff) and the changed files | you OK the findings or ask for fixes |
 | Pull request | the PR on GitHub | you merge, or say yes when `git-task merge` asks |
 
-One-way doors (force push, push to main, deleting data, a release, writing to the board) ask every time, whatever stage you're at. The fast lane skips the gates, but it still stops at the handoff and the PR.
+One-way doors (force push, push to main, deleting data, a release, writing to the board) ask every time, whatever stage you're at. The one exception: on an Obsidian board an agent sets `status` and `assigned` on its own task without asking. The fast lane skips the gates, but it still stops at the handoff and the PR.
 
 ## Let a project run by itself
 
@@ -216,7 +216,26 @@ Each commit then needs:
 - a message without `Co-authored-by:` lines, "Generated with" lines or issue ids. By default an id is anything like `ABC-123` except common names such as `UTF-8` and `SHA-256`; set `issuePattern` (an extended regex) to your tracker's form
 - `gitleaks` installed, and `jq` with a readable `harness.json`
 
-Git hooks only see what you commit on your machine. They do not check the pull request title or description you write on GitHub (`git-task pr` checks the title only), edits made in the web interface, or a squash merge message. They are skipped with `--no-verify`, and `pre-commit` does not run on a clean merge or a rebase.
+Git hooks only see what you commit on your machine. They do not check the pull request title or description you write on GitHub (of the rules above, `git-task pr` checks the title only), edits made in the web interface, or a squash merge message. They are skipped with `--no-verify`, and `pre-commit` does not run on a clean merge or a rebase.
+
+With an Obsidian board (below), private vault paths, vault links and text copied from the project's notes are also looked for in:
+
+- added lines and new file names (`pre-commit`), commit messages (`commit-msg`) and pushed branch names (`pre-push`)
+- the branch name, title and body file given to `git-task`
+- the text and body files of `gh pr create|edit|comment|review|merge` and writing `gh api` calls that the agent runs
+
+This is a safety net, not a guarantee. It does not find reworded or translated text, pieces under 40 characters or six words, binary files or tags. It does not see `gh` inside a script or `bash -c`, `gh` aliases, `gh pr create --fill`, `--web`, `--editor`, `--template` or `--recover`, shell variables in `--body` or `--title`, a relative body file after `cd`, `gh issue` or `gh release` text, `curl`, MCP tools, or the browser. A push does not rescan commits made with `--no-verify`. When the vault cannot be reached, the notes are not compared (paths and links still are); the hooks and `git-task` say so, but for a `gh` command the warning is lost if the command needs approval anyway.
+
+## Tasks in an Obsidian vault
+
+Besides Linear, GitHub, Jira and a `BOARD.md` file, the board can be task notes in an Obsidian vault on the same computer. Set the project in `.agents/board.md` (after an upgrade, copy the adapter section from `board.md.new`):
+
+```
+provider: obsidian
+project: <folder name in AI/Projects>
+```
+
+Each computer sets its own vault path, which is never committed: `git config --global harness.vault ~/path/to/vault` (or `HARNESS_VAULT`). Agents then use `.agents/bin/board` instead of the board-scout. They may change `status` and `assigned` on the task they work on without asking; creating, deleting or changing other tasks needs your yes. Moving over from Linear? Ask the agent to move the board: only issues in progress or in review are migrated, after one yes. See the [guide](docs/guide.md#obsidian-board).
 
 ## Change agents, repair a project
 

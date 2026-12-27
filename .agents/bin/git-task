@@ -35,12 +35,20 @@ keep_ignored() { # keep worktrees out of git status
   ex="$(git -C "$MAIN_WT" rev-parse --git-common-dir)/info/exclude"; mkdir -p "$(dirname "$ex")"
   rel=${WT_BASE#"$MAIN_WT"/}; case "$WT_BASE" in "$MAIN_WT"/*) printf '/%s/\n' "$rel" >> "$ex" ;; esac
 }
+vault_gate() { # "<where>\t<text>" lines on stdin -> 1 when a public repository would publish private vault text
+  local lib; lib="$(dirname "$0")/../githooks/public-repo.sh"
+  grep -q '^provider:[[:space:]]*obsidian' "$ROOT/.agents/board.md" 2>/dev/null && [ -f "$lib" ] || { cat >/dev/null; return 0; }
+  . "$lib" && public_repo_config "$ROOT" git-task || return 1
+  [ "$PUBLIC" = true ] || { cat >/dev/null; return 0; }
+  vault_leak "$ROOT" git-task "$(vault_leak_base "$ROOT")"
+}
 need_gh() { command -v gh >/dev/null 2>&1 || out NO_GH "install gh and run gh auth login"; }
 
 case "$1" in
   start)
     br="$2"; [ -n "$br" ] || out USAGE "git-task start <type>/<ISSUE>-<slug> [base]"
     printf '%s' "$br" | grep -Eq "^($TYPES)/([A-Za-z][A-Za-z0-9]*-[0-9]+-)?[a-z0-9][a-z0-9-]*$" || out BAD_NAME "$br (want <type>/<ISSUE>-<slug>)"
+    printf 'branch name\t%s\n' "$br" | vault_gate 2>&1 || out VAULT_LEAK "branch name: pick another one"
     d=$(wt_dir "$br")
     [ -d "$d" ] && out OK_EXISTS "$d"
     base="${3:-$(main_branch)}"
@@ -87,6 +95,11 @@ case "$1" in
     title="$2"; [ -n "$title" ] || out USAGE 'git-task pr "<type>(scope)?: summary" [body-file]'
     b=$(cur); m=$(main_branch)
     [ "$b" = "$m" ] || [ -z "$b" ] && out ON_MAIN "create a branch first: git-task start"
+    # Only a regular body file is read here: "-" or a pipe must still reach gh unread.
+    { printf 'branch name\t%s\n' "$b"
+      printf '%s\n' "$title" | awk '{ print "PR title\t" $0 }'
+      [ ! -f "$3" ] || awk '{ print "PR body\t" $0 }' "$3" 2>/dev/null
+    } | vault_gate 2>&1 || out VAULT_LEAK "see lines above; rewrite, then rerun"
     printf '%s\n' "$title" > "${TMPDIR:-/tmp}/git-task-title.$$"
     hook="$ROOT/.agents/githooks/commit-msg" # a repository without the harness: the copy beside this script
     [ -x "$hook" ] || hook="$(dirname "$0")/../githooks/commit-msg"

@@ -1,5 +1,5 @@
-# <ISSUE> <title>
-branch: <type>/<ISSUE>-<slug>
+# <issue or task id> <title>
+branch: <type>/<name>
 ## Status
 done: <…> | in progress: <…> | blocked: <… or none>
 ## Plan
