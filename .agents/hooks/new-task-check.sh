@@ -32,7 +32,7 @@ if printf '%s' "$prompt" | grep -Eiq '(clear|reset|restart|wrap up|start fresh|s
   context UserPromptSubmit "[harness] The user wants to clear or continue elsewhere: invoke the handoff skill now (save first, then ask what to carry over). You cannot run /clear yourself."; exit 0
 fi
 if [ -n "$reason" ]; then
-  context UserPromptSubmit "[harness] This prompt may be a new task ($reason). First run /handoff (status, plan, memories to .agents/work/<issue>.md, shown in chat), then suggest /clear in one line. Skip if it is the same task."
+  context UserPromptSubmit "[harness] This prompt may be a new task ($reason). First run /handoff (status, plan, memories to ${HANDOFFS#"$ROOT"/}/<issue>.md, shown in chat), then suggest /clear in one line. Skip if it is the same task."
   exit 0
 fi
 # Context reminder: once per band (1 = context.compactAt, 2 = context.clearAt, in tokens), reset after /clear or /compact brings it under compactAt. Tokens (K) come from the status line.

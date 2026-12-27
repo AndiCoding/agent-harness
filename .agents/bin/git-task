@@ -54,7 +54,7 @@ case "$1" in
       for p in .agents AGENTS.md CLAUDE.md .gemini .claude/settings.local.json; do
         [ -e "$ROOT/$p" ] && [ ! -e "$d/$p" ] && { mkdir -p "$(dirname "$d/$p")"; cp -R "$ROOT/$p" "$d/$p"; }
       done
-      rm -rf "$d/.agents/work"
+      rm -rf "$d/.agents/work" "$d/.agents/handoffs" # of a link only the link itself goes
     fi
     # Untracked links of the main checkout (shared work or docs folders), before anything creates a folder there.
     "$(dirname "$0")/../setup" --links "$d" 2>/dev/null | grep -v '^STATUS:'
@@ -146,14 +146,18 @@ case "$1" in
     # The worktree that has the branch checked out, whatever its folder is called; the main checkout is never removed.
     d=$(git worktree list --porcelain | awk -v b="refs/heads/$br" '/^worktree /{p=substr($0,10)} $0=="branch " b{print p; exit}')
     # Handoffs are gitignored, so removing the worktree would delete one that exists only there.
-    if [ -n "$d" ] && [ "$d" != "$MAIN_WT" ] && [ ! -L "$d/.agents/work" ]; then
-      only=""
-      for f in "$d"/.agents/work/*.md; do
-        [ -f "$f" ] && [ "${f##*/}" != board.md ] && ! cmp -s "$f" "$MAIN_WT/.agents/work/${f##*/}" && only="$only .agents/work/${f##*/}"
+    if [ -n "$d" ] && [ "$d" != "$MAIN_WT" ]; then
+      only=""; to=.agents/handoffs; [ -e "$MAIN_WT/$to" ] || [ -L "$MAIN_WT/$to" ] || to=.agents/work
+      for w in .agents/handoffs .agents/work; do
+        [ -L "$d/$w" ] && continue # shared: it stays when the worktree goes
+        for f in "$d/$w"/*.md; do
+          n=${f##*/}; { [ -f "$f" ] && [ "$n" != board.md ]; } || continue
+          cmp -s "$f" "$MAIN_WT/.agents/handoffs/$n" || cmp -s "$f" "$MAIN_WT/.agents/work/$n" || only="$only $w/$n"
+        done
       done
       if [ -n "$only" ]; then
-        echo "These handoffs in $d are missing or different in $MAIN_WT/.agents/work/."
-        echo "Copy each to the main checkout's .agents/work/ (or delete it if the task is closed), then rerun git-task finish $br."
+        echo "These handoffs in $d are missing or different in $MAIN_WT/$to/."
+        echo "Copy each to the main checkout's $to/ (or delete it if the task is closed), then rerun git-task finish $br."
         out HANDOFF_ONLY_IN_WORKTREE "${only# }"
       fi
     fi

@@ -31,9 +31,12 @@ id=$(issue_id)
 echo "[harness] branch: ${branch:-none} · worktree: $ROOT · dirty files: ${dirty:-0} · issue: ${id:-none}"
 echo "[harness] Commands: .agents/bin/help. New task = /handoff, then /clear. Rules: AGENTS.md."
 [ "$(harness_mode)" = unattended ] && echo "[harness] Unattended mode: nobody is watching this session. Stop only for a decision that depends on what the user wants (brief, option pick, design shape, merge, board writes, release, anything live). Gates 3 to 5 pass on gate-check, grader and green checks, with the evidence in the PR. A command the hook denies stays denied: take another route or report it at the end."
-if [ -n "$id" ] && [ -f "$WORK/$id.md" ]; then
-  echo "[harness] Handoff ($WORK/$id.md, first 30 lines):"
-  head -n 30 "$WORK/$id.md"
+broken=$(handoffs_broken) && echo "[harness] $broken Tell the user in one line."
+if [ -n "$id" ] && [ -f "$HANDOFFS/$id.md" ]; then
+  echo "[harness] Handoff ($HANDOFFS/$id.md, first 30 lines):"
+  head -n 30 "$HANDOFFS/$id.md"
+elif [ -n "$id" ] && [ -z "$broken" ] && [ -f "$WORK/$id.md" ]; then # .agents/handoffs came later
+  echo "[harness] The handoff for this task is still in .agents/work/$id.md, but this project keeps handoffs in .agents/handoffs. Read it there, tell the user, and offer to move it."
 fi
 # A fresh or cleared chat checks the board first; the handoff may be older than what changed there.
 # Only when .agents/board.md names a board (provider other than none): a project without one pays nothing.

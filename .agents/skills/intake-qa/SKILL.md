@@ -6,7 +6,7 @@ description: Gate 0. Turn a new request into a one-page brief by asking one ques
 
 1. Read the board issue (board skill: `get`) and the handoff file if one exists.
 2. Ask one question at a time, multiple choice where possible, recommended option first. Stop when the brief has no open blocker.
-3. Write the brief (at most one page) to the board issue (after a yes) or `.agents/work/<issue>.md`:
+3. Write the brief (at most one page) to the board issue (after a yes) or the handoff file (`.agents/handoffs/<issue>.md`, or `.agents/work/<issue>.md` where that folder does not exist):
    problem · users · constraints · non-goals · acceptance criteria · open questions.
 4. Gate: the user confirms the brief. Then /handoff and suggest /clear.
 

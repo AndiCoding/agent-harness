@@ -41,8 +41,13 @@ out=$(.agents/bin/work-gc --apply)
 contains "link said" "link to a shared folder" "$out"
 check "link status" "STATUS: OK_NOTHING" "$(printf '%s\n' "$out" | tail -n1)"
 check "shared untouched" "yes" "$(has "$T/shared/ABC-21.md")"
+# .agents/handoffs is never looked at, also when the work folder is a real one
+rm .agents/work; mkdir -p .agents/work "$T/vault"; ln -s "$T/vault" .agents/handoffs
+h ABC-22 feat/ABC-22-gone; cp .agents/work/ABC-22.md "$T/vault/"; .agents/bin/work-gc --apply >/dev/null
+check "handoffs folder untouched" "yes no" "$(has "$T/vault/ABC-22.md") $(has .agents/work/ABC-22.md)"
+rm .agents/handoffs
 # names with spaces, glob characters or a leading dash: each file is judged by itself
-rm .agents/work; mkdir -p .agents/work/scratch/ABC-12 ".agents/work/scratch/ABC-12 plan"
+rm -r .agents/work; mkdir -p .agents/work/scratch/ABC-12 ".agents/work/scratch/ABC-12 plan"
 h ABC-12 feat/ABC-1-live; h plan feat/ABC-1-live; h ab feat/ABC-1-live
 h 'ABC-12 plan' feat/gone-a; h 'a*' feat/gone-b; h '[x]' feat/gone-c; h -n feat/gone-d
 out=$(.agents/bin/work-gc)

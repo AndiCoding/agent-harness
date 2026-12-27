@@ -16,6 +16,11 @@ for t in Agent Task AskUserQuestion SendMessage Skill TodoWrite TaskCreate ToolS
 done
 check "write handoff" "" "$(pre Write s1 "$T/repo/.agents/work/X-1.md")"
 check "edit relative" "" "$(pre Edit s1 ".agents/work/X-1.md")"
+check "write in handoffs" "" "$(pre Write s1 "$T/repo/.agents/handoffs/X-1.md")"
+check "edit in handoffs, relative" "" "$(pre Edit s1 ".agents/handoffs/X-1.md")"
+contains "names the work folder without handoffs" "under .agents/work/ is still" "$(pre Write s1 "$T/repo/src/a.kt")"
+mkdir .agents/handoffs; contains "names handoffs when it is there" "under .agents/handoffs/ is still" "$(pre Write s1 "$T/repo/src/a.kt")"; rmdir .agents/handoffs
+check "traversal from handoffs" "deny" "$(decision "$(pre Write s1 "$T/repo/.agents/handoffs/../../src/a")")"
 check "write elsewhere" "deny" "$(decision "$(pre Write s1 "$T/repo/src/a.kt")")"
 check "traversal" "deny" "$(decision "$(pre Write s1 "$T/repo/.agents/work/../../src/a")")"
 check "other session" "" "$(pre Read s2)"

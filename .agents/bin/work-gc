@@ -6,6 +6,7 @@
 ROOT="${HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
 nothing() { [ -z "$1" ] || echo "$1"; echo "STATUS: OK_NOTHING"; exit 0; }
 W="$ROOT/.agents/work"; [ -d "$W" ] || nothing
+# Only this folder is cleaned. Handoffs in .agents/handoffs (shared notes) are never looked at.
 # A linked folder may hold other projects' notes: their branches are not here, so nothing is judged.
 { [ -L "$W" ] || [ -L "$ROOT/.agents" ]; } && nothing ".agents/work is a link to a shared folder: nothing is removed"
 # Every branch that still exists somewhere: local, remote-tracking (without the remote's name) and checked out in a
