@@ -18,3 +18,10 @@ jobs:
         env:
           RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
       - run: .agents/bin/selftest   # after lint, which leaves its list of scripts shellcheck found clean
+  # macOS has bash 3.2 and BSD tools, which the scripts must also run on.
+  selftest-macos:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: PATH="/bin:$PATH" .agents/bin/selftest
