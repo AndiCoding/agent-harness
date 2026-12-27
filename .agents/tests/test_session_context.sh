@@ -46,6 +46,8 @@ check "session stamp saved" "yes" "$([ -s .agents/work/.sessions/s1 ] && echo ye
 mkdir "$T/vault"; echo "from the vault" > "$T/vault/ABC-12.md"; ln -s "$T/vault" .agents/handoffs
 out=$(hook session-context.sh '{"source":"startup"}')
 contains "handoff from the handoffs folder" "from the vault" "$out"
+contains "nothing left behind: no note" "ok" "$(case "$out" in *"still in .agents/work"*) echo note ;; *) echo ok ;; esac)"
+rm "$T/vault/ABC-12.md"; contains "handoff left in work is said" "still in .agents/work/ABC-12.md" "$(hook session-context.sh '{"source":"startup"}')"
 case "$out" in *"line 30"*) echo "  handoff also read from work"; FAILS=$((FAILS + 1)) ;; esac
 rm .agents/handoffs; ln -s "$T/gone" .agents/handoffs; out=$(hook session-context.sh '{"source":"startup"}')
 contains "dangling handoffs said" "$T/gone, which is not there" "$out"

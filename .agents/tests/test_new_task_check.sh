@@ -60,6 +60,8 @@ echo 300 > .agents/work/.context-k; echo 0 > .agents/work/.context-nudged
 out=$(p 'I want to clear this chat and continue after')
 contains "clear phrase at 300K" "handoff skill" "$out"
 check    "only one message"    "no" "$(case "$out" in (*"Context is at"*) echo yes ;; (*) echo no ;; esac)"
+contains "names the work folder" "memories to .agents/work/" "$(p 'New task: add a login page')"
+mkdir .agents/handoffs; contains "names handoffs when it is there" "memories to .agents/handoffs/" "$(p 'New task: add a login page')"; rmdir .agents/handoffs
 # own thresholds in harness.json; 0 turns a reminder off
 rm -f .agents/work/.context-nudged
 jq '.context.compactAt = 0 | .context.clearAt = 100000' .agents/harness.json > x && mv x .agents/harness.json

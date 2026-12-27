@@ -66,7 +66,7 @@ now=$(printf '%s\n' "$out" | sed -E -e 's/^  [0-9]+:/  /' \
 if [ "$now" = "$last" ]; then same=$((same + 1)); else same=0; fi
 [ "$same" -lt 2 ] || give_up "the same way after $((n + 1)) attempts, also after a different approach"
 if [ "$same" -eq 1 ]; then
-  todo="This is the same failure as last time, so the last fix did not help. Do not repeat it: note it under Dead ends in the handoff file (.agents/handoffs/<issue>.md, or .agents/work/<issue>.md without that folder), look for the cause again and try a different approach. If that fails too, or a check is wrong, or you cannot reach something, stop and tell the user what you tried and what blocks you."
+  todo="This is the same failure as last time, so the last fix did not help. Do not repeat it: note it under Dead ends in the handoff file (${HANDOFFS#"$ROOT"/}/<issue>.md), look for the cause again and try a different approach. If that fails too, or a check is wrong, or you cannot reach something, stop and tell the user what you tried and what blocks you."
   seen="$seen, with the same failure as last time: it must try a different approach"
 fi
 n=$((n + 1))

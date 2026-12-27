@@ -23,5 +23,5 @@ kb=$((b / 1024)); why=""
 [ -z "$why" ] && [ "$kb_max" -gt 0 ] && [ "$kb" -ge "$kb_max" ] && why="$kb KB of tool output"
 [ -n "$why" ] || exit 0
 harness_event delegation-stop stop "$tool" "$n" "$kb"
-pre_decide deny "[harness] Stopped: $why without delegating ($n calls, $kb KB). Do not carry on alone. Either hand the work to an agent from .agents/agents/ with a full brief (Agent tool), or end this turn with a report to the user: what the hook asked, why it cannot be done, and 2-3 solutions. Writing a handoff under .agents/handoffs/ is still allowed." "[harness] Hook stopped the agent: $n tool calls, $kb KB of output without delegating. It must delegate or report to you."
+pre_decide deny "[harness] Stopped: $why without delegating ($n calls, $kb KB). Do not carry on alone. Either hand the work to an agent from .agents/agents/ with a full brief (Agent tool), or end this turn with a report to the user: what the hook asked, why it cannot be done, and 2-3 solutions. Writing a handoff under ${HANDOFFS#"$ROOT"/}/ is still allowed." "[harness] Hook stopped the agent: $n tool calls, $kb KB of output without delegating. It must delegate or report to you."
 exit 0

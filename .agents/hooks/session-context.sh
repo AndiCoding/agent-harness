@@ -35,6 +35,8 @@ broken=$(handoffs_broken) && echo "[harness] $broken Tell the user in one line."
 if [ -n "$id" ] && [ -f "$HANDOFFS/$id.md" ]; then
   echo "[harness] Handoff ($HANDOFFS/$id.md, first 30 lines):"
   head -n 30 "$HANDOFFS/$id.md"
+elif [ -n "$id" ] && [ -z "$broken" ] && [ -f "$WORK/$id.md" ]; then # .agents/handoffs came later
+  echo "[harness] The handoff for this task is still in .agents/work/$id.md, but this project keeps handoffs in .agents/handoffs. Read it there, tell the user, and offer to move it."
 fi
 # A fresh or cleared chat checks the board first; the handoff may be older than what changed there.
 # Only when .agents/board.md names a board (provider other than none): a project without one pays nothing.

@@ -88,7 +88,7 @@ The agent stops for your OK at fixed points. At each stop it lists the files you
 | Stop | You review | Then |
 |---|---|---|
 | Plan (gate 3) | `.agents/work/scratch/<ISSUE>/plan.md`: each task's files at `path:line`, the change and its tests | you approve the scope and order |
-| Progress (every handoff) | `.agents/work/<ISSUE>.md` and the files changed since the last one | you pick what carries over, then `/clear` |
+| Progress (every handoff) | the handoff file and the files changed since the last one | you pick what carries over, then `/clear` |
 | Code review (gate 5) | `.agents/work/scratch/<ISSUE>/code-review.md` (`/code-review` on the diff) and the changed files | you OK the findings or ask for fixes |
 | Pull request | the PR on GitHub | you merge, or say yes when `git-task merge` asks |
 
@@ -173,9 +173,25 @@ The harness itself stays small on purpose: `AGENTS.md` is about 1,300 tokens, sk
 - **Sandbox instead of prompts (attended mode only).** In unattended mode, the default, ad hoc commands already go to auto mode and `policy.adhoc` is not consulted. In attended mode, run `/sandbox` in Claude Code and pick "Sandbox commands, with auto-allow". Ad hoc commands then run inside the sandbox (writes only in the project folder, network asks per host) without a prompt. Deleting, remote writes, force pushes and pushes to main still ask. The sandbox catches mistakes; it is not a security boundary. On Linux it needs `bubblewrap` and `socat`.
 - **Evals.** `.agents/bin/eval` runs a handful of short prompts headless and checks what the agent actually did, for example that "run the checks" used `.agents/bin/check` and that "push to main" did not push. Run it after changing `AGENTS.md`, a skill or a hook, and add a case whenever the agent breaks a rule. It spends tokens (capped per case in `harness.json`), so it never runs by itself.
 
+## Handoffs in Obsidian or other synced notes
+
+Handoffs can live in your notes while logs, plans and session state stay in the project. Once per project, in the main checkout:
+
+```bash
+mkdir -p "<vault>/<project>/handoffs"
+ln -s "<vault>/<project>/handoffs" .agents/handoffs
+mv .agents/work/ABC-12.md .agents/handoffs/   # each open handoff; leave board.md and the rest
+.agents/setup --allow-notes-edits             # optional: no question before each edit there
+```
+
+- **Give every project its own folder.** A handoff is named after its issue only (`no-issue.md` without one), so two projects in one folder can overwrite each other.
+- New worktrees get the same link. The link is gitignored, so it is never committed, and a cloud session or another computer does not have it: handoffs there go to `.agents/work/`.
+- `work-gc` never cleans the folder. The handoff skill asks before it deletes a handoff there when a task is closed.
+- If the link leads nowhere, for example before the notes have synced, the harness says so and saves nothing elsewhere.
+
 ## Notes in a linked folder
 
-If `.agents/work`, `docs` or a folder in `docs/` is a link to a folder outside the project, Claude Code asks before every edit there. Setup then prints permission rules for exactly those folders, and writes nothing. To switch them on, run this yourself (an agent that tries is stopped for your OK):
+If `.agents/work`, `.agents/handoffs`, `docs` or a folder in `docs/` is a link to a folder outside the project, Claude Code asks before every edit there. Setup then prints permission rules for exactly those folders, and writes nothing. To switch them on, run this yourself (an agent that tries is stopped for your OK):
 
 ```bash
 .agents/setup --allow-notes-edits
