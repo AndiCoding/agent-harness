@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **A repeated npm failure counts as a repeat.** npm names its log after the time on every failure, so the Stop hook never saw the same failure twice in npm projects and did not ask for a different approach.
+- `test_stop_check` no longer runs the project's own checks, so it passes in npm projects.
+
 ## 0.9.0
 
 ### After you upgrade
