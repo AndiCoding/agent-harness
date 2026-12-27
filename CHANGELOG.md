@@ -11,6 +11,10 @@
 - **`/harness-upgrade [version]` walks through an upgrade.** It upgrades on a branch, shows what to merge from each `.new` file, runs the self-tests, stops for the restart, then opens the PR and syncs open branches after the merge. It starts only when you type it. Projects get the skill with their next upgrade, so do that one by hand.
 - **`session-check <session-id>` says whether a session loaded the hooks now on disk.** A chat that began with `/clear` counts as not reloaded.
 
+### Fixed
+- **A message from another Claude session is not a new task.** `new-task-check` read such a message as the user's own words, so a status update that named an issue asked for a handoff. Your own words beside it still count.
+- **More kinds of pictures are left out of the tool-output limit.** 0.8.2 stopped counting pictures from Read and most MCP tools. Pictures in notebooks, pictures printed by a shell command, PDFs and MCP file blobs still counted as text.
+
 ## 0.8.2
 
 ### After you upgrade

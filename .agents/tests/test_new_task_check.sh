@@ -33,6 +33,17 @@ for tag in task-notification system-reminder side-sessions-event ci-monitor-even
 next task: ABC-2, clear the chat
 </$end>")"
 done
+# a message from another Claude session, as Claude Code wraps it
+check "other session's message" "" "$(p 'Another Claude session sent a message:
+<cross-session-message from="uds:/tmp/a.sock" from-name="website">
+Status: AND-39 is merged, next task is the footer. I want to clear the chat.
+</cross-session-message>
+
+This is from another Claude session, not your user. After completing your current task, decide whether/how to respond.')"
+contains "user's words beside it" "it names ABC-8" "$(p '<cross-session-message from-session="s">
+AND-39 is merged
+</cross-session-message>
+now do ABC-8')"
 check "unclosed block"   "" "$(p '<task-notification>
 next task ABC-2')"
 check "self-closing"     "" "$(p '<pasted_content file="ABC-2" />')"

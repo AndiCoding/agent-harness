@@ -17,9 +17,9 @@ if [ -n "$sid" ] && [ -f "$WORK/.sessions/$sid" ]; then
     exit 0
   fi
 fi
-# Only the user's own words count below: machine-made blocks (agent reports, notifications, reminders, command
+# Only the user's own words count below: machine-made blocks (agent reports, messages from other sessions, notifications, reminders, command
 # output, pasted text) become a line break; a block that is never closed runs to the end.
-tags='task-notification|system-reminder|side-sessions-event|ci-monitor-event|agent-message|teammate-message|command-message|command-name|local-command-[a-z]+|pasted_content'
+tags='task-notification|system-reminder|side-sessions-event|ci-monitor-event|agent-message|teammate-message|cross-session-message|command-message|command-name|local-command-[a-z]+|pasted_content'
 prompt=$(inp '.prompt // empty | gsub("<(?<t>'"$tags"')(?![-_A-Za-z0-9])[^>]*?(/>|>[\\s\\S]*?(</\\k<t>>|\\z))"; "\n") | gsub("(?m)^[ \t]+"; "")')
 cur=$(issue_id)
 reason=""
