@@ -2,7 +2,13 @@
 
 ## Unreleased
 
+### May change how you work
+- **No code before design.** Code edits are refused until the task has a lane. A small change takes the fast lane with one line on why it is small (`.agents/bin/lane fast "<why>"`) and is stopped if it grows past 10 files or 400 added lines. A new screen, flow or interface takes the full lane, where code stays locked until you type `approve brief`, `approve design` and `approve plan`. Notes, `docs/` and Markdown are never locked. `git-task pr` checks the same (new status `LANE`). An approval ends when what you approved changes. Branches that are already open need a lane once, and `approve fast lane` from you when they are past the limit. Turn it off with `"lane": {"lock": "off"}` in `harness.json`. See "Design comes before code" in `docs/workflow.md`.
+- **The plan waits for you in unattended mode too.** Gates 4 and 5 still pass on their own.
+- **`gate-check 2` needs a brief, and `gate-check 3` a filled-in plan.** They passed when nothing had been designed, and on the untouched templates.
+
 ### New
+- **The intake grills you.** `intake-qa` reads the code first, then asks one question at a time about users, main flow, edge cases, failure, data, scope and risk, with a recommended answer. `gate-check 0` checks that every topic is answered, that at least three answers are yours, and that there is a result to check. What the agent assumed is shown to you first.
 - **`init` asks where to save, and sets it up.** In a terminal it asks for the board (Obsidian, Linear or none), finds your vault, suggests the project's folder in `AI/Projects`, links the notes folders, sets you as git author for the repository and, if you say yes, gives Claude write access to that folder, `AI/Log` and `AI/Memory`. It shows the plan first and reuses a folder that exists. In a project that already has the harness, run `.agents/bin/connect`. See "Where things are saved" in `docs/install.md`.
 - **Linear: pick the team and project in Claude.** Choose Linear at install and say "connect Linear" in your first session. It lists your teams and projects, and creates a project only after your yes. No API key.
 - **`doctor` lists what is still missing**, each with the command that fixes it. It changes nothing.

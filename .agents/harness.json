@@ -130,7 +130,7 @@
       "eval"
     ],
     "mode": "unattended",
-    "_comment_mode": "mode: unattended (the default, also when this key is missing) = made for Claude Code's auto mode and sessions nobody watches: only your decisions still ask (merge, push to main, force push, GitHub writes with gh api, infra/deploy commands from warn, the scripts in unattendedAsk); what cannot be undone is denied with a reason (reset --hard, clean -f, checkout or restore of files, stash drop, branch -D, sudo, deleting or writing outside the repo), so the agent takes another route; everything else is left to Claude Code's own check (auto mode's classifier, or its prompt when auto mode is off). The Stop hook also runs the commit-stage checks. attended = every flagged command asks you, and gates 3 to 5 wait for your OK. HARNESS_MODE=attended (or unattended) in the environment wins for one session.",
+    "_comment_mode": "mode: unattended (the default, also when this key is missing) = made for Claude Code's auto mode and sessions nobody watches: only your decisions still ask (merge, push to main, force push, GitHub writes with gh api, infra/deploy commands from warn, the scripts in unattendedAsk); what cannot be undone is denied with a reason (reset --hard, clean -f, checkout or restore of files, stash drop, branch -D, sudo, deleting or writing outside the repo), so the agent takes another route; everything else is left to Claude Code's own check (auto mode's classifier, or its prompt when auto mode is off). The Stop hook also runs the commit-stage checks. attended = every flagged command asks you, and gates 4 and 5 wait for your OK too. HARNESS_MODE=attended (or unattended) in the environment wins for one session.",
     "unattendedAsk": [
       "git-task merge",
       "harness-install",
@@ -152,6 +152,13 @@
     "_comment": ".agents/bin/eval: turns and spend allowed per case (claude -p --max-turns / --max-budget-usd). Cases are in .agents/evals/cases.json.",
     "maxTurns": 8,
     "maxUsdPerCase": 0.5
+  },
+  "lane": {
+    "_comment": "bin/lane. lock: on = code edits are refused until the task has a lane (fast with a reason, or full with the user's OK on brief, design and plan); off = no lock. fastMaxFiles and fastMaxLines: a fast-lane branch that grows past either is stopped (added lines; Markdown, docs/ and lock files do not count). free: extra path patterns that are never locked, such as \"config/*\".",
+    "lock": "on",
+    "fastMaxFiles": 10,
+    "fastMaxLines": 400,
+    "free": []
   },
   "nudgeAfter": 0,
   "repeatAfter": 3,

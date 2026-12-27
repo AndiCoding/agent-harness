@@ -1,18 +1,31 @@
-# Design brief: <ISSUE> <title>
+# Brief: <ISSUE> <title>
 
-- **Who and the job:** <user> wants to <job> so that <outcome>
-- **Platform:** iOS (HIG) | Android (Material 3) | web | desktop
+## Intake
+**Problem:** <what is wrong or missing today, for whom>
+
+| Topic | Answer | From |
+|---|---|---|
+| Users | <who, and what they want to get done> | <user, code or assumed> |
+| Main flow | <the steps from start to result> | |
+| Edge cases | <empty, many, long, twice, interrupted> | |
+| Failure | <what the user sees when it goes wrong> | |
+| Data | <what is stored, changed or sent, and who may see it> | |
+| Out of scope | <what this does not do> | |
+| Risk | <what would hurt most if this is wrong> | |
+
+## Done when
+- [ ] <a result someone can check>
+
+## Design
+- **Platform:** iOS (HIG) | Android (Material 3) | web | desktop | none (interface only)
 - **Screens:** <screen> — primary action: <one action>
 - **States per screen:** empty · loading · error · offline · long text · many items
-- **Constraints:** <data, performance, accessibility (WCAG 2.2 AA), brand>
-- **Non-goals:** <what this does not do>
+- **Constraints:** <performance, accessibility (WCAG 2.2 AA), brand>
 - **One deliberate visual idea:** <tied to the product, not a generic look>
 - **Open question the mockup answers:** <the one thing we are unsure about>
 
-## Wireframe or flow
-```
-<ASCII wireframe, or a mermaid flow>
-```
+## Shape
+<ASCII wireframe, Mermaid flow, or interface stubs (names, inputs, outputs, errors)>
 
 ## Links
 - Mockup: `docs/design/<ISSUE>/mockup.html` · picture: `docs/design/<ISSUE>/mockup.png` · status: proposed
