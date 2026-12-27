@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# usage: doctor [--remote]
+# what: list what is still missing in this project's setup, each with the command that fixes it; after install, or when something does not work
+# output: "ok", "todo" (with the fix) and "note" lines, then STATUS: OK | TODO <n> | USAGE; exit 0 = nothing missing, 1 = todo. Changes nothing. --remote also asks GitHub about branch protection.
+# verify: .agents/tests/test_doctor.sh
+ROOT="${HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
+cd "$ROOT" || exit 2
+remote=""; case "${1:-}" in '') ;; --remote) remote=--remote ;; *) echo "STATUS: USAGE doctor [--remote]"; exit 2 ;; esac
+n=0
+ok() { echo "ok      $*"; }
+note() { echo "note    $*"; }
+todo() { echo "todo    $1"; [ -z "${2:-}" ] || echo "          fix: $2"; n=$((n + 1)); }
+
+if ! command -v jq >/dev/null 2>&1; then todo "jq is missing, so no hook works" "install jq (macOS: brew install jq)"; echo "STATUS: TODO $n"; exit 1; fi
+
+# Protection: hooks, links, git hooks (bin/repair knows how to look; a dry run changes nothing).
+res=$(.agents/bin/repair --dry-run $remote "$ROOT" 2>&1); st=$(printf '%s\n' "$res" | sed -n 's/^STATUS: //p' | tail -n 1)
+case "$st" in
+  OK_HEALTHY*) ok "hooks and links ($(cat .agents/VERSION 2>/dev/null))" ;;
+  OK_DRY_RUN*) while IFS= read -r l; do todo "$l" ".agents/bin/repair, or see what the line says"; done <<LINES
+$(printf '%s\n' "$res" | sed -n 's/^found   //p')
+LINES
+    ;;
+  *) todo "the health check could not run: ${st:-no status}" ".agents/bin/repair --dry-run" ;;
+esac
+printf '%s\n' "$res" | sed -n '/^note    /p'
+new=$(find . -name '*.new' -not -path './.git/*' -not -path '*/node_modules/*' -not -path './.agents/work/*' 2>/dev/null | sed 's#^\./##' | tr '\n' ' ')
+[ -z "$new" ] || todo "files from an upgrade wait to be merged: $new" "merge each into the file beside it, then delete the .new"
+
+# The stack: a detected build without its check, and values nobody filled in.
+stacks=$(.agents/bin/detect "$ROOT" 2>/dev/null | sed -n 's/^STATUS: OK //p')
+checks=$(jq -r '[(.checks // {}) | keys[] | select(startswith("_") | not)] | join(", ")' .agents/harness.json 2>/dev/null)
+if [ -n "$checks" ]; then ok "checks: $checks${stacks:+ (stack: $stacks)}"
+elif [ -n "$stacks" ]; then todo "a $stacks project without a check that runs" ".agents/bin/detect --apply, then fill in the ones that start with _ in .agents/harness.json"
+else note "no build files found yet; when there are: .agents/bin/detect --apply"; fi
+grep -q '<PROJECT ONE-LINER>' AGENTS.md 2>/dev/null && todo "AGENTS.md does not say what the project is" "ask your agent: fill in \"This project\" in AGENTS.md"
+
+# The board and where notes are saved.
+field() { sed -n "s/^$1:[[:space:]]*//p" .agents/board.md 2>/dev/null | head -n 1 | tr -d '\r' | sed -e 's/[[:space:]]*#.*//' -e 's/[[:space:]]*$//'; }
+clients=$(cat .agents/CLIENTS 2>/dev/null || echo claude)
+case "$(field provider)" in
+  obsidian)
+    w=$(.agents/bin/board where 2>&1); st=$(printf '%s\n' "$w" | sed -n 's/^STATUS: //p' | tail -n 1)
+    if [ "$st" != OK ]; then todo "Obsidian: $(printf '%s\n' "$w" | sed -n 's/^board: //p' | head -n 1)" ".agents/bin/connect"
+    else
+      vault=$(printf '%s\n' "$w" | sed -n 1p); dir=$(printf '%s\n' "$w" | sed -n 2p)
+      ok "board: obsidian, $dir"
+      loose=$(.agents/bin/board rules 2>/dev/null | sed -n 's/.*these are not linked to it:\(.*\)\. Run .*/\1/p')
+      if [ -z "$loose" ]; then ok "notes folders are linked to the vault"; else todo "not linked to the vault:$loose" ".agents/bin/board link"; fi
+      case ",$clients," in *,claude,*)
+        if jq -se --arg p "$dir" --arg l "$vault/AI/Log" 'any(.[]; (.sandbox.filesystem.allowWrite // []) as $w | ($w | index($p)) != null and ($w | index($l)) != null)' .claude/settings.local.json >/dev/null 2>&1
+        then ok "Claude may write in the project's notes"
+        else note "Claude asks before it writes in the vault. To allow this project's folder, AI/Log and AI/Memory: .agents/bin/connect --board=obsidian --access"; fi ;;
+      esac
+    fi ;;
+  linear)
+    case "$(field project)" in
+      ''|'<'*) todo "Linear: no team or project picked" "start Claude here and say: connect Linear" ;;
+      *) t=$(field team); ok "board: linear, $(field project)${t:+ (team $t)}" ;;
+    esac ;;
+  none|'') note "no board: tasks live only in .agents/work. To choose one: .agents/bin/connect" ;;
+  *) case "$(field project)" in ''|'<'*) todo "board: $(field provider) without a project" "set project: in .agents/board.md" ;; *) ok "board: $(field provider), $(field project)" ;; esac ;;
+esac
+
+# Who the commits are from.
+mail=$(git config user.email 2>/dev/null); name=$(git config user.name 2>/dev/null)
+case "$mail" in
+  '') todo "no git author" ".agents/bin/connect --author=auto" ;;
+  *@anthropic.com) todo "commits here are from $name <$mail>, not from you" ".agents/bin/connect --author=auto" ;;
+  *@users.noreply.github.com) ok "git author: $name <$mail>" ;;
+  *) ok "git author: $name"; note "commits show your real email address; for GitHub's no-reply address: .agents/bin/connect --author=auto" ;;
+esac
+[ -n "$remote" ] || note "GitHub branch protection was not checked: .agents/bin/doctor --remote"
+[ $n -eq 0 ] && { echo "STATUS: OK"; exit 0; }
+echo "STATUS: TODO $n"; exit 1

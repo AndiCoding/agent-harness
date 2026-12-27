@@ -24,6 +24,16 @@ check "positional saved" "codex,gemini" "$(cat "$T/pos/.agents/CLIENTS")"
 check "migrate needs mode" "2" "$(cd "$T/app" && node "$C" migrate >/dev/null; echo $?)"
 check "migrate" "OK_MIGRATED" "$(cd "$T/app" && node "$C" migrate --mode=ignore | tail -n1 | cut -d' ' -f2)"
 check "migrate without harness" "1" "$(mkdir -p "$T/empty" && git init -q "$T/empty" && node "$C" migrate --mode=ignore "$T/empty" >/dev/null; echo $?)"
+# init with connect flags: the board and folder are set in the same run, and doctor reports at the end.
+export HOME="$T/home" GIT_CONFIG_GLOBAL="$T/gitconfig" GIT_CONFIG_NOSYSTEM=1; mkdir -p "$HOME"; V="$T/vault"; mkdir -p "$V/AI/Projects"; unset HARNESS_VAULT
+git init -q "$T/obs"; echo '{"dependencies":{"react":"1"}}' > "$T/obs/package.json"
+out=$(node "$C" init "$T/obs" --board=obsidian --vault="$V" --create --author='A B <a@b.c>')
+check "init connects" "STATUS: OK_INSTALLED" "$(printf '%s\n' "$out" | tail -n1)"
+check "init links decisions and design" "$V/AI/Projects/obs/Decisions $V/AI/Projects/obs/Design" "$(readlink "$T/obs/docs/decisions") $(readlink "$T/obs/docs/design")"
+contains "init ends with doctor" "ok      board: obsidian" "$out"
+git init -q "$T/obs2"; out=$(node "$C" init "$T/obs2" --board=obsidian --vault="$V"); rc=$?
+check "not connected is said" "1 STATUS: INSTALLED_NOT_CONNECTED" "$rc $(printf '%s\n' "$out" | tail -n1 | cut -d' ' -f1,2)"
+check "dry run connects nothing" "OK_DRY_RUN" "$(git init -q "$T/dry" && node "$C" init "$T/dry" --board=obsidian --vault="$V" --create --dry-run | tail -n1 | cut -d' ' -f2)"
 if command -v script >/dev/null 2>&1 && script -qc true /dev/null >/dev/null 2>&1; then
   git init -q "$T/tty"
   # Mode 2, then the agent list: Claude is ticked, down + space ticks Codex, enter confirms. The pause lets the list take over the keys.

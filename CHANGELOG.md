@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### New
+- **`init` asks where to save, and sets it up.** In a terminal it asks for the board (Obsidian, Linear or none), finds your vault, suggests the project's folder in `AI/Projects`, links the notes folders, sets you as git author for the repository and, if you say yes, gives Claude write access to that folder, `AI/Log` and `AI/Memory`. It shows the plan first and reuses a folder that exists. In a project that already has the harness, run `.agents/bin/connect`. See "Where things are saved" in `docs/install.md`.
+- **Linear: pick the team and project in Claude.** Choose Linear at install and say "connect Linear" in your first session. It lists your teams and projects, and creates a project only after your yes. No API key.
+- **`doctor` lists what is still missing**, each with the command that fixes it. It changes nothing.
+
+### Fixed
+- `lint` took `process.exit(` for the skip marker `xit(`.
+
 ## 0.9.1
 
 - **Continue on another computer.** `/handoff` finds work that is only on this computer and offers to commit and push the task branch. It asks first, opens no pull request and never pushes main.

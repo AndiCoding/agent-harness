@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# usage: harness-install <target-repo> [--mode=committed|ignore|standard] [--agents=claude,codex,gemini,antigravity] [--owner=<login>] [--license=mit|none] [--dry-run | --upgrade | --repair | --no-setup]
+# usage: harness-install <target-repo> [--mode=committed|ignore|standard] [--agents=claude,codex,gemini,antigravity] [--owner=<login>] [--license=mit|none] [--board=obsidian|linear|none] [--dry-run | --upgrade | --repair | --no-setup]
 # what: install, upgrade or repair the harness in another repository; used by npx agent-harness
 # output: one line per change (new / updated / kept -> .new / exclude / migrate), then STATUS: OK_INSTALLED <n> | OK_WITH_NEW <n> | OK_MIGRATED <from> <to> | OK_UP_TO_DATE <v> | TARGET_NEWER <v> | OK_DRY_RUN <n> | ALREADY_INSTALLED <v> | NOT_A_REPO | USAGE.
 # verify: .agents/tests/test_harness_install.sh, .agents/tests/test_modes.sh
@@ -7,12 +7,13 @@
 # Modes: committed = .agents/ + .claude links, all committed (default). ignore = same files, kept out of git via .git/info/exclude,
 # hooks in .claude/settings.local.json, no .github/ or docs/. standard = committed, with real copies in .claude/skills and .claude/agents.
 SRC="$(cd "$(dirname "$0")/../.." && pwd)"
-license=none; owner=""; T=""; mode=""; agents=""; mode_arg=""; agents_arg=""; upd=0; added=0; newlist=""; dry=no; upgrade=no; setup=yes; repair=no
+license=none; owner=""; T=""; mode=""; agents=""; mode_arg=""; agents_arg=""; upd=0; added=0; newlist=""; dry=no; upgrade=no; setup=yes; repair=no; board=""
 for a in "$@"; do
   case "$a" in
     --mode=*) mode="${a#--mode=}"; mode_arg=1 ;;
     --agents=*) agents_arg=1; agents=$(printf '%s' "${a#--agents=}" | tr ',' '\n' | sort -u | tr '\n' ',' | sed 's/,$//') ;;
     --license=*) license=$(printf '%s' "${a#--license=}" | tr 'A-Z' 'a-z') ;; --owner=*) owner="${a#--owner=}"; owner=${owner#@} ;;
+    --board=*) board="${a#--board=}" ;;
     --dry-run) dry=yes ;; --upgrade) upgrade=yes ;; --repair) repair=yes; upgrade=yes ;; --no-setup) setup=no ;;
     -*) echo "STATUS: USAGE unknown option $a"; exit 2 ;;
     *) T="$a" ;;
@@ -25,6 +26,7 @@ git -C "$T" rev-parse --git-dir >/dev/null 2>&1 || { echo "STATUS: NOT_A_REPO $T
 old_mode=$(cat "$T/.agents/MODE" 2>/dev/null)
 [ -n "$mode" ] || mode=${old_mode:-committed}
 case "$mode" in committed|ignore|standard) ;; *) echo "STATUS: USAGE --mode must be committed, ignore or standard"; exit 2 ;; esac
+case "$board" in ''|obsidian|linear|none) ;; *) echo "STATUS: USAGE --board must be obsidian, linear or none"; exit 2 ;; esac
 case "$license" in mit|none) ;; *) echo "STATUS: USAGE --license must be mit or none (add any other license file yourself)"; exit 2 ;; esac
 case "$owner" in *[!A-Za-z0-9/_-]*) echo "STATUS: USAGE --owner must be a GitHub login or org/team"; exit 2 ;; esac
 old_agents=$(cat "$T/.agents/CLIENTS" 2>/dev/null)
@@ -83,7 +85,7 @@ for f in $files; do
     if [ "$f" = .claude/settings.json ]; then cmp -s "$SRC/$f" "$T/$f" && continue; d=.claude/settings.local.json; fi
   fi
   # Decisions kept in an Obsidian vault: no template in git, and nothing written through a link into someone's notes.
-  case "$f" in docs/*) { [ -L "$T/docs" ] || [ -L "$T/docs/decisions" ] || grep -q '^provider:[[:space:]]*obsidian' "$T/.agents/board.md" 2>/dev/null; } && continue ;; esac
+  case "$f" in docs/*) { [ "$board" = obsidian ] || [ -L "$T/docs" ] || [ -L "$T/docs/decisions" ] || grep -q '^provider:[[:space:]]*obsidian' "$T/.agents/board.md" 2>/dev/null; } && continue ;; esac
   dst="$T/$d"
   [ "$d" = "$f" ] && case "$same" in *"$NL$f$NL"*) continue ;; esac
   [ $repair = yes ] && [ -e "$dst" ] && continue   # repair only restores what is missing
@@ -105,6 +107,11 @@ for f in $files; do
   fi
   n=$((n + 1))
 done
+
+# The chosen board is known before setup runs, so setup puts no design templates where links into a vault belong. bin/connect does the rest.
+if [ -n "$board" ] && [ -z "$old_v" ] && [ $dry = no ] && grep -q '^provider:[[:space:]]*none' "$T/.agents/board.md" 2>/dev/null; then
+  sed "s/^provider:[[:space:]]*none/provider: $board/" "$T/.agents/board.md" > "$T/.agents/board.md.tmp" && cat "$T/.agents/board.md.tmp" > "$T/.agents/board.md"; rm -f "$T/.agents/board.md.tmp"
+fi
 
 # Mode bookkeeping and migration between modes.
 migrated=""
@@ -173,6 +180,7 @@ if [ -z "$old_v" ]; then
     echo "protect on GitHub, give the default branch a rule: pull request required, the ci 'commit' check required, review from code owners"
   fi
   [ $dry = no ] && (cd "$T" && .agents/bin/detect --mcp) | sed -n 's/^mcp \([^:]*\):.*/mcp     recommended: \1/p'
+  [ -n "$board" ] || echo "next    choose where tasks and notes are saved: .agents/bin/connect   (what is still missing: .agents/bin/doctor)"
   [ $dry = no ] && echo "mcp     add commands per agent: .agents/bin/detect --mcp"
 fi
 [ "$old_mode" = "$mode" ] || echo "mode    $mode"

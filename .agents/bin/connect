@@ -1,0 +1,240 @@
+#!/usr/bin/env bash
+# usage: connect [--board=obsidian|linear|none] [--vault=<path>] [--project=<name>] [--area=<name>] [--team=<key>] [--create] [--access] [--author=auto|"Name <email>"]
+# what: connect this project to its board and notes, set the git author and Claude's write access; after install, or to change where things are saved
+# output: one line per step, then STATUS: OK <board> | NEEDS_CLAUDE linear (finish in a Claude session) | KEPT <n> (folders left as they are) | NO_VAULT | NO_PROJECT | CANCELLED | FAILED <step> | USAGE; exit 0 = OK or NEEDS_CLAUDE, 1 = needs action, 2 = usage.
+# verify: .agents/tests/test_connect.sh
+# In a terminal it asks for what the flags leave out, shows the plan and waits for one yes. Without a terminal it only does what the flags say:
+# a new project folder needs --create, and write access outside the project needs --access. A project folder that exists is always reused.
+# Linear is reached through Claude's own sign-in, so the team and project are picked in a Claude session (board skill, "Connect Linear").
+ROOT="${HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
+cd "$ROOT" || exit 2
+BOARD=.agents/board.md; SETTINGS=.claude/settings.local.json
+out() { echo "STATUS: $*"; case "$1" in OK|NEEDS_CLAUDE) exit 0 ;; USAGE) exit 2 ;; *) exit 1 ;; esac; }
+board=""; vault=""; project=""; area=""; area_set=no; team=""; create=no; access=no; author=""
+for a in "$@"; do
+  v=${a#*=}
+  case "$a" in
+    --board=*) board=$v ;; --vault=*) vault=$v ;; --project=*) project=$v ;; --area=*) area=$v; area_set=yes ;; --team=*) team=$v ;;
+    --author=*) author=$v ;; --create) create=yes ;; --access) access=yes ;;
+    *) out USAGE "connect [--board=obsidian|linear|none] [--vault=<path>] [--project=<name>] [--area=<name>] [--team=<key>] [--create] [--access] [--author=auto|\"Name <email>\"] (unknown: $a)" ;;
+  esac
+done
+case "$board" in ''|obsidian|linear|none) ;; *) out USAGE "--board is obsidian, linear or none (github, jira and file: edit $BOARD)" ;; esac
+[ -f "$BOARD" ] || out USAGE "no $BOARD here: install the harness first"
+ask=no; { [ -t 0 ] || [ "${HARNESS_ASK:-}" = 1 ]; } && ask=yes
+[ $ask = yes ] || [ -n "$board$author" ] || out USAGE "without a terminal, name the board: --board=obsidian|linear|none"
+
+value() { sed -n "s/^$1:[[:space:]]*//p" "$BOARD" | head -n 1 | tr -d '\r' | sed -e 's/^#.*//' -e 's/[[:space:]][[:space:]]*#.*//' -e 's/[[:space:]]*$//'; }
+# prompt <question> <default>: the answer in $REPLY; the end of input stops everything, before anything is written.
+prompt() { printf '%s' "$1"; [ -z "$2" ] || printf ' [%s]' "$2"; printf ': '; IFS= read -r REPLY || { echo; out CANCELLED "nothing was changed"; }; [ -t 0 ] || echo; REPLY=${REPLY:-$2}; }
+yes_no() { prompt "$1 (y/n)" "$2"; case "$REPLY" in [yY]*) return 0 ;; esac; return 1; }
+name_ok() { case "$1" in ''|.*|_*|*/*|*\\*|*'#'*|*'<'*|*:*|*"
+"*|' '*|*' ') return 1 ;; esac; }
+lower() { printf '%s' "$1" | tr 'A-Z' 'a-z'; }
+
+old=$(value provider); [ -n "$old" ] || old=none
+main=$(git worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p'); main=${main:-$ROOT}
+repo=$(git remote get-url origin 2>/dev/null | sed -e 's#/*$##' -e 's#\.git$##' -e 's#.*[/:]##'); repo=${repo:-${main##*/}}
+
+if [ $ask = yes ] && [ -z "$board" ] && [ -z "$author" ]; then
+  echo "Where do tasks, plans and decisions live?"
+  echo "  1) obsidian  notes in a vault on this computer"
+  echo "  2) linear    you pick the team and project in your first Claude session"
+  echo "  3) none      no board; notes stay in the repo"
+  case "$old" in obsidian) d=1 ;; linear) d=2 ;; none) d=3 ;; *) d="keep $old" ;; esac
+  while [ -z "$board" ]; do
+    prompt "Choose 1-3" "$d"
+    case "$REPLY" in 1|obsidian) board=obsidian ;; 2|linear) board=linear ;; 3|none) board=none ;; "keep $old") break ;; *) echo "Type 1, 2 or 3." ;; esac
+  done
+fi
+
+# --- Obsidian: which vault, which folder. Only questions here, nothing is written yet.
+vaults() { # the vaults Obsidian itself knows about on this computer, those with AI/Projects first
+  for f in "$HOME/Library/Application Support/obsidian/obsidian.json" "${XDG_CONFIG_HOME:-$HOME/.config}/obsidian/obsidian.json" "${APPDATA:-/nonexistent}/obsidian/obsidian.json"; do
+    [ -f "$f" ] && jq -r '.vaults[]?.path // empty' "$f" 2>/dev/null
+  done | while IFS= read -r p; do [ -d "$p/AI/Projects" ] && echo "1$p" || { [ -d "$p" ] && echo "2$p"; }; done | sort -u | cut -c2-
+}
+plan=""; add() { plan="$plan  - $1
+"; }
+new_folder=no
+if [ "$board" = obsidian ]; then
+  known=${HARNESS_VAULT:-$(git config --get harness.vault 2>/dev/null)}
+  if [ -z "$vault" ]; then
+    vault=$known; case "$vault" in "~"|"~/"*) vault="$HOME${vault#?}" ;; esac
+    if [ ! -d "$vault" ]; then
+      [ -z "$vault" ] || echo "The saved vault is not there: $vault"
+      list=$(vaults); n=$(printf '%s' "$list" | grep -c '^'); vault=""
+      if [ $ask = yes ]; then
+        [ "$n" -eq 0 ] || { echo "Vaults on this computer:"; printf '%s\n' "$list" | awk '{ print "  " NR ") " $0 }'; }
+        while [ -z "$vault" ]; do
+          if [ "$n" -gt 0 ]; then prompt "Which vault? A number, or a path" 1; else prompt "Path to your Obsidian vault" ""; fi
+          case "$REPLY" in ''|*[!0-9]*) vault=$REPLY ;; *) vault=$(printf '%s\n' "$list" | sed -n "${REPLY}p") ;; esac
+          case "$vault" in "~"|"~/"*) vault="$HOME${vault#?}" ;; esac
+          case "$vault" in /*) [ -d "$vault" ] ;; *) false ;; esac || { echo "No such folder. Give the full path."; vault=""; }
+        done
+      elif [ "$n" -eq 1 ]; then vault=$list
+      else [ "$n" -eq 0 ] || printf '%s\n' "$list" | sed 's/^/vault   /'; out NO_VAULT "$n vaults found: name one with --vault=<path>"; fi
+    fi
+  fi
+  case "$vault" in "~"|"~/"*) vault="$HOME${vault#?}" ;; esac
+  case "$vault" in /*) [ -d "$vault" ] ;; *) false ;; esac || out NO_VAULT "not a folder: $vault"
+  [ "$vault" = / ] || vault=${vault%/}
+  base="$vault/AI/Projects"
+  # Projects that exist; one whose name matches the repository is suggested, else a new one with the repository's name.
+  names=$(for d in "$base"/*/; do [ -d "$d" ] || continue; d=${d%/}; d=${d##*/}; case "$d" in (_*) ;; (*) printf '%s\n' "$d" ;; esac; done)
+  if [ -z "$project" ]; then
+    [ "$old" = obsidian ] && project=$(value project); name_ok "$project" || project=""
+    [ -n "$project" ] || project=$(printf '%s\n' "$names" | while IFS= read -r x; do [ "$(lower "$x")" != "$(lower "$repo")" ] || { printf '%s' "$x"; break; }; done)
+    [ -n "$project" ] || project=$repo
+    if [ $ask = yes ]; then
+      [ -z "$names" ] || { echo "Projects in $base:"; printf '%s\n' "$names" | awk '{ print "  " NR ") " $0 }'; }
+      sug=$project; project=""
+      while [ -z "$project" ]; do
+        if [ -d "$base/$sug" ]; then prompt "Which project? A number, or a name for a new one" "$sug"; else prompt "Which project? A number, or a name for a new one" "$sug, new"; fi
+        [ "$REPLY" != "$sug, new" ] || REPLY=$sug
+        case "$REPLY" in *[!0-9]*) project=$REPLY ;; *) project=$(printf '%s\n' "$names" | sed -n "${REPLY}p"); [ -n "$project" ] || { echo "No project number $REPLY."; continue; } ;; esac
+        name_ok "$project" || { echo "A project is one folder name: no / \\ : # or <, and no _ or . first."; project=""; }
+      done
+    fi
+  fi
+  name_ok "$project" || out USAGE "--project is one folder name: no / \\ : # or <, and no _ or . first"
+  if [ $area_set = no ] && [ "$old" = obsidian ] && [ "$(value project)" = "$project" ]; then area=$(value area); area_set=yes; fi
+  if [ $ask = yes ] && [ $area_set = no ] && [ -d "$base/$project" ] && [ "$(lower "$project")" != "$(lower "$repo")" ]; then
+    yes_no "Do several repositories share '$project'? Then this one gets its own subfolder" n && while :; do
+      prompt "Subfolder name" "$repo"; name_ok "$REPLY" && { area=$REPLY; break; }; echo "One folder name, please."; done
+  fi
+  [ -z "$area" ] || name_ok "$area" || out USAGE "--area is one folder name"
+  if [ -d "$base/$project" ]; then add "use $base/$project (it exists; no note in it is changed)"
+  else
+    new_folder=yes; add "make the folder $base/$project"
+    [ $ask = yes ] || [ $create = yes ] || { echo "connect: no folder $base/$project. Is the name right? For a new project add --create."; out NO_PROJECT; }
+  fi
+  add "link docs/design, docs/decisions, docs/spec, plans and handoffs to it${area:+ (subfolder $area)}"
+fi
+if [ "$board" = linear ]; then
+  case "$project$team" in *"
+"*|*'<'*|*'#'*) out USAGE "--project and --team cannot contain # or <" ;; esac
+  [ -n "$project" ] || { [ "$old" != linear ] || { project=$(value project); [ -n "$team" ] || team=$(value team); }; case "$project" in '<'*) project="" ;; esac; }
+  if [ -n "$project" ]; then add "use the Linear project '$project'${team:+ in team $team}"
+  else add "choose Linear; you pick the team and project in your first Claude session"; fi
+fi
+[ "$board" != none ] || add "use no board"
+
+# --- Claude's write access: only the project's folder and the two shared folders agents add to, never all of AI/.
+claude_selected() { case ",$(cat .agents/CLIENTS 2>/dev/null || echo claude)," in *,claude,*) return 0 ;; esac; return 1; }
+wants_access=no
+if [ "$board" = obsidian ] && claude_selected; then
+  wants_access=yes
+  if [ $ask = yes ] && [ $access = no ]; then
+    echo "Claude asks before each edit outside this repository. It can be allowed to write in:"
+    printf '  %s\n' "$base/$project" "$vault/AI/Log" "$vault/AI/Memory"
+    echo "Files that steer agents (AGENTS.md, skills, ...) keep asking."
+    yes_no "Allow it" y && access=yes
+  fi
+  [ $access = no ] || add "let Claude write in that folder, AI/Log and AI/Memory"
+fi
+
+# --- Git author, for this repository only.
+github_author() { # Name <id+login@users.noreply.github.com> from the signed-in gh
+  command -v gh >/dev/null 2>&1 || return 1
+  u=$(gh api user --jq '"\(.id) \(.login)"' 2>/dev/null) || return 1
+  case "$u" in [0-9]*' '?*) ;; *) return 1 ;; esac
+  n=$(git config --global user.name 2>/dev/null); printf '%s <%s+%s@users.noreply.github.com>' "${n:-${u#* }}" "${u%% *}" "${u#* }"
+}
+have_mail=$(git config --local user.email 2>/dev/null)
+case "$author" in
+  auto) author=$(github_author) || out FAILED "author: gh is not signed in (gh auth login), or give --author=\"Name <email>\"" ;;
+  '') if [ $ask = yes ] && [ -z "$have_mail" ]; then
+        s=$(github_author) || { s=$(git config user.name) && s="$s <$(git config user.email)>" || s=""; }
+        while :; do
+          prompt "Git author for this repository, as Name <email> (- to skip)" "${s:--}"
+          case "$REPLY" in -) break ;; ?*' <'?*@?*'>') author=$REPLY; break ;; *) echo "Write it as Name <email>." ;; esac
+        done
+      fi ;;
+  ?*' <'?*@?*'>') ;;
+  *) out USAGE "--author is auto or \"Name <email>\"" ;;
+esac
+[ -z "$author" ] || add "commit as $author in this repository"
+
+if [ $ask = yes ]; then
+  echo; echo "This will:"; printf '%s' "$plan"
+  yes_no "Go ahead" y || out CANCELLED "nothing was changed"
+fi
+
+# --- From here on it writes.
+if [ -n "$author" ]; then
+  git config --local user.name "${author%% <*}" && m=${author##*<} && git config --local user.email "${m%>}" || out FAILED "author: could not write the git config"
+  echo "author  $author"
+fi
+[ -n "$board" ] || out OK "$old"
+
+# write_board <provider> <project line> <team> <area>: the lines this script owns, everything else in board.md stays.
+write_board() {
+  t=$(mktemp "$BOARD.XXXXXX") && P=$1 J=$2 E=$3 R=$4 awk '
+    function rest() { print "project: " ENVIRON["J"]; if (ENVIRON["E"] != "") print "team: " ENVIRON["E"]; if (ENVIRON["R"] != "") print "area: " ENVIRON["R"]; seen = 1 }
+    /^## / { if (!top) { if (!prov) print "provider: " ENVIRON["P"]; if (!seen) { rest(); print "" } } top = 1 }
+    top { print; next }
+    /^provider:/ { if (!prov) { c = $0; if (c ~ /#/) sub(/^[^#]*#/, "   #", c); else c = ""; print "provider: " ENVIRON["P"] c }; prov = 1; next }
+    /^project:/ { if (!seen) rest(); next }
+    /^(team|area):/ { next }
+    { print }
+    END { if (!top) { if (!prov) print "provider: " ENVIRON["P"]; if (!seen) rest() } }' "$BOARD" > "$t" && cat "$t" > "$BOARD"
+  r=$?; rm -f "$t"; [ $r = 0 ] || out FAILED "$BOARD could not be written"
+}
+if [ "$board" = none ]; then write_board none "<team key, repo or project>" "" ""; echo "board   none"; out OK none; fi
+if [ "$board" = linear ]; then
+  write_board linear "${project:-<not picked yet>}" "$team" ""
+  if [ -n "$project" ]; then echo "board   linear: $project${team:+ (team $team)}"; out OK linear; fi
+  echo "board   linear, without a project yet"
+  echo "next    start Claude in this folder and say: connect Linear. It lists your teams and projects, and creates nothing before your yes."
+  out NEEDS_CLAUDE linear
+fi
+
+mkdir -p "$base" || out FAILED "could not make $base"
+# The first vault on this computer becomes the default for every project; another one counts for this repository only.
+g=$(git config --global --get harness.vault 2>/dev/null); case "$g" in "~"|"~/"*) g="$HOME${g#?}" ;; esac; g=${g%/}
+if [ -z "$g" ]; then git config --global harness.vault "$vault"
+elif [ "$g" != "$vault" ]; then git config --local harness.vault "$vault"
+else git config --local --unset harness.vault 2>/dev/null; true; fi || out FAILED "could not save the vault path in git config"
+write_board obsidian "$project" "" "$area"
+echo "board   obsidian: $base/$project"
+export HARNESS_VAULT="$vault"
+# A new project folder is made by board link --create, with its Tasks folder and the vault's own templates, before anything goes in it.
+[ $new_folder = no ] || .agents/bin/board link --create | grep '^created\|^board:'
+# What install itself put in docs/ would keep the folders from being linked: the decision template moves along, untouched design templates go.
+if [ -d docs/decisions ] && [ ! -L docs/decisions ] && [ ! -L docs ] && [ "$(ls -A docs/decisions)" = 0000-template.md ] && [ -z "$(git ls-files docs/decisions)" ]; then
+  to="$base/$project/Decisions${area:+/$area}"; mkdir -p "$to"
+  if [ -e "$to/0000-template.md" ]; then cmp -s docs/decisions/0000-template.md "$to/0000-template.md" && rm docs/decisions/0000-template.md
+  else mv docs/decisions/0000-template.md "$to/"; fi
+  rmdir docs/decisions 2>/dev/null
+fi
+if [ -d docs/design ] && [ ! -L docs/design ] && [ ! -L docs ] && [ -z "$(git ls-files docs/design)" ] &&
+   [ -z "$(cd docs/design && find . ! -type d | while IFS= read -r f; do cmp -s "$f" "$ROOT/.agents/templates/design/${f##*/}" || echo x; done)" ]; then
+  rm -rf docs/design
+fi
+res=$(.agents/bin/board link)
+printf '%s\n' "$res" | grep -v '^STATUS:\|^found ' 
+st=$(printf '%s\n' "$res" | sed -n 's/^STATUS: //p' | tail -n 1)
+
+access_json() { # {allow, ask, write} for the three folders
+  jq -nc --arg p "$base/$project" --arg l "$vault/AI/Log" --arg m "$vault/AI/Memory" '[$p, $l, $m] as $d |
+    {allow: [$d[] | "Edit(/\(.)/**/*.md)"], write: $d,
+     ask: [$d[] as $x | (("AGENTS.md","CLAUDE.md","CLAUDE.local.md","GEMINI.md","REVIEW.md","SKILL.md") | "Edit(/\($x)/**/\(.))"),
+                        (("skills","agents","rules","commands",".claude",".agents",".codex",".gemini") | "Edit(/\($x)/**/\(.)/**)")]}'
+}
+give_access() {
+  case "$base/$project" in *[]*?{}!\\[]*|*'('*|*')'*) echo "kept    write access: the path has characters that mean something in a rule; add it by hand"; return 1 ;; esac
+  { [ -L "$SETTINGS" ] || [ -L .claude ]; } && { echo "kept    write access: $SETTINGS is reached through a link"; return 1; }
+  if [ -f "$SETTINGS" ]; then src=$(cat "$SETTINGS"); else src='{}'; fi
+  mkdir -p .claude "$vault/AI/Log" "$vault/AI/Memory" && t=$(mktemp "$SETTINGS.XXXXXX") || return 1
+  if printf '%s' "$src" | jq --argjson a "$(access_json)" 'def plus($n): (. // []) as $h | $h + ($n - $h);
+      .permissions.allow |= plus($a.allow) | .permissions.ask |= plus($a.ask) | .sandbox.filesystem.allowWrite |= plus($a.write)' > "$t" 2>/dev/null && [ -s "$t" ]; then
+    chmod 644 "$t"; mv "$t" "$SETTINGS"
+    git check-ignore -q "$SETTINGS" 2>/dev/null || echo "note    $SETTINGS is personal: do not commit it"
+    .agents/setup --allow-notes-edits >/dev/null 2>&1 # the same rules for the links into the vault
+    echo "access  Claude may write in $base/$project, AI/Log and AI/Memory, from its next session"
+  else rm -f "$t"; echo "kept    write access: $SETTINGS is not the JSON expected; nothing written"; return 1; fi
+}
+if [ $access = yes ] && [ $wants_access = yes ]; then give_access || st="FAILED access"
+elif [ $wants_access = yes ]; then echo "note    Claude asks before each edit in the vault. To allow this project's folder, AI/Log and AI/Memory: .agents/bin/connect --board=obsidian --access"; fi
+case "$st" in OK*) out OK obsidian ;; *) out "${st:-FAILED board link}" ;; esac
