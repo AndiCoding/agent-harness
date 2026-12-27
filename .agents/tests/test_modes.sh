@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # harness-install --mode: committed / ignore / standard, and migrating between them.
 . "$(dirname "$0")/lib.sh"
-[ -f "$SRC/CLAUDE.md" ] || { echo "skip: run from the template repo"; exit 0; }
+[ -f "$SRC/CLAUDE.md" ] && [ -f "$SRC/.claude/settings.json" ] || { echo "skip: run from the template repo"; exit 0; }
 I="$SRC/.agents/bin/harness-install"
 new() { rm -rf "$T/$1"; git init -q "$T/$1"; git -C "$T/$1" config user.email t@example.com; git -C "$T/$1" config user.name t; }
 st() { "$I" "$@" | tail -n1 | cut -d' ' -f2; }

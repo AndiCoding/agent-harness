@@ -66,5 +66,12 @@ rm -f src/c.txt NOTES.md; git switch -q main 2>/dev/null
 v=$(cat .agents/VERSION)
 check "tag matches" "STATUS: OK" "$(RELEASE_TAG=v$v .agents/bin/lint | tail -n1)"
 contains "tag mismatch" "tag v9.9.9 != .agents/VERSION" "$(RELEASE_TAG=v9.9.9 .agents/bin/lint)"
+# An npm project's .gitignore gets the harness lines, except in ignore mode, which leaves that file alone.
+if [ ! -f package.json ]; then
+  echo '{"name":"x"}' > package.json; echo node_modules > .gitignore
+  contains "npm project without the harness lines" ".gitignore differs" "$(.agents/bin/lint)"
+  echo ignore > .agents/MODE; check "hidden npm project keeps its own .gitignore" "STATUS: OK" "$(.agents/bin/lint | tail -n1)"
+  rm package.json .gitignore .agents/MODE
+fi
 if [ -f package.json ]; then jq '.version = "9.9.9"' package.json > x && mv x package.json; contains "package.json mismatch" "package.json version != .agents/VERSION" "$(.agents/bin/lint)"; fi
 done_

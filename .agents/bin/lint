@@ -41,7 +41,8 @@ if [ -f package.json ] && [ "$(jq -r .name package.json 2>/dev/null)" = "agent-h
 fi
 # A release tag must equal the version (CI sets RELEASE_TAG on tag pushes).
 [ -z "${RELEASE_TAG:-}" ] || [ "${RELEASE_TAG#v}" = "$(cat .agents/VERSION)" ] || p "tag $RELEASE_TAG != .agents/VERSION $(cat .agents/VERSION)"
-cmp -s .gitignore .agents/gitignore 2>/dev/null || [ ! -f package.json ] || p ".gitignore differs from .agents/gitignore (the installer appends the latter)"
+# Ignore mode hides the harness in .git/info/exclude and leaves the project's own .gitignore alone.
+cmp -s .gitignore .agents/gitignore 2>/dev/null || [ ! -f package.json ] || [ "$(cat .agents/MODE 2>/dev/null)" = ignore ] || p ".gitignore differs from .agents/gitignore (the installer appends the latter)"
 for f in .claude/settings.json .codex/hooks.json; do
   [ -f "$f" ] || continue
   for h in $(jq -r '.hooks[][]?.hooks[]?.command' "$f" 2>/dev/null | sed -n 's#.*\(\.agents/hooks/[a-z-]*\.sh\).*#\1#p' | sort -u); do

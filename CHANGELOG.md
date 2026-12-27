@@ -23,6 +23,8 @@
 ### Fixed
 - **A message from another Claude session is not a new task.** `new-task-check` read such a message as the user's own words, so a status update that named an issue asked for a handoff. Your own words beside it still count.
 - **More kinds of pictures are left out of the tool-output limit.** 0.8.2 stopped counting pictures from Read and most MCP tools. Pictures in notebooks, pictures printed by a shell command, PDFs and MCP file blobs still counted as text.
+- **`lint` accepts a hidden install in an npm project.** It asked for the harness lines in the project's `.gitignore`, which ignore mode leaves alone on purpose.
+- **`selftest` passes in hidden installs and public repositories, and in a checkout with worktrees inside it.** Seven tests took the project's own mode, settings or worktrees for the harness's.
 
 ## 0.8.2
 
