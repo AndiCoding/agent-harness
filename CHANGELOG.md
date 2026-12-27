@@ -11,6 +11,7 @@
 
 ### Fixed
 - **A message from another Claude session is not a new task.** `new-task-check` read such a message as the user's own words, so a status update that named an issue asked for a handoff. Your own words beside it still count.
+- **More kinds of pictures are left out of the tool-output limit.** 0.8.2 stopped counting pictures from Read and most MCP tools. Pictures in notebooks, pictures printed by a shell command, PDFs and MCP file blobs still counted as text.
 
 ## 0.8.2
 

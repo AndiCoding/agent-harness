@@ -27,6 +27,11 @@ pic() { # session response-jq-filter   ($b is 50 KB of base64)
 check "image source.data" "" "$(pic i1 '[{type:"image",source:{type:"base64",media_type:"image/png",data:$b}}]')"
 check "image data"        "" "$(pic i2 '{content:[{type:"image",data:$b,mimeType:"image/png"}]}')"
 check "image file.base64" "" "$(pic i3 '{type:"image",file:{base64:$b,type:"image/png"}}')"
+check "shell picture"     "" "$(pic i6 '{stdout:("data:image/png;base64,"+$b),stderr:"",isImage:true}')"
+check "notebook picture"  "" "$(pic i7 '{type:"notebook",file:{cells:[{outputs:[{output_type:"display_data",image:{image_data:$b,media_type:"image/png"}}]}]}}')"
+check "PDF file"          "" "$(pic i8 '{type:"pdf",file:{filePath:"a.pdf",base64:$b}}')"
+check "MCP resource blob" "" "$(pic i9 '{content:[{type:"resource",resource:{uri:"a.png",mimeType:"image/png",blob:$b}}]}')"
+contains "shell text"     "KB of tool output" "$(pic i10 '{stdout:$b,stderr:"",isImage:false}')"
 contains "text beside picture" "last result 48 KB" "$(pic i4 '[{type:"image",data:$b},{type:"text",text:$b}]')"
 contains "non-image data" "KB of tool output" "$(pic i5 '{type:"text",data:$b}')"
 jq ".nudgeKB = 0 | .nudgeResultKB = 0" .agents/harness.json > x && mv x .agents/harness.json
