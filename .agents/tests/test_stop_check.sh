@@ -46,6 +46,15 @@ cp .agents/bin/lint ../lint.ok
 slow() { printf '#!/usr/bin/env bash\necho "test_login failed in %s"\necho "STATUS: FAILED login"\n' "$1" > .agents/bin/lint; }
 slow 1.24s; s >/dev/null; slow '980 ms'
 contains "a new run time is the same failure" "different approach" "$(again | jq -r .reason)"
+for pair in '0.123 (0.130) seconds|1.5 (2) seconds' '(0.123 seconds)|(12 seconds)' '12:00:01.123|2026-12-27 9:14:55,9' '1m 2s|58s' '1 min 3 sec|2 mins 1 secs' '1h 2m 3s|4m'; do
+  slow "${pair%|*}"; s >/dev/null; slow "${pair#*|}"
+  contains "same failure: $pair" "different approach" "$(again | jq -r .reason)"
+done
+printf '#!/usr/bin/env bash\nprintf "  812:error x\\nSTATUS: FAILED x\\n"\n' > .agents/bin/lint; s >/dev/null
+printf '#!/usr/bin/env bash\nprintf "  815:error x\\nSTATUS: FAILED x\\n"\n' > .agents/bin/lint
+contains "another line in the log is the same failure" "different approach" "$(again | jq -r .reason)"
+slow 'a.kt:12:5'; s >/dev/null; slow 'a.kt:40:5'
+check "another place in the code is not a repeat" "0" "$(again | grep -c 'different approach')"
 slow '3 of 9 tests'; s >/dev/null; slow '2 of 9 tests'
 check "fewer failing tests is progress" "0" "$(again | grep -c 'different approach')"
 cp ../lint.ok .agents/bin/lint

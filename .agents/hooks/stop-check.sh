@@ -57,7 +57,12 @@ n=; same=; last=; [ -f "$tries" ] && read -r n same last < "$tries" 2>/dev/null
 case "$n" in ''|*[!0-9]*) n=0 ;; esac; case "$same" in ''|*[!0-9]*) same=0 ;; esac
 [ "$n" -lt "$max" ] || give_up "after $max tries"
 # The same output again, run times aside, means the last fix changed nothing: one try with a different approach, then stop.
-now=$(printf '%s\n' "$out" | sed -E -e 's/[0-9]+(\.[0-9]+)? ?(ms|s|secs?|seconds?)([^A-Za-z]|$)/T\3/g' -e 's/[0-9]{2}:[0-9]{2}:[0-9]{2}/T/g' | cksum | cut -d' ' -f1)
+# Taken out: the log line number check puts first, dates and clock times, "0.1 (0.2) seconds", and durations such as "1m 2s" or "980 ms".
+now=$(printf '%s\n' "$out" | sed -E -e 's/^  [0-9]+:/  /' \
+  -e 's/[0-9]{4}-[0-9]{2}-[0-9]{2}[ T]//g' -e 's/[0-9]{1,2}:[0-9]{2}:[0-9]{2}([.,][0-9]+)?/<t>/g' \
+  -e 's/[0-9]+(\.[0-9]+)? \([0-9]+(\.[0-9]+)?\) (s|seconds?)([^A-Za-z]|$)/<t>\4/g' \
+  -e 's/[0-9]+(\.[0-9]+)? ?(ms|s|secs?|seconds?|m|mins?|minutes?|h|hours?)([^A-Za-z]|$)/<t>\3/g' \
+  -e 's/<t>( <t>)+/<t>/g' | cksum | cut -d' ' -f1)
 if [ "$now" = "$last" ]; then same=$((same + 1)); else same=0; fi
 [ "$same" -lt 2 ] || give_up "the same way after $((n + 1)) attempts, also after a different approach"
 if [ "$same" -eq 1 ]; then
