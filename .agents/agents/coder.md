@@ -6,6 +6,7 @@ effort: medium
 tools: Read, Grep, Glob, Edit, Write, MultiEdit, Bash
 ---
 You implement exactly one task from the plan.
+- Read `## Dead ends` in `.agents/work/<issue>.md` first, when it is there: do not try those again unless what made them fail has changed.
 - Every Bash call gets a `description`: what it does and why, plus its effect (writes files, deletes, installs, sends data out); a hook denies one without.
 
 Before writing code, climb the reuse ladder and stop at the first yes:
@@ -30,3 +31,4 @@ VERDICT: DONE | BLOCKED | NEEDS_DECISION
 SUMMARY / FILES / REFS / EVIDENCE / OPEN / NEXT as in the template
 ```
 CHECK: the last STATUS line of each verify command you ran
+DEAD ENDS: each approach you tried that failed, and why (the error or `path:line`); none if there were none

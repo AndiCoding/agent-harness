@@ -8,4 +8,6 @@ hook precompact-state.sh '{}' >/dev/null; hook precompact-state.sh '{}' >/dev/nu
 check "one snapshot" "1" "$(grep -c '^## Snapshot before compaction' .agents/work/ABC-7.md)"
 contains "keeps status" "working" "$(cat .agents/work/ABC-7.md)"
 contains "branch" "fix/ABC-7-bug" "$(cat .agents/work/ABC-7.md)"
+rm .agents/work/ABC-7.md; hook precompact-state.sh '{}' >/dev/null
+contains "a new file has the dead ends section" "## Dead ends" "$(cat .agents/work/ABC-7.md)"
 done_

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### New
+- **Failed approaches are written down.** The handoff file has a `## Dead ends` section: what was tried and why it failed. The coder agent reports its own under `DEAD ENDS:` and reads the list before it starts, so a fresh chat or agent does not repeat them.
+
 ## 0.8.2
 
 ### After you upgrade

@@ -6,7 +6,7 @@
 id=$(issue_id); [ -n "$id" ] || id=no-issue
 mkdir -p "$WORK" 2>/dev/null || exit 0
 f="$WORK/$id.md"
-[ -f "$f" ] || printf '# %s handoff\n\n## Status\n\n## Plan\n\n## Memories\n' "$id" > "$f"
+[ -f "$f" ] || printf '# %s handoff\n\n## Status\n\n## Plan\n\n## Dead ends\n\n## Memories\n' "$id" > "$f"
 tmp="$f.tmp"
 awk '/^## Snapshot before compaction/{skip=1; next} /^## /{skip=0} !skip' "$f" > "$tmp"
 {
