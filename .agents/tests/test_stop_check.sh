@@ -70,10 +70,15 @@ rm -f .agents/work/.stop-check-ok
 check "unattended: commit stage blocks" "block" "$(HARNESS_MODE=unattended s | jq -r .decision)"
 # A long error list is cut at 15 lines: fewer errors behind the cut is progress too.
 cp .agents/harness.json ../harness.ok
-errors() { jq --arg c "for i in \$(seq 1 $1); do echo error \$i; done; exit 1" 'del(.checks.failing) | .checks.many = {stage:"commit",os:"any",cmd:$c}' ../harness.ok > .agents/harness.json; }
+errors() { jq --arg c "for i in \$(seq 1 $1); do echo error \$i; done; exit 1" '.checks = {many:{stage:"commit",os:"any",cmd:$c}}' ../harness.ok > .agents/harness.json; }
 errors 25; HARNESS_MODE=unattended s >/dev/null; errors 22
 check "25 to 22 errors is progress" "0" "$(HARNESS_MODE=unattended again | grep -c 'different approach')"
 contains "22 errors again is a repeat" "different approach" "$(HARNESS_MODE=unattended again | jq -r .reason)"
+# npm names a new log file after the time on every failure: still the same failure.
+rm -f .agents/work/.stop-check-tries
+jq '.checks = {npm:{stage:"commit",os:"any",cmd:"echo x >> ../runs; echo \"npm error log: 2026-12-27T14_34_48_53$(wc -l < ../runs | tr -d \" \")Z-debug-0.log\"; exit 1"}}' ../harness.ok > .agents/harness.json
+HARNESS_MODE=unattended s >/dev/null
+contains "npm's log name does not hide a repeat" "different approach" "$(HARNESS_MODE=unattended again | jq -r .reason)"
 cp ../harness.ok .agents/harness.json
 # A check that could not run (no STATUS line) is said out loud, counted like a failure and never remembered as passed.
 rm -f .agents/work/.stop-check-ok .agents/work/.stop-check-tries
