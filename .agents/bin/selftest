@@ -23,7 +23,10 @@ while IFS= read -r -d '' t; do
   else echo "FAIL $name"; sed 's/^/     /' "$RES/$n.out"; fail=$((fail + 1)); failed="$failed $name"; fi
 done < "$RES/list"
 max=$(jq -r '.workMaxFiles // 6' "$ROOT/.agents/harness.json" 2>/dev/null)
-if [ -d "$ROOT/.agents/work" ]; then
+if [ -d "$ROOT/.agents/handoffs" ]; then
+  c=$(find "$ROOT/.agents/handoffs/" -maxdepth 1 -type f -name '*.md' | wc -l | tr -d ' ')
+  [ "$c" -gt "${max:-6}" ] && echo "warn .agents/handoffs holds $c handoff files (max ${max:-6}): close the finished tasks (handoff skill)"
+elif [ -d "$ROOT/.agents/work" ]; then
   c=$(find "$ROOT/.agents/work" -maxdepth 1 -type f -name '*.md' ! -name board.md | wc -l | tr -d ' ')
   [ "$c" -gt "${max:-6}" ] && echo "warn .agents/work holds $c handoff files (max ${max:-6}): run .agents/bin/work-gc"
 fi

@@ -64,4 +64,11 @@ check "id from the branch" "plan file .agents/work/scratch/ABC-99/plan.md" "$(pl
 echo ABC-4 > .agents/work/current
 check "current wins over the branch" "plan file .agents/work/scratch/ABC-4/plan.md" "$(planfor)"
 check "argument wins" "plan file .agents/work/scratch/ABC-7/plan.md" "$(planfor ABC-7)"
+# the handoff is read from .agents/handoffs when that is there; a dangling link fails instead of falling back
+mkdir "$T/vault"; ln -s "$T/vault" .agents/handoffs
+contains "no handoff in handoffs" "FAIL handoff file .agents/handoffs/ABC-4.md exists" "$(.agents/bin/gate-check 3)"
+cp .agents/work/ABC-4.md "$T/vault/"
+contains "handoff in handoffs" "PASS handoff file .agents/handoffs/ABC-4.md exists" "$(.agents/bin/gate-check 3)"
+rm .agents/handoffs; ln -s "$T/gone" .agents/handoffs
+contains "dangling handoffs fails" "FAIL handoff file .agents/handoffs/ABC-4.md exists" "$(.agents/bin/gate-check 3)"
 done_

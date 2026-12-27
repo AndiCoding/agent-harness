@@ -48,7 +48,7 @@ Pick the lane by size and say which one you take.
 
 ## Board and task state
 - The board (issue tracker) is the long-term record. Only the `board-scout` agent talks to it (skill `board`); nothing is written without the user's yes.
-- `.agents/work/` is gitignored and short-lived: one handoff file per task, loaded at session start (skill `handoff`).
+- `.agents/work/` is gitignored and short-lived: one handoff file per task, loaded at session start (skill `handoff`). Where `.agents/handoffs` exists (optional, often a link to synced notes), handoffs are there instead.
 
 ## Harness map
 Config: `.agents/harness.json` · MCP catalog: `.agents/mcp.json` · Skills: `.agents/skills/` · Agents: `.agents/agents/` · Hooks: `.agents/hooks/`, `.agents/githooks/` · Templates: `.agents/templates/` · Designs: `docs/design/` · Diagrams: `docs/architecture/` · Board: `.agents/board.md`

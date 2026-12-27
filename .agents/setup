@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# usage: .agents/setup [--quick] [--direnv] [--force-hooks] | --links [dir] | --allow-notes-edits   (--quick: skip the selftest; used by harness-install and the session-context hook. --links: only give a worktree the main checkout's linked work and docs folders. --allow-notes-edits: write the permission rules for Markdown edits in linked folders; nothing else does)
+# usage: .agents/setup [--quick] [--direnv] [--force-hooks] | --links [dir] | --allow-notes-edits   (--quick: skip the selftest; used by harness-install and the session-context hook. --links: only give a worktree the main checkout's linked work, handoffs and docs folders. --allow-notes-edits: write the permission rules for Markdown edits in linked folders; nothing else does)
 # output: one line per step (ok/fixed/kept/missing), then STATUS: OK | HOOKS_PATH_TAKEN <path> | SKILLS_DIR_TAKEN | NOT_A_REPO; with --allow-notes-edits OK | OK_NOTHING | CLIENT_NOT_SELECTED | NO_JQ | SETTINGS_IS_LINK | BAD_SETTINGS | WRITE_FAILED. Idempotent; never replaces another tool's git hooks or a real .claude folder.
 # verify: .agents/tests/test_setup.sh
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -9,7 +9,7 @@ git rev-parse --git-dir >/dev/null 2>&1 || { echo "STATUS: NOT_A_REPO (git init 
 has() { case " $ARGS " in *" $1 "*) return 0 ;; esac; return 1; }
 ARGS="$*"; status=OK; detail=""
 
-# Worktrees: the main checkout's untracked links (.agents/work, docs, docs/*: shared notes folders) exist there only.
+# Worktrees: the main checkout's untracked links (.agents/work, .agents/handoffs, docs, docs/*: shared notes folders) exist there only.
 # generated <dir> <rel> -> 0 when the real folder holds nothing but what setup and the hooks write.
 generated() {
   [ -z "$(git -C "$1" ls-files -- "$2" 2>/dev/null | head -n 1)" ] || return 1
@@ -66,8 +66,11 @@ links() { # dir
   main=$(git -C "$1" worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')
   main=$(cd "$main" 2>/dev/null && pwd -P) || return 0
   d=$(cd "$1" && pwd -P)
-  if [ "$main" = "$d" ]; then shared_link "$d" .agents/work && ignore_link "$d" .agents/work; return 0; fi
+  if [ "$main" = "$d" ]; then
+    for l in .agents/work .agents/handoffs; do shared_link "$d" "$l" && ignore_link "$d" "$l"; done; return 0
+  fi
   link_one "$main" "$d" .agents/work
+  link_one "$main" "$d" .agents/handoffs
   if [ -L "$main/docs" ]; then link_one "$main" "$d" docs
   else for p in "$main"/docs/* "$main"/docs/.[!.]*; do link_one "$main" "$d" "docs/${p##*/}"; done; fi
 }
@@ -91,10 +94,10 @@ note_rules() {
   ALLOW=""; ASK=""; REFUSED=""
   root=$(pwd -P); home=$(cd "$HOME" 2>/dev/null && pwd -P) || home=$HOME
   main=$(git worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p'); main=$(cd "$main" 2>/dev/null && pwd -P) || main=$root
-  if [ -L docs ]; then set -- .agents/work docs; else set -- .agents/work docs/* docs/.[!.]*; fi
+  if [ -L docs ]; then set -- .agents/work .agents/handoffs docs; else set -- .agents/work .agents/handoffs docs/* docs/.[!.]*; fi
   for rel in "$@"; do
     [ -L "$rel" ] || continue
-    why=""; real=""
+    why=""; real=""; own=${rel#.agents/work}; own=${own#.agents/handoffs} # these two are notes folders, whatever lies in .agents/
     if [ ! -e "$rel" ]; then why="the link is dangling"
     elif [ ! -d "$rel" ]; then continue
     else
@@ -104,7 +107,7 @@ note_rules() {
       if [ ! "$real" -ef "$rel" ] || ! plain_path "$rel" || ! plain_path "$real"; then why="its path has characters that mean something in a rule"
       elif under "$home" "$real"; then why="it is too wide (/, your home folder or above it)"
       elif under "$root" "$real" || under "$main" "$real"; then why="it contains the project"
-      elif steering "/${rel#.agents/work}/"; then why="it lies in a folder whose files steer agents"
+      elif steering "/$own/"; then why="it lies in a folder whose files steer agents"
       elif [ -n "$in" ]; then
         p="${real#"$in"}/"; steering "${p%/.agents/work/}/" && why="it points at a folder whose files steer agents" || continue
       else
@@ -187,6 +190,7 @@ fi
 
 if [ -L .agents/work ] && [ ! -e .agents/work ]; then echo "missing .agents/work: it links to $(readlink .agents/work), which is not there; nothing is created in its place"
 else mkdir -p .agents/work/logs .agents/work/scratch && echo "ok      .agents/work/ (gitignored)"; fi
+[ -L .agents/handoffs ] && [ ! -e .agents/handoffs ] && echo "missing .agents/handoffs: it links to $(readlink .agents/handoffs), which is not there; handoffs cannot be loaded or saved until it is"
 mode=$(cat .agents/MODE 2>/dev/null); mode=${mode:-committed}
 MARK=.harness-copy   # marks a .claude/<dir> that is a copy made by setup (standard mode)
 clients=$(cat .agents/CLIENTS 2>/dev/null); clients=${clients:-antigravity,claude,codex,gemini}

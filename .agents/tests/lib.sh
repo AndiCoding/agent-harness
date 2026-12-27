@@ -8,7 +8,7 @@ trap 'rm -rf "$T"' EXIT
 mkrepo() {
   mkdir -p "$T/repo" && cd "$T/repo" || exit 1
   cp -R "$SRC/.agents" "$SRC/AGENTS.md" . 2>/dev/null
-  rm -rf .agents/work; mkdir -p .agents/work
+  rm -rf .agents/work .agents/handoffs; mkdir -p .agents/work # a copied link would lead the tests to the real notes
   find .agents -name '*.new' -exec rm -f {} + # an unfinished upgrade in the project must not change the results
   # Tests start attended, where every flagged command asks; the unattended default has its own cases.
   jq '.policy.mode = "attended"' .agents/harness.json > .agents/harness.json.t && mv .agents/harness.json.t .agents/harness.json

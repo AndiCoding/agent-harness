@@ -1,6 +1,6 @@
 ---
 name: handoff
-description: Save the current task's status, plan and memories to .agents/work/<issue>.md, ask what to take into the next chat, then say it is safe to /clear. Invoke it yourself when the user says they want to clear, reset, start fresh, wrap up or continue in a new chat, and when starting a new task, after a gate passes, before stopping, or when context passes ~150K tokens. Also closes a task after its PR merges.
+description: Save the current task's status, plan and memories to .agents/handoffs/<issue>.md, ask what to take into the next chat, then say it is safe to /clear. Invoke it yourself when the user says they want to clear, reset, start fresh, wrap up or continue in a new chat, and when starting a new task, after a gate passes, before stopping, or when context passes ~150K tokens. Also closes a task after its PR merges.
 ---
 # Handoff
 
@@ -9,7 +9,7 @@ The handoff file is the only thing a fresh session needs to resume. Keep it at m
 ## Write
 Order: save first, ask second, so nothing is lost if the user clears early.
 1. Find the issue id: `.agents/work/current`, else branch `<type>/<ISSUE>-slug`, else ask. In a linked worktree whose `.agents/work` is a link (`current` is shared then) the branch goes first.
-2. Overwrite `.agents/work/<issue>.md` from `.agents/templates/handoff.md` (same headings, same order). Fill in the `branch:` line with the task's branch (`git branch --show-current`): `work-gc` only removes a handoff whose recorded branch is gone.
+2. Overwrite `.agents/handoffs/<issue>.md` from `.agents/templates/handoff.md` (same headings, same order). Only where `.agents/handoffs` does not exist at all, use `.agents/work/<issue>.md`. A link that leads nowhere: tell the user, make no folder in its place and do not save elsewhere. Fill in the `branch:` line with the task's branch (`git branch --show-current`): `work-gc` only removes a handoff whose recorded branch is gone.
 2b. Under `## Dead ends`, one line per approach that was tried and failed: what, and why it failed (the error or `file:line`). Take them from this chat, the coder reports (`DEAD ENDS:`) and the old file: overwriting must not drop one that still applies. Remove a line only when it no longer applies. Leave the section out when there are none.
 3. Move conclusions out of `.agents/work/scratch/<issue>/` into this file or the plan. Delete scratch files that only held findings.
 4. Run `.agents/bin/repeats` and list `.agents/bin/playground/`. On CANDIDATES or drafts, add one line under Memories: "script candidate: <kind>", and offer it in the picker (step 7).
@@ -22,4 +22,4 @@ Order: save first, ask second, so nothing is lost if the user clears early.
 
 ## Close (after the PR merges)
 1. Draft a closing board comment: decisions, gotchas, follow-ups. Show it; post via the board skill only after a yes.
-2. Then delete this task's `.agents/work/<issue>.md` and `.agents/work/scratch/<issue>/`. For other leftovers run `.agents/bin/work-gc` (dry run), read the list, and only then `--apply` (it always asks; deleted files cannot be brought back). Where `.agents/work` is a link to a shared folder, do not run it and delete only this task's own files.
+2. Then delete this task's `.agents/handoffs/<issue>.md` and `.agents/work/scratch/<issue>/`. Where `.agents/handoffs` is a link to shared notes, ask the user before deleting anything there: it is not in Git and syncs to other devices. For other leftovers run `.agents/bin/work-gc` (dry run), read the list, and only then `--apply` (it always asks; deleted files cannot be brought back). Where `.agents/work` is a link to a shared folder, do not run it and delete only this task's own files.

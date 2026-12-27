@@ -77,6 +77,13 @@ check "linked docs" "[\"Edit(/$P/d/**/*.md)\",\"Edit(/docs/**/*.md)\"]" "$(jq -c
 # a link that stays inside the project needs no rule
 rm docs $f; mkdir -p docs real; ln -s ../real docs/in
 check "inside the project" "STATUS: OK_NOTHING" "$(last | cut -d" " -f1,2)"
+# .agents/handoffs is a notes folder too; a dangling one gets a reason
+rm docs/in; ln -s "$T/notes" .agents/handoffs; run >/dev/null
+check "linked handoffs" "[\"Edit(/$P/notes/**/*.md)\",\"Edit(/.agents/handoffs/**/*.md)\"]" "$(jq -c .permissions.allow $f)"
+contains "linked handoffs: steering files ask" "Edit(/.agents/handoffs/**/SKILL.md)" "$(jq -c .permissions.ask $f)"
+rm .agents/handoffs; ln -s "$T/none" .agents/handoffs
+contains "dangling handoffs" "no rule for .agents/handoffs: the link is dangling" "$(run)"
+rm .agents/handoffs
 
 # only the owner switches it on: the command policy asks in every mode
 ask() { decision "$(hook command-policy.sh "$(bashcall "$1")")"; }

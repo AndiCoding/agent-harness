@@ -6,7 +6,7 @@ n=0; pids="" # each variant has its own folder, so they run side by side
 for drop in ".codex" ".claude CLAUDE.md .gemini" ".codex .gemini" "OWN_FILES"; do
   ( FAILS=0; P="$T/p$(printf '%s' "$drop" | tr -c 'a-z' _)"; mkdir -p "$P"
   for f in .agents AGENTS.md CLAUDE.md .claude .gemini .codex .github docs; do [ -e "$SRC/$f" ] && cp -R "$SRC/$f" "$P/" 2>/dev/null; done
-  rm -rf "$P/.agents/work"
+  rm -rf "$P/.agents/work" "$P/.agents/handoffs"
   # what a real project has: a pending .new from an earlier upgrade, a branch ruleset, a workflow and a decision of its own, and a board
   tests="agents_select harness_install"
   if [ "$drop" = OWN_FILES ]; then

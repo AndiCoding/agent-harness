@@ -141,7 +141,7 @@ Source: [Rethinking Claude Code best practices](https://claude.dev/blog/rethinki
   <img alt="Vibe Coding vs. AI Engineer Framework — Memory and Context Across Sessions" src="docs/assets/memory-handoff-light.svg" width="100%" />
 </picture>
 
-Tell the agent: **"I want to clear this chat and continue after."** It saves the status, next steps and notes to `.agents/work/<issue>.md`, then asks what to take along:
+Tell the agent: **"I want to clear this chat and continue after."** It saves the status, next steps and notes to `.agents/work/<issue>.md` (or `.agents/handoffs/`, if you made that folder or link), then asks what to take along:
 
 ```
 What should the next chat start with?
