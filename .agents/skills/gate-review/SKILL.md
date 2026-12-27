@@ -13,14 +13,33 @@ The lock: in the full lane a hook refuses code edits until the user has approved
 | 0 Intake | `docs/design/<ISSUE>/brief.md` (`intake-qa` skill) | `gate-check 0` OK + user types `approve brief` |
 | 1 Options | 2–3 options, trade-offs, pick | user picks or marks "open, explore visually" |
 | 2 Cheap artifact | UI: `design` skill (brief + mockup, ui-critic review); else interface stubs under `## Shape` in the brief | `gate-check 2` OK + user types `approve design` |
-| 3 Plan | `.agents/work/scratch/<ISSUE>/plan.md` from `.agents/templates/plan.md`: small tasks, each with files at `path:line`, the change as a snippet, test steps, verify command, agent; the handoff lists the steps | `gate-check 3` OK + user types `approve plan` (scope and order) |
-| 4 Build | code in a worktree (`.agents/bin/git-task start <branch>`), handoff updated per task | all tasks done, `gate-check 4` OK |
+| 3 Plan | `docs/design/<ISSUE>/plan.md` from `.agents/templates/plan.md` (see "Milestones" below): small tasks, each with files at `path:line`, the change as a snippet, test steps, verify command, agent; the handoff lists the steps | `gate-check 3` OK + user types `approve plan` (scope and order) |
+| 4 Build | one milestone at a time (see "Build a milestone" below): code in a worktree (`.agents/bin/git-task start <branch>`), handoff updated per task | all tasks done, `gate-check 4` OK |
 | 5 Verify | evidence: command output, screenshots; code review of the diff (`/code-review` in Claude Code, else `grader` on `git diff main...`) saved to `.agents/work/scratch/<ISSUE>/code-review.md`; the reviewer follows `REVIEW.md` (what blocks, evidence per finding, two rounds at most) | grader (and ui-critic for UI) find nothing blocking + user OKs the review findings |
 | 6 Ship | PR (Conventional Commit title), board update proposal (obsidian: `board review`) | merged; each correction turned into a test or check |
 
 `<ISSUE>` and `<issue>` mean the issue or task id (obsidian ids can be a slug).
 
-Steps:
+## Milestones (gate 3)
+- A milestone is something the user can try, thin but whole: "see the list" before "search the list", never "the database layer". Its `Try:` line says how. Put the riskiest or least certain one first.
+- Each milestone becomes one pull request. A plan that fits one pull request has one milestone.
+- A task is one commit that one agent can finish and check alone. It lists every file it changes, tests too, and `after:` the tasks it needs (`none` when it needs none).
+- Split so that tasks can run side by side: first the shared piece (the type, the interface, the empty screen), then tasks that each own their files, last a task that joins them. Do not invent a dependency, and do not hide one: `.agents/bin/plan check` (part of `gate-check 3`) fails when two tasks that may run together change the same file.
+- **On the board.** With an Obsidian board the plan is in the vault already: nothing more to do. On Linear, GitHub or Jira, propose in one list an issue per milestone under the task's issue, and one per task under that; create them after one yes, and put each id in the plan's heading (`## M1. See the list (ABC-5)`), before you ask for `approve plan`.
+
+## Build a milestone (gate 4)
+1. `.agents/bin/git-task start <type>/<ISSUE>-m1-<slug>` from main, then `.agents/bin/lane full <ISSUE>` there. Work in that worktree. The approvals hold for every milestone of the plan.
+2. `.agents/bin/plan next` says what can start:
+   - `ONE <task>`: build it here, yourself or with one `coder`, then `.agents/bin/plan done <task>`, and commit.
+   - `PARALLEL <tasks>`: `.agents/bin/git-task split <tasks>` gives each task a branch and a worktree. Start one `coder` per task in a single message. The brief has the worktree's absolute path (every command and file is there), the task's text from the plan, the files it owns and the ones it may only read, and the verify command. Do not build in the milestone's worktree meanwhile.
+   - `WAIT <tasks>`: those are still being built.
+3. When a coder reports DONE: `.agents/bin/git-task join <task>`. It merges the branch, marks the task done and removes the worktree. Then `plan next` again.
+4. After the last join run the full checks once in the milestone's worktree: tasks that pass alone can still clash. Then gate 5, and the pull request for this milestone.
+5. The next milestone starts from main after the merge. What this one taught you goes into the plan first. Changed scope, milestones or tasks lock the code until the user approves the plan again.
+
+Parallel agents cost more tokens and only save waiting, so `plan next` keeps a milestone with fewer than 3 tasks with one agent (`plan.parallelFrom` and `plan.maxParallel` in `.agents/harness.json`).
+
+## Steps
 1. For gates 0 and 2–5 run `.agents/bin/gate-check <gate>` first; every FAIL line is fixed before asking (see the checks skill).
 2. Show the output and the evidence for the exit criterion. "Done" means proven: command output, not a claim.
 3. List the files the user should review before the OK, as paths: the gate's output file (brief, plan, handoff, review) and, from gate 4 on, the changed files (`git diff --stat main...`), most important first. Start the message with the layout in `.agents/templates/stop.md` (`NEEDS YOU:` the OK for this gate, `REVIEW:` those paths, `RESULT:` one line), then ask for the OK. Do not start the next gate's expensive work before it.

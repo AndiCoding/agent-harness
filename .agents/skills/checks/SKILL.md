@@ -24,6 +24,14 @@ Every `.agents/bin` script ends with `STATUS: <CODE> [detail]`. Act on the code;
 | `gate-check <0\|2\|3\|4\|5>` (0 is run by the intake-qa skill, 2 by the design skill) | OK | ask the user for the gate OK (unattended: gates 4 and 5 pass without asking, see the gate-review skill) |
 | | FAILED `<n>` | fix each FAIL line, rerun |
 | `gate-check artifacts` | OK / FAILED `<n>` | design files only: export each listed artifact to `docs/design/`, fix each broken link, rerun |
+| `plan` | OK | continue |
+| | PROBLEMS `<n>` | fix each line in the plan (`check` and `next` read the same plan) |
+| | ONE `<task>` | build that task here, then `plan done <task>` |
+| | PARALLEL `<tasks>` | `git-task split <tasks>`, one coder each (gate-review skill, "Build a milestone") |
+| | WAIT `<tasks>` | they are being built: join each one when its coder reports DONE |
+| | ALL_DONE | gate 5 for the last milestone |
+| | NO_PLAN `<path>` | write it there from `.agents/templates/plan.md` |
+| | NO_TASK `<task>` | no task has that number: read the plan |
 | `lane` | OK / OFF | continue |
 | | NO_LANE | choose: `lane fast "<why it is small>"`, or `lane full <task>` and the intake-qa skill |
 | | NEEDS_OK `<steps>` | finish the first step named (brief: intake-qa, design: design, plan: gate-review), show it, ask the user to type `approve <step>` |

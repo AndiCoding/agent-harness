@@ -10,6 +10,7 @@ Read only the last line, `STATUS: <CODE> [detail]`, then do the matching action.
 |---|---|
 | New task | `git-task start <type>/<ISSUE>-<slug>`, or `<type>/<slug>` with no id (always so for an obsidian task in a public repo) (worktree in `.claude/worktrees/`, set `worktreeDir` in harness.json; older `../<repo>-worktrees/` ones are still found; untracked `.agents/work`, `.agents/handoffs` and `docs` links of the main checkout that lead outside it are linked there too, or `.agents/setup --links <dir>` for one made by hand) |
 | Where am I | `git-task status` |
+| Build tasks side by side | in the milestone's worktree: `git-task split <task>...`, later `git-task join <task>` for each (gate-review skill, "Build a milestone") |
 | Catch up with main | `git-task sync` (rebase; aborts cleanly on conflict) |
 | Open PR | `git-task pr "<type>(scope): summary" [body-file]` (body from `.agents/templates/pr.md`) |
 | Merge | `git-task merge` (asks the user first: one-way door) |
@@ -27,11 +28,19 @@ Read only the last line, `STATUS: <CODE> [detail]`, then do the matching action.
 | DIVERGED | both moved | `git-task sync` |
 | NO_UPSTREAM | branch never pushed | `git-task pr` |
 | OK_UP_TO_DATE / OK_REBASED | on top of main | rerun `.agents/bin/check --stage commit` after OK_REBASED |
-| CONFLICT | files in detail; rebase aborted, tree unchanged | show the files to the user; resolve only with their OK |
+| CONFLICT | files in detail; rebase or join aborted, tree unchanged | from `sync`: show the files to the user; resolve only with their OK. From `join`: merge the milestone's branch into the task's worktree, resolve there, rerun `join` |
 | NO_REMOTE | no `origin` | ask the user for the remote; do not create one |
 | FETCH_FAILED | network or auth | tell the user; stop |
 | ON_MAIN | on the main branch | `git-task start` first |
 | BAD_TITLE | PR title not a Conventional Commit | fix the title, rerun |
+| OK_SPLIT | a branch and worktree per task (paths above) | one coder per worktree |
+| NOT_READY | the plan does not let that task start now | `.agents/bin/plan next` |
+| OK_JOINED | merged, marked done, worktree gone | `.agents/bin/plan next` |
+| NO_TASK_BRANCH | that task was not split off, or is joined already | `git-task list` |
+| NO_COMMITS | the coder committed nothing | look in its worktree; send it back |
+| TASK_DIRTY | uncommitted work in the task's worktree (files above) | the coder commits or removes it; rerun `join` |
+| OUTSIDE_TASK | the task changed files that are another task's (lines above) | take the change out, or give the file to this task in the plan if the other one is done; rerun `join` |
+| TASKS_OPEN | `pr` refused: tasks are still in their own branches | `git-task join` each |
 | LANE `<code>` | the branch has code but no lane, a full lane without every approval, or a fast lane that grew too big; nothing pushed | the `lane` rows in the checks skill |
 | VAULT_LEAK | public repo with an obsidian board: a vault path or note text in the branch name, PR title or body (lines above) | rewrite in your own words (or pick another branch name), rerun; never copy from notes |
 | PUSH_REJECTED | pre-push checks failed or remote ahead (lines above) | if checks: fix and rerun; if remote ahead: `git-task sync` |
