@@ -77,6 +77,8 @@ if [ -n "$base" ] && [ -n "$marks" ]; then
 '
   for line in $added; do
     for m in $marks; do
+      # A marker that starts with a letter is a word of its own: exit( is not xit(.
+      case "$m" in [A-Za-z]*) case "$line" in *[!A-Za-z0-9_]"$m"*) ;; *) continue ;; esac ;; esac
       case "$line" in *"$m"*) p "new test skip ($m) in ${line%%: *}: fix or file the test, or add 'skip-ok: <reason>' on that line"; break ;; esac
     done
   done
