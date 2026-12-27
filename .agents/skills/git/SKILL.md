@@ -37,7 +37,9 @@ Read only the last line, `STATUS: <CODE> [detail]`, then do the matching action.
 | NOT_READY | the plan does not let that task start now | `.agents/bin/plan next` |
 | OK_JOINED | merged, marked done, worktree gone | `.agents/bin/plan next` |
 | NO_TASK_BRANCH | that task was not split off, or is joined already | `git-task list` |
-| NO_COMMITS | the coder committed nothing | look in its worktree; send it back |
+| NO_COMMITS | the coder committed nothing | look in its worktree; send it back, or `git-task unsplit <task>` when the task needs no branch |
+| OK_UNSPLIT | the empty task branch is gone; the task is still open | `.agents/bin/plan next`, or `plan done <task>` if there was nothing to do |
+| HAS_COMMITS | `unsplit` refused: the branch holds work | `join` it; to throw it away, ask the user |
 | TASK_DIRTY | uncommitted work in the task's worktree (files above) | the coder commits or removes it; rerun `join` |
 | OUTSIDE_TASK | the task changed files that are another task's (lines above) | take the change out, or give the file to this task in the plan if the other one is done; rerun `join` |
 | TASKS_OPEN | `pr` refused: tasks are still in their own branches | `git-task join` each |

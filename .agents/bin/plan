@@ -26,21 +26,22 @@ running=$(git for-each-ref --format='%(refname)' refs/heads 2>/dev/null | B="ref
 res=$(CMD="$cmd" ARG="${arg#"$ROOT"/}" RUN="$running" MAXP="$(num .plan.maxParallel 3)" FROM="$(num .plan.parallelFrom 3)" awk '
   function trim(s) { gsub(/^[ \t]+|[ \t\r]+$/, "", s); return s }
   function bad(s) { print s; probs++ }
-  # The files of a task: what is in backticks, else words that end in a line number. The line number goes.
+  # The files of a task: what is in backticks and has a folder or a line number (`Item.name` in a remark has neither), else words that end in a line number. The line number goes.
   function add_files(s,   w, n, i, x) {
     if (s ~ /`/) { n = split(s, w, "`"); for (i = 2; i <= n; i += 2) add_file(w[i]) }
     else { n = split(s, w, /[ \t,;]+/); for (i = 1; i <= n; i++) if (w[i] ~ /:[0-9]+$/) add_file(w[i]) }
   }
-  function add_file(x) { sub(/:[0-9][0-9,-]*$/, "", x); sub(/^\.\//, "", x)
-    if (x !~ /[ \t]/ && x ~ /[.\/]/) { nf[nt]++; file[nt, nf[nt]] = x } }
+  function add_file(x,   ok) { ok = x ~ /\// || x ~ /:[0-9]/; sub(/:[0-9][0-9,-]*$/, "", x); sub(/^\.\//, "", x)
+    if (x !~ /[ \t]/ && ok) { nf[nt]++; file[nt, nf[nt]] = x } }
   function same(a, b) { return a == b || (a ~ /\/$/ && index(b, a) == 1) || (b ~ /\/$/ && index(a, b) == 1) }
   { sub(/\r$/, "") }
-  /^```/ || /^  ```/ { fence = !fence }
+  /^[ \t]*```/ { fence = !fence }
   fence { next }
   /^## M[0-9]+\./ { nm++; mname[nm] = trim(substr($0, 4)); field = ""; t = 0; next }
   /^###? [0-9]+\./ { nt++; t = nt; h = $0; sub(/^#+ /, "", h); title[nt] = trim(h); no[nt] = h + 0
     if (no[nt] in at) bad("task number " no[nt] " is used twice"); else at[no[nt]] = nt
     ms[nt] = nm + 0; if (nm) count[nm]++; field = ""; next }
+  /^#+ *([Mm]ilestone|M) *[0-9]/ { bad("heading \"" $0 "\" is not read as a milestone: write it as ## M1. <what the user can do>") }
   /^#/ { t = 0; field = ""; next }
   !t && nm && /^Try:/ { v = trim(substr($0, 5)); if (v != "" && v !~ /^</) try[nm] = 1; next }
   t && /^- [a-z]+:/ { field = $0; sub(/^- /, "", field); sub(/:.*/, "", field); v = $0; sub(/^- [a-z]+:/, "", v); v = trim(v)
@@ -79,12 +80,12 @@ res=$(CMD="$cmd" ARG="${arg#"$ROOT"/}" RUN="$running" MAXP="$(num .plan.maxParal
       if (!try[m]) bad("milestone " mname[m] " has no \"Try:\" line (what the user can do or see when it is done)")
     }
     c = ENVIRON["CMD"]
-    if (c == "check") { print (probs ? "=PROBLEMS " probs : "=OK " nt " tasks, " (nm ? nm : 1) " milestones"); exit }
-    if (c == "done") { i = ENVIRON["ARG"]; print (i ~ /^[0-9]+$/ && (i + 0) in at) ? "=OK" : "=NO_TASK " i; exit }
+    if (c == "check") { if (probs) print "=PROBLEMS " probs; else print "=OK " nt " tasks, " (nm ? nm : 1) " milestones"; exit }
+    if (c == "done") { i = ENVIRON["ARG"]; if (i ~ /^[0-9]+$/ && ((i + 0) in at)) print "=OK"; else print "=NO_TASK " i; exit }
     if (c == "owner") { for (i = 1; i <= nt; i++) for (a = 1; a <= nf[i]; a++) if (same(file[i, a], ENVIRON["ARG"])) { own = own " " no[i]; break }
       print "=OK" own; exit }
-    if (c == "left") { for (i = 1; i <= nt; i++) if (!fin[i]) { print (nm ? mname[ms[i]] " · " : "") title[i]; left++ }
-      print (left ? "=OK " left " left" : "=ALL_DONE"); exit }
+    if (c == "left") { for (i = 1; i <= nt; i++) if (!fin[i]) { x = title[i]; if (nm) x = mname[ms[i]] " · " x; print x; left++ }
+      if (left) print "=OK " left " left"; else print "=ALL_DONE"; exit }
     # next: only tasks of the first milestone that is not finished
     if (probs) { print "=PROBLEMS " probs; exit }
     n = split(ENVIRON["RUN"], w, " "); for (k = 1; k <= n; k++) if ((w[k] + 0) in at && !fin[at[w[k] + 0]]) run[at[w[k] + 0]] = 1
@@ -95,9 +96,9 @@ res=$(CMD="$cmd" ARG="${arg#"$ROOT"/}" RUN="$running" MAXP="$(num .plan.maxParal
     if (nm && !finished && !r && m > 1) print "milestone " mname[m - 1] " is finished: it gets its own pull request before this one starts"
     for (i = 1; i <= nt; i++) { if (ms[i] != m || fin[i] || i in run) continue
       ok = 1; for (j = 1; j <= nt; j++) if ((i, j) in dep && !fin[j]) ok = 0
-      if (ok) { ready++; if (ready + r <= ENVIRON["MAXP"]) { list = list " " no[i]; print "ready " title[i]; if (!first) first = no[i] } } }
+      if (ok) { ready++; if (ready + r <= ENVIRON["MAXP"] + 0) { list = list " " no[i]; print "ready " title[i]; if (!first) first = no[i] } } }
     if (list == "") { print "=WAIT" runs; exit }
-    if (r || (total >= ENVIRON["FROM"] && ready > 1 && list ~ / .* /)) print "=PARALLEL" list; else print "=ONE " first
+    if (r || (total >= ENVIRON["FROM"] + 0 && ready > 1 && list ~ / .* /)) print "=PARALLEL" list; else print "=ONE " first
   }' "$P")
 printf '%s\n' "$res" | grep -v '^='
 st=$(printf '%s\n' "$res" | sed -n 's/^=//p' | tail -n 1)

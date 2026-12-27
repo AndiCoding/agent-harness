@@ -137,6 +137,9 @@ case "${1:-}" in
     [ -n "$t" ] && safe "$t" || out USAGE "lane full <task>: the issue or task id, letters, digits, - . _"
     write_lane full "$t" || out NOT_READY "cannot write $S"
     rm -f "$S/branch/$(key "$branch").big"
+    # A branch without an id has no other way to say which task it is for (a shared work folder keeps its own record).
+    [ -L .agents/work ] || [ -n "$(CLAUDE_PROJECT_DIR="$ROOT" bash -c '. "$0"; issue_id' "$HERE/../hooks/lib.sh" </dev/null 2>/dev/null)" ] ||
+      { mkdir -p .agents/work && printf '%s\n' "$t" > .agents/work/current; }
     value=$t; m=$(missing); [ -z "$m" ] || out OK "full $t, needs the user's OK on: $m"
     out OK "full $t" ;;
   ok)
@@ -214,9 +217,9 @@ case "${1:-}" in
       [ "$n" = HEAD ] || git show-ref --verify --quiet "refs/heads/$n" || rm -f "$x"
     done
     # Another branch may still build the same task: its approvals stay until the last one is finished. They
-    # also stay while the plan has tasks left, because the next milestone gets a branch of its own.
+    # also stay until the plan is known to be finished, because the next milestone gets a branch of its own.
     if [ "$l" = full ] && safe "$v" && ! cut -f 1,2 "$S"/branch/* 2>/dev/null | grep -Fxq "$(printf 'full\t%s' "$v")" &&
-      ! HARNESS_ROOT="$ROOT" "$HERE/plan" left "$v" 2>/dev/null | grep -q '^STATUS: OK'; then
+      { [ ! -f "$S/task/$v/plan" ] || HARNESS_ROOT="$ROOT" "$HERE/plan" left "$v" 2>/dev/null | grep -q '^STATUS: ALL_DONE'; }; then
       for s in brief design plan; do rm -f "$S/task/$v/$s"; done; rmdir "$S/task/$v" 2>/dev/null
     fi
     out OK "cleared $2" ;;

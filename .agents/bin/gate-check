@@ -86,6 +86,8 @@ if [ "$g" = 3 ]; then
       function close_task() { if (t != "") { m = ""; split("files change test verify agent", k, " ")
           for (i = 1; i <= 5; i++) if (!(k[i] in seen)) m = m " " k[i]
           if (m != "") print t ":" m }; delete seen }
+      /^[ \t]*```/ { fence = !fence }
+      fence { next }
       /^###? [0-9]+\./ { close_task(); t = $0; sub(/^#+ /, "", t); n++; next }
       /^#/ { close_task(); t = ""; next }
       /^- files:.*:[0-9]+/ { seen["files"] = 1 }

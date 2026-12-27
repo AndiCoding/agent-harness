@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# usage: git-task start <type>/<ISSUE>-<slug> [base] | status | sync | pr "<conventional title>" [body-file] | merge | finish <branch> | split <task>... | join <task> | list
+# usage: git-task start <type>/<ISSUE>-<slug> [base] | status | sync | pr "<conventional title>" [body-file] | merge | finish <branch> | split <task>... | join <task> | unsplit <task> | list
 # what: branch, worktree, sync, PR, merge and cleanup; for every git workflow step instead of raw git or gh
 # output: progress lines, then exactly one last line "STATUS: <CODE> [detail]"; the git skill maps each CODE to the next step.
 # verify: .agents/tests/test_git_task.sh
@@ -57,6 +57,12 @@ new_worktree() { # branch $br from $base in folder $d, with the harness and the 
   [ "$(cat "$ROOT/.agents/MODE" 2>/dev/null)" = ignore ] && (cd "$d" && .agents/setup --quick >/dev/null 2>&1)
   [ -L "$d/.agents/work" ] || mkdir -p "$d/.agents/work"
 }
+keep_scratch() { # reports and evidence of task $t in worktree $d are not in git: they go to this worktree's scratch folder
+  [ -n "$d" ] && [ ! -L "$d/.agents/work" ] && [ -n "$(ls -A "$d/.agents/work/scratch" 2>/dev/null)" ] || return 0
+  to="$ROOT/.agents/work/scratch/t$t"
+  mkdir -p "$to" && cp -R "$d/.agents/work/scratch/." "$to/" || out FAILED "could not save $d/.agents/work/scratch to $to; the worktree is still there"
+  echo "reports of task $t: ${to#"$ROOT"/}"
+}
 need_gh() { command -v gh >/dev/null 2>&1 || out NO_GH "install gh and run gh auth login"; }
 
 case "$1" in
@@ -86,9 +92,25 @@ case "$1" in
       # The branch may carry no id: the new worktree works on the same task as this one.
       [ -L "$d/.agents/work" ] || [ ! -f "$ROOT/.agents/work/current" ] || cp "$ROOT/.agents/work/current" "$d/.agents/work/current"
       HARNESS_ROOT="$ROOT" "$(dirname "$0")/lane" share "$br" >/dev/null 2>&1
+      # Setup adds the design templates where they are missing. Here they would look like the task's own work.
+      for p in CLAUDE.md README.md decisions.md; do
+        [ -L "$d/docs/design" ] || [ -z "$(git -C "$d" ls-files --others --exclude-standard -- "docs/design/$p")" ] || rm -f "$d/docs/design/$p"
+      done
       echo "task $t: $d"
     done
     out OK_SPLIT "$#" ;;
+  unsplit) # take back a split that is not needed; never one that holds work
+    t="$2"; printf '%s' "$t" | grep -Eq '^[0-9]+$' || out USAGE "git-task unsplit <task>"
+    br="$(cur)-t$t"
+    git show-ref --verify --quiet "refs/heads/$br" || out NO_TASK_BRANCH "$br"
+    d=$(git worktree list --porcelain | awk -v b="refs/heads/$br" '/^worktree /{p=substr($0,10)} $0=="branch " b{print p; exit}')
+    [ -z "$d" ] || [ -z "$(git -C "$d" status --porcelain)" ] || { git -C "$d" status --short; out TASK_DIRTY "$d"; }
+    [ "$(git rev-list --count "HEAD..$br")" -eq 0 ] || out HAS_COMMITS "$br"
+    keep_scratch
+    [ -z "$d" ] || git worktree remove "$d" 2>/dev/null || out FAILED "$d could not be removed"
+    git branch -q -D "$br"
+    HARNESS_ROOT="$ROOT" "$(dirname "$0")/lane" clear "$br" >/dev/null 2>&1
+    out OK_UNSPLIT "$t" ;;
   join) # merge one task back, mark it done and remove its worktree
     t="$2"; printf '%s' "$t" | grep -Eq '^[0-9]+$' || out USAGE "git-task join <task>"
     b=$(cur); br="$b-t$t"
@@ -105,9 +127,11 @@ case "$1" in
       case " $o " in "  "|*" $t "*) ;; *) echo "$p belongs to task $o" ;; esac
     done)
     [ -z "$bad" ] || { printf '%s\n' "$bad"; out OUTSIDE_TASK "$t"; }
-    if ! git merge -q --no-ff --no-commit "$br" >/dev/null 2>&1; then
+    if ! e=$(git merge -q --no-ff --no-commit "$br" 2>&1); then
       files=$(git diff --name-only --diff-filter=U | sort | tr '\n' ' ')
-      git merge --abort >/dev/null 2>&1; out CONFLICT "$files"
+      git merge --abort >/dev/null 2>&1
+      [ -n "$files" ] || { printf '%s\n' "$e" | head -n 10; out FAILED "git could not merge (lines above); nothing joined"; }
+      out CONFLICT "$files"
     fi
     tracked=no; git ls-files --error-unmatch -- "$plan" >/dev/null 2>&1 && tracked=yes
     [ $tracked = no ] || { HARNESS_ROOT="$ROOT" "$(dirname "$0")/plan" "done" "$t" >/dev/null && git add -- "$plan"; }
@@ -115,6 +139,7 @@ case "$1" in
       printf '%s\n' "$e" | tail -n 5; git reset -q --merge; out FAILED "the commit was refused; nothing joined"
     fi
     [ $tracked = yes ] || HARNESS_ROOT="$ROOT" "$(dirname "$0")/plan" "done" "$t" >/dev/null
+    keep_scratch
     [ -z "$d" ] || git worktree remove "$d" 2>/dev/null || out FAILED "joined, but $d could not be removed"
     git branch -q -D "$br"
     HARNESS_ROOT="$ROOT" "$(dirname "$0")/lane" clear "$br" >/dev/null 2>&1
@@ -236,5 +261,5 @@ case "$1" in
     has_remote && git -C "$MAIN_WT" pull -q --ff-only >/dev/null 2>&1
     HARNESS_ROOT="$MAIN_WT" "$(dirname "$0")/lane" clear "$br" >/dev/null 2>&1
     out OK_CLEANED "$br" ;;
-  *) out USAGE "git-task start|status|sync|pr|merge|finish|split|join|list" ;;
+  *) out USAGE "git-task start|status|sync|pr|merge|finish|split|join|unsplit|list" ;;
 esac
