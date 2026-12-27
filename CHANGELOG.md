@@ -9,6 +9,9 @@
 ### New
 - **Failed approaches are written down.** The handoff file has a `## Dead ends` section: what was tried and why it failed. The coder agent reports its own under `DEAD ENDS:` and reads the list before it starts, so a fresh chat or agent does not repeat them.
 
+### Fixed
+- **A message from another Claude session is not a new task.** `new-task-check` read such a message as the user's own words, so a status update that named an issue asked for a handoff. Your own words beside it still count.
+
 ## 0.8.2
 
 ### After you upgrade
