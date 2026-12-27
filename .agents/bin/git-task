@@ -100,11 +100,12 @@ case "$1" in
     url=$(gh pr view --json url -q .url 2>/dev/null) && [ -n "$url" ] && out OK_PR_EXISTS "$url"
     # A fix shows that its test failed before and passes after, or says why no test can (.agents/templates/pr.md).
     if printf '%s' "$title" | grep -Eq '^fix(\([^)]*\))?!?:'; then
-      proof=""; [ -f "$3" ] && proof=$(sed -n 's/^[-*][[:space:]]*Bug fix proof:[[:space:]]*//p' "$3" | head -n 1)
+      # Any wording and case will do, as long as fail, before, pass and after are all there.
+      proof=""; [ -f "$3" ] && proof=$(tr '[:upper:]' '[:lower:]' < "$3" | tr -d '*' | sed -nE 's/^-?[[:space:]]*bug fix proof:[[:space:]]*//p' | head -n 1)
       case "$proof" in
-        *"<test>"*) proof="" ;;
-        "no test:"*[A-Za-z]*|*fail*before*pass*after*) ;;
-        *) proof="" ;;
+        *"<test>"*|*"<failing line>"*|*"<status line>"*|*"<reason>"*) proof="" ;; # the template's own placeholders
+        "no test:"*[a-z]*) ;;
+        *) for w in fail before pass after; do case "$proof" in *$w*) ;; *) proof="" ;; esac; done ;;
       esac
       [ -n "$proof" ] || out BUG_PROOF_MISSING "branch pushed, PR not opened: the body needs a line '- Bug fix proof: ...'"
     fi

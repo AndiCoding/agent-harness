@@ -119,7 +119,15 @@ check "breaking fix without proof" "BUG_PROOF_MISSING" "$(prb 'fix(app)!: x' 'ju
 check "fix with the template line untouched" "BUG_PROOF_MISSING" "$(prb 'fix: x' "$(cat .agents/templates/pr.md)")"
 check "fix that only passes after" "BUG_PROOF_MISSING" "$(prb 'fix: x' '- Bug fix proof: test_x passes after the fix')"
 check "fix with an empty reason" "BUG_PROOF_MISSING" "$(prb 'fix: x' '- Bug fix proof: no test: ')"
+for left in 'no test: <reason>' 'test_x failed before the fix (<failing line>), passes after (STATUS: OK)' 'test_x failed before the fix (got 500), passes after (<STATUS line>)' '<test> failed before the fix (got 500), passes after (STATUS: OK)'; do
+  check "placeholder left: $left" "BUG_PROOF_MISSING" "$(prb 'fix: x' "- Bug fix proof: $left")"
+done
 check "fix with proof" "OK_PR_CREATED" "$(prb 'fix: x' '- Bug fix proof: test_x failed before the fix (expected <200>, got 500), passes after (STATUS: OK)')"
+for ok in '- Bug fix proof: before the fix test_x failed, after it passes' '- Bug fix proof: test_x FAILED before, PASSED after' '- Bug fix proof: No test: typo in a comment' '* bug fix proof: passes after the fix, failed before it' '- **Bug fix proof:** test_x fails before, passes after'; do
+  check "other wording: $ok" "OK_PR_CREATED" "$(prb 'fix: x' "$ok")"
+done
+check "placeholder in other case" "BUG_PROOF_MISSING" "$(prb 'fix: x' '- Bug fix proof: No test: <Reason>')"
+check "fix that only failed before" "BUG_PROOF_MISSING" "$(prb 'fix: x' '- Bug fix proof: test_x failed before the fix')"
 check "fix with a reason" "OK_PR_CREATED" "$(prb 'fix: x' '- Bug fix proof: no test: typo in a comment')"
 check "other types need none" "OK_PR_CREATED" "$(prb 'feat: x' 'just text')"
 check "an open PR is only updated" "OK_PR_EXISTS" "$(PATH="$T/fakegh:$PATH" st $g pr 'fix: x')"
