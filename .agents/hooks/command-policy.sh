@@ -77,6 +77,19 @@ case "$(printf '%s' "$cmd" | tr -d "\"'\\\\\n")" in
   *setup*--allow-notes-edits*|*--allow-notes-edits*setup*) note own "\`setup --allow-notes-edits\` lets Markdown edits in linked folders through without asking" ;;
 esac
 
+# The user's approvals are the user's: the agent may not record one, in any mode. Commands that only read or carry text
+# (a search, a commit message) may name it, unless they redirect or run something inside.
+forged=$(printf '%s\n' "$segments" | awk '
+  { t = $0; gsub(/["\047\\]/, "", t); gsub(/[ \t]+/, " ", t); sub(/^ /, "", t); split(t, w, " ")
+    reads = w[1] ~ /^(git|gh|grep|rg|echo|printf|cat|head|tail|ls|jq)$/ && $0 !~ /`|\$\(/
+    if (!reads && t ~ /(^|[ \/;&|(])lane ok( |;|\)|$)/) print "y"
+    if (t ~ /harness-lane/ && (!reads || t ~ />/)) print "y" }' | head -n 1)
+if [ -n "$forged" ]; then
+  harness_event command-policy deny-approval Bash - -
+  pre_decide deny "[harness] Only the user approves a brief, design or plan. Show it, and ask them to type: approve brief (or design, plan, all, fast lane)." "[harness] Blocked the agent from recording your approval."
+  exit 0
+fi
+
 # Deleted handoffs cannot be brought back (they are gitignored): --apply asks in every mode, however work-gc is called.
 # Quotes and line continuations are dropped first; --apply must follow in the same command, so a dry run stays free.
 printf '%s\n' "$cmd" | tr -d "\"'" | sed -e ':a' -e '/\\$/{' -e 'N' -e 's/\\\n//' -e 'ba' -e '}' |

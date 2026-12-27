@@ -10,7 +10,10 @@ check "no handoff" "STATUS: FAILED 4" "$(last 3)"
 cp .agents/templates/handoff.md .agents/work/ABC-4.md
 contains "gate 3 needs the plan file" "FAIL plan file .agents/work/scratch/ABC-4/plan.md exists" "$(.agents/bin/gate-check 3)"
 mkdir -p .agents/work/scratch/ABC-4; cp .agents/templates/plan.md .agents/work/scratch/ABC-4/plan.md
-check "template plan" "STATUS: OK" "$(last 3)"
+check "template plan" "STATUS: FAILED 2" "$(last 3)"
+sed -i.bak 's/^1\. <next step>/1. do it/' .agents/work/ABC-4.md
+sed -i.bak -e 's/<small task, one commit>/Do it/' -e 's/<what is in, what is out>/all/' -e 's/<what changes there>/the call/' -e 's/<snippet or the exact change>/x = 1/' -e 's/test: <.*/test: it runs/' .agents/work/scratch/ABC-4/plan.md; rm -f .agents/work/*.bak .agents/work/scratch/ABC-4/*.bak
+check "filled plan" "STATUS: OK" "$(last 3)"
 # a task without a line number or a test fails, and says which task and what is missing
 printf '\n## 2. second task\n- files: `src/a.kt` add a field\n- change: x\n- verify: .agents/bin/check ok\n- agent: coder\n' >> .agents/work/scratch/ABC-4/plan.md
 contains "names what is missing" "FAIL plan task 2. second task: files test missing" "$(.agents/bin/gate-check 3)"
@@ -28,10 +31,11 @@ echo "VERDICT: BLOCK" > .agents/work/scratch/ABC-4/ui-review.md
 check "ui blocks"     "STATUS: FAILED 1" "$(last 5)"
 .agents/bin/gate-check 9 >/dev/null; check "usage" 2 "$?"
 # design: artifact links need an exported copy in docs/design/
-check "no designs passes" "STATUS: OK" "$(last 2)"
+check "no brief fails" "STATUS: FAILED 1" "$(last 2)"
+check "gate 0 needs a brief too" "STATUS: FAILED 1" "$(last 0)"
 check "no designs artifacts" "STATUS: OK" "$(last artifacts)"
 mkdir -p docs/design/ABC-4
-printf '# brief\n- Mockup: https://claude.ai/public/artifacts/abc · copy: docs/design/ABC-4/mockup.html\n' > docs/design/ABC-4/brief.md
+printf '# brief\n## Shape\n[ list ]\n## Links\n- Mockup: https://claude.ai/public/artifacts/abc · copy: docs/design/ABC-4/mockup.html\n' > docs/design/ABC-4/brief.md
 out=$(.agents/bin/gate-check 2)
 check "missing copy fails" "STATUS: FAILED 1" "$(printf '%s' "$out" | tail -n1)"
 contains "names the file" "https://claude.ai/public/artifacts/abc in docs/design/ABC-4/brief.md has no exported copy" "$out"

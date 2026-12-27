@@ -4,12 +4,12 @@ description: Design before code. Writes a one-page design brief and the cheapest
 ---
 # Design before code
 
-Lightweight, not a hard gate: it makes the shape cheap to change before code exists. Skip it for copy tweaks or a change inside one existing screen (fast lane).
+It makes the shape cheap to change before code exists. In the full lane it is a hard gate: code edits stay refused until the user types `approve design`. Skip it for copy tweaks or a change inside one existing screen (fast lane).
 
 `docs/design/` is the source of truth. With an Obsidian board (`provider: obsidian`) it is a link into the vault: same paths, but nothing there is committed. A published artifact is only a copy for viewing: it is often private to one person, so board links to it fail for others and agents cannot compare the build with it. Read `docs/design/README.md` first (missing? copy the three files from `.agents/templates/design/`, never over existing ones). `<ISSUE>` is the issue or task id; with provider obsidian it can be a slug.
 
 ## Steps
-1. **Brief.** Copy `.agents/templates/design-brief.md` to `docs/design/<ISSUE>/brief.md` and fill it (≤ 1 page). Ask the user one question at a time for what is missing (skill `intake-qa` style).
+1. **Brief.** Continue in `docs/design/<ISSUE>/brief.md` from the intake (missing? run `intake-qa` first; it copies `.agents/templates/design-brief.md`). Fill `## Design`, and put the wireframe, flow or interface stubs under `## Shape`. Ask one question at a time for what is missing.
 2. **Mockup, cheapest first.** Stop at the first one that answers the open question:
    - ASCII wireframe in the brief (layout, hierarchy, one primary action per screen)
    - flow as a Mermaid diagram in the brief (screens and transitions, including error and empty paths)
@@ -19,7 +19,7 @@ Lightweight, not a hard gate: it makes the shape cheap to change before code exi
    **Artifacts.** Made or changed a mockup as a published artifact? In the same task, export it to `docs/design/`: the exact source files plus a PNG (`mockup.png`). Do not commit the platform's own runtime files (loaders, bundles, its manifest). In the brief, put the link on the same line as the copy: `Artifact: <url> · copy: docs/design/<ISSUE>/mockup.html`. `gate-check 2` fails on an artifact link with no copy and names the file.
 3. **Screenshots.** With a browser MCP (Playwright or Chrome DevTools, see `.agents/bin/detect --mcp`), save light, dark and 200 % text screenshots of the mockup to `.agents/work/scratch/<ISSUE>/design/`. Without one, ask the user to open the file.
 4. **Review.** Brief the `ui-critic` agent (gate 2 mode) with the brief, the mockup and the screenshots. On `FIX`, apply the TOP3 and review once more; after two rounds, show the user whatever is left. `BLOCK` (WCAG or platform fit < 2) goes to the user before anything else.
-5. **Show the user.** Paths, the verdict line, TOP3. The user accepts the shape or asks for changes. That OK closes gate 2.
+5. **Show the user.** Paths, the verdict line, TOP3. Run `.agents/bin/gate-check 2` first. The user types `approve design` or asks for changes. That OK closes gate 2.
 6. **Record it.** Add or update the mockup's row in `docs/design/README.md` (picture, issue, status: proposed, chosen, rejected, built). Put each decision in `docs/design/decisions.md` (date, decision, reason, issue; open choices at the top) and link it from the brief instead of repeating it. Never hand-edit an exported mockup: change the original and export again. Run `.agents/bin/gate-check 2`.
 7. **Board.** Links only, to files on the main branch, never copies. When the PR opens, board-scout `pr-impact` proposes them; write them after the merge and the user's yes. Provider obsidian: no `pr-impact`; after the merge, add the links to the project's STATUS note (board skill, Obsidian).
 8. **Hand off.** `/handoff` records the design paths; the build (gate 3–4) references the brief, and gate 5's ui-critic compares the built screens with it.
