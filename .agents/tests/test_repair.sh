@@ -3,6 +3,7 @@
 . "$(dirname "$0")/lib.sh"; mkrepo; copy_clients
 [ -x "$SRC/.agents/bin/repair" ] || { echo "skip"; exit 0; }
 echo claude,gemini > .agents/CLIENTS; .agents/setup --quick >/dev/null 2>&1
+cp .claude/settings.json ../settings.ok
 FROM=""
 r() { .agents/bin/repair $FROM "$@" 2>&1; }
 last() { printf '%s\n' "$1" | tail -n1 | cut -d' ' -f2; }
@@ -64,16 +65,16 @@ out=$(r --dry-run); contains "unwired found" "hook not wired in the Claude setti
 check "unwired dry run" "OK_DRY_RUN" "$(last "$out")"; check "dry run wrote no .new" "no" "$([ -f .claude/settings.json.new ] && echo yes || echo no)"
 out=$(r); check "unwired needs you" "PROBLEMS" "$(last "$out")"
 check "settings untouched" "yes" "$(cmp -s .claude/settings.json ../settings.mine && echo yes)"
-check "settings .new written" "yes" "$([ -f .claude/settings.json.new ] && echo yes)"
+[ ! -f "$SRC/.claude/settings.json" ] || check "settings .new written" "yes" "$([ -f .claude/settings.json.new ] && echo yes)"
 check "unwired offline" "PROBLEMS" "$(last "$(FROM= r)")"
 check "unwired found from another folder" "1" "$(cd "$T" && FROM= "$T/repo/.agents/bin/repair" --dry-run "$T/repo" | grep -c 'found   hook not wired.*delegation-nudge')"
-rm -f .claude/settings.json.new; cp "$SRC/.claude/settings.json" .claude/settings.json
+rm -f .claude/settings.json.new; cp ../settings.ok .claude/settings.json
 check "healthy from another folder" "STATUS: HEALTHY" "$(cd "$T" && "$T/repo/.agents/bin/repair" --check "$T/repo")"
 # the session-start line
 jq 'del(.hooks.PostToolUse[] | select(.hooks[0].command | endswith("delegation-nudge.sh")))' .claude/settings.json > x && mv x .claude/settings.json
 contains "session start warns" "Protection may be off" "$(hook session-context.sh '{"source":"startup"}')"
 contains "warning is visible to the user" "systemMessage" "$(hook session-context.sh '{"source":"startup"}')"
-cp "$SRC/.claude/settings.json" .claude/settings.json
+cp ../settings.ok .claude/settings.json
 # version mismatch, invalid JSON, leftovers
 echo "0.0.1" > .agents/VERSION
 out=$(r); check "version mismatch" "VERSION_MISMATCH" "$(last "$out")"; contains "pinned command" "#v0.0.1 repair" "$out"
@@ -83,6 +84,7 @@ out=$(r); check "invalid json reported" "PROBLEMS" "$(last "$out")"; contains "j
 check "invalid json untouched" "{" "$(cat .agents/harness.json)"
 cp ../h.ok .agents/harness.json; rm .agents/harness.json.bad
 echo claude > .agents/CLIENTS
+[ -f .gemini/settings.json ] || { mkdir -p .gemini; echo '{}' > .gemini/settings.json; }
 out=$(r); contains "leftover listed" "note    .gemini/settings.json is left over from gemini" "$out"
 check "leftover kept" "yes" "$([ -f .gemini/settings.json ] && echo yes)"
 # agents + the npx CLI

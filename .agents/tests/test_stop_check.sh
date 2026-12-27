@@ -115,5 +115,5 @@ jq '.stopCheck = "off"' .agents/harness.json > x && mv x .agents/harness.json
 check "no jq but off: silent" "" "$(nojq '{}')"
 check "off: silent" "" "$(s)"
 check "off stays off when unattended" "" "$(HARNESS_MODE=unattended s)"
-check "wired in settings" "yes" "$(jq -r '.hooks.Stop[].hooks[].command' "$SRC/.claude/settings.json" 2>/dev/null | grep -q stop-check.sh && echo yes)"
+check "wired in settings" "yes" "$(jq -r '.hooks.Stop[].hooks[].command' .claude/settings.json 2>/dev/null | grep -q stop-check.sh && echo yes)"
 done_

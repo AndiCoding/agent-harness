@@ -69,7 +69,7 @@ FULL_PATH=$PATH; PATH=$T/bin
 u=/Users h=/home # split, so this file passes the check itself
 
 # Off (the shipped default, and a harness.json without the key): nothing changes.
-check "shipped default is off" false "$(PATH=$FULL_PATH jq -r '.publicRepo.enabled' "$SRC/.agents/harness.json")"
+[ ! -f "$SRC/bin/agent-harness.js" ] || check "shipped default is off" false "$(PATH=$FULL_PATH jq -r '.publicRepo.enabled' "$SRC/.agents/harness.json")"
 printf '%s\n' "see $u/someone/notes" > p.txt; git add p.txt
 check "off: personal email and path pass" 0 "$(pc)"
 contains "off: missing gitleaks only warns" "secret scan skipped" "$(err)"

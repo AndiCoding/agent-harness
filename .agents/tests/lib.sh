@@ -12,13 +12,18 @@ mkrepo() {
   rm -rf .agents/work .agents/handoffs; mkdir -p .agents/work # a copied link would lead the tests to the real notes
   find .agents -name '*.new' -exec rm -f {} + # an unfinished upgrade in the project must not change the results
   # Tests start attended, where every flagged command asks; the unattended default has its own cases.
-  jq '.policy.mode = "attended"' .agents/harness.json > .agents/harness.json.t && mv .agents/harness.json.t .agents/harness.json
+  # The project's own choices (hidden install, public repository) must not change the results either.
+  rm -f .agents/MODE
+  jq '.policy.mode = "attended" | .publicRepo.enabled = false | .publicRepo.issuePattern = ""' .agents/harness.json > .agents/harness.json.t && mv .agents/harness.json.t .agents/harness.json
   git init -q -b main . && git config user.email t@example.com && git config user.name test
   git config commit.gpgsign false
   export CLAUDE_PROJECT_DIR="$T/repo" HARNESS_ROOT="$T/repo"
 }
 copy_clients() { # .claude + .gemini from the source, with the two links made here (the source may lack them)
-  cp -R "$SRC/.claude" "$SRC/.gemini" . 2>/dev/null
+  mkdir -p .claude
+  for f in "$SRC"/.claude/*; do [ "${f##*/}" = worktrees ] || cp -R "$f" .claude/ 2>/dev/null; done # other checkouts, not the harness
+  cp -R "$SRC/.gemini" . 2>/dev/null
+  [ -f .claude/settings.json ] || mv .claude/settings.local.json .claude/settings.json 2>/dev/null # a hidden install keeps its hooks there
   rm -f .claude/*.new .gemini/*.new
   for l in skills agents; do [ -L .claude/$l ] || { rm -f .claude/$l; ln -s ../.agents/$l .claude/$l; }; done
 }
