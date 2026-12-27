@@ -72,7 +72,8 @@ links() { # dir
   link_one "$main" "$d" .agents/work
   link_one "$main" "$d" .agents/handoffs
   if [ -L "$main/docs" ]; then link_one "$main" "$d" docs
-  else for p in "$main"/docs/* "$main"/docs/.[!.]*; do link_one "$main" "$d" "docs/${p##*/}"; done; fi
+  else for p in "$main"/docs/* "$main"/docs/.[!.]*; do link_one "$main" "$d" "docs/${p##*/}"; done
+    link_one "$main" "$d" docs/superpowers/plans; fi
 }
 # Markdown edits in linked folders (shared notes). Claude Code asks for each, as the real folder is outside the project.
 # An allow rule through a link needs both the real folder and the link path. Files that steer agents keep asking.
@@ -94,7 +95,7 @@ note_rules() {
   ALLOW=""; ASK=""; REFUSED=""
   root=$(pwd -P); home=$(cd "$HOME" 2>/dev/null && pwd -P) || home=$HOME
   main=$(git worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p'); main=$(cd "$main" 2>/dev/null && pwd -P) || main=$root
-  if [ -L docs ]; then set -- .agents/work .agents/handoffs docs; else set -- .agents/work .agents/handoffs docs/* docs/.[!.]*; fi
+  if [ -L docs ]; then set -- .agents/work .agents/handoffs docs; else set -- .agents/work .agents/handoffs docs/* docs/.[!.]* docs/superpowers/plans; fi
   for rel in "$@"; do
     [ -L "$rel" ] || continue
     why=""; real=""; own=${rel#.agents/work}; own=${own#.agents/handoffs} # these two are notes folders, whatever lies in .agents/

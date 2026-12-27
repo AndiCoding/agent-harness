@@ -6,7 +6,7 @@ description: Design before code. Writes a one-page design brief and the cheapest
 
 Lightweight, not a hard gate: it makes the shape cheap to change before code exists. Skip it for copy tweaks or a change inside one existing screen (fast lane).
 
-The repo is the source of truth. A published artifact is only a copy for viewing: it is often private to one person, so board links to it fail for others and agents cannot compare the build with it. Read `docs/design/README.md` first (missing? copy the three files from `.agents/templates/design/`, never over existing ones). `<ISSUE>` is the issue or task id; with provider obsidian it can be a slug.
+`docs/design/` is the source of truth. With an Obsidian board (`provider: obsidian`) it is a link into the vault: same paths, but nothing there is committed. A published artifact is only a copy for viewing: it is often private to one person, so board links to it fail for others and agents cannot compare the build with it. Read `docs/design/README.md` first (missing? copy the three files from `.agents/templates/design/`, never over existing ones). `<ISSUE>` is the issue or task id; with provider obsidian it can be a slug.
 
 ## Steps
 1. **Brief.** Copy `.agents/templates/design-brief.md` to `docs/design/<ISSUE>/brief.md` and fill it (≤ 1 page). Ask the user one question at a time for what is missing (skill `intake-qa` style).
@@ -25,4 +25,4 @@ The repo is the source of truth. A published artifact is only a copy for viewing
 8. **Hand off.** `/handoff` records the design paths; the build (gate 3–4) references the brief, and gate 5's ui-critic compares the built screens with it.
 
 ## Output
-`docs/design/<ISSUE>/brief.md`, the mockup with its PNG if made, the updated `docs/design/README.md` row and `docs/design/decisions.md`, committed with the feature branch so the PR shows design and code together. Build only from mockups marked chosen.
+`docs/design/<ISSUE>/brief.md`, the mockup with its PNG if made, the updated `docs/design/README.md` row and `docs/design/decisions.md`, committed with the feature branch so the PR shows design and code together (Obsidian board: not committed; the PR says in your own words what was decided). Build only from mockups marked chosen.

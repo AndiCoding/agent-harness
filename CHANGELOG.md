@@ -1,17 +1,20 @@
 # Changelog
 
-## Unreleased
+## 0.9.0
 
 ### After you upgrade
-1. **Want tasks in an Obsidian vault?** Copy the `obsidian` adapter from `.agents/board.md.new` into `.agents/board.md`, set `provider: obsidian` and `project:`, and on each computer run `git config --global harness.vault ~/path/to/vault`.
+1. **Want tasks in an Obsidian vault?** Copy the `obsidian` adapter from `.agents/board.md.new` into `.agents/board.md`, set `provider: obsidian` and `project:`, and on each computer run `git config --global harness.vault ~/path/to/vault`. Then run `.agents/bin/board link`.
 2. Start a new session, so the new hooks load.
 
 ### May change how you work
 - **No pull request reminder without a board.** `pr-board-check` is now silent when the provider is `none`.
 - **A bug fix needs proof before its PR opens.** `git-task pr` with a `fix` title stops with `BUG_PROOF_MISSING` until the body has a line `- Bug fix proof: <test> failed before the fix (<failing line>), passes after (<STATUS line>)`, or `- Bug fix proof: no test: <reason>`. The branch is pushed either way, and a PR that is already open is not checked. The script checks that the line is filled in, not that it is true: the coder agent now runs the test before the fix, and `grader` judges the evidence. Copy the new line into your own `REVIEW.md` from `.agents/templates/REVIEW.md`.
 - **An agent that is stuck changes approach, then stops.** When a check fails exactly as it did the time before (run times aside), the Stop hook tells the agent to note the dead end and try a different approach. If that fails the same way too, the agent stops and you are told, instead of using up `stopCheckTries`. A failure that changes, for example fewer failing tests, still gets all its tries. `AGENTS.md` has the same rule for work between stops: it is yours, so copy the line from `AGENTS.md.new` after `upgrade`.
+- **With an Obsidian board, project notes stay out of git.** The commit hook refuses files in `docs/decisions`, `docs/design`, `docs/spec`, `docs/plans` and `docs/superpowers`; removing them is allowed. Change the list with `notesOutsideGit` in `harness.json`; `[]` turns it off. Other boards work as before.
 
 ### New
+- **`board link` keeps decisions, designs, plans, specs and handoffs in the vault.** It links the usual paths to the project's folder there. A project folder that exists is reused and no note is overwritten, also after the harness was removed and installed again. See "Tasks in an Obsidian vault" in the README.
+- **Sessions start with the vault's rules.** With an Obsidian board the session-start hook loads the vault's `AI/AGENTS.md`, and lists the project's CONTEXT and STATUS notes and the titles in `AI/Memory`.
 - **Board provider `obsidian`.** Task notes in a vault on this computer, handled by `.agents/bin/board` at session start and by the board skill instead of board-scout and its cache. Agents may set `status` and `assigned` on their own task without asking; creating, deleting or changing other tasks still needs a yes. See "Tasks in an Obsidian vault" in the README.
 - **Vault check for public repositories.** With `publicRepo.enabled` and an Obsidian board, commits, branch names and pull request text are checked for vault paths and copied note text (new `git-task` status `VAULT_LEAK`). It is a safety net with known gaps, listed under "Public repositories" in the README.
 - **Moving to another board.** The board skill has steps that migrate only the issues in progress or in review, after one yes, and cancel the old issue only once the new note is complete.
@@ -23,6 +26,8 @@
 ### Fixed
 - **A message from another Claude session is not a new task.** `new-task-check` read such a message as the user's own words, so a status update that named an issue asked for a handoff. Your own words beside it still count.
 - **More kinds of pictures are left out of the tool-output limit.** 0.8.2 stopped counting pictures from Read and most MCP tools. Pictures in notebooks, pictures printed by a shell command, PDFs and MCP file blobs still counted as text.
+- **`gate-check` looks inside a linked `docs/design`.** On macOS it skipped the folder and passed.
+- **Install and upgrade write nothing through a linked `docs/decisions`.**
 - **`lint` accepts a hidden install in an npm project.** It asked for the harness lines in the project's `.gitignore`, which ignore mode leaves alone on purpose.
 - **`selftest` passes in hidden installs and public repositories, and in a checkout with worktrees inside it.** Seven tests took the project's own mode, settings or worktrees for the harness's.
 

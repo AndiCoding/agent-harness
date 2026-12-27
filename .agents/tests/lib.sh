@@ -12,8 +12,9 @@ mkrepo() {
   rm -rf .agents/work .agents/handoffs; mkdir -p .agents/work # a copied link would lead the tests to the real notes
   find .agents -name '*.new' -exec rm -f {} + # an unfinished upgrade in the project must not change the results
   # Tests start attended, where every flagged command asks; the unattended default has its own cases.
-  # The project's own choices (hidden install, public repository) must not change the results either.
+  # The project's own choices (hidden install, board, public repository) must not change the results either.
   rm -f .agents/MODE
+  sed -e 's/^provider:[[:space:]]*[a-z]*/provider: none/' -e '/^area:/d' .agents/board.md > .agents/board.md.t && mv .agents/board.md.t .agents/board.md
   jq '.policy.mode = "attended" | .publicRepo.enabled = false | .publicRepo.issuePattern = ""' .agents/harness.json > .agents/harness.json.t && mv .agents/harness.json.t .agents/harness.json
   git init -q -b main . && git config user.email t@example.com && git config user.name test
   git config commit.gpgsign false

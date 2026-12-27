@@ -82,6 +82,8 @@ for f in $files; do
     # Hooks go in settings.local.json, unless the committed settings.json already is the harness one.
     if [ "$f" = .claude/settings.json ]; then cmp -s "$SRC/$f" "$T/$f" && continue; d=.claude/settings.local.json; fi
   fi
+  # Decisions kept in an Obsidian vault: no template in git, and nothing written through a link into someone's notes.
+  case "$f" in docs/*) { [ -L "$T/docs" ] || [ -L "$T/docs/decisions" ] || grep -q '^provider:[[:space:]]*obsidian' "$T/.agents/board.md" 2>/dev/null; } && continue ;; esac
   dst="$T/$d"
   [ "$d" = "$f" ] && case "$same" in *"$NL$f$NL"*) continue ;; esac
   [ $repair = yes ] && [ -e "$dst" ] && continue   # repair only restores what is missing

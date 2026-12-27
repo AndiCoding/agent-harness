@@ -157,6 +157,8 @@
   "repeatAfter": 3,
   "skipMarkers": ["@Ignore", "@Disabled", "XCTSkip", "it.skip(", "test.skip(", "describe.skip(", "xit(", "xdescribe(", "t.Skip(", "@pytest.mark.skip", "@unittest.skip", "#[ignore]"],
   "_comment_skipMarkers": "lint fails when a line added on this branch (outside .agents/, docs/ and Markdown) contains one of these: a failing test is fixed or filed, never skipped. A skip that is right carries 'skip-ok: <reason>' on the same line. [] turns the check off.",
+  "notesOutsideGit": ["docs/decisions", "docs/design", "docs/spec", "docs/plans", "docs/superpowers"],
+  "_comment_notesOutsideGit": "Only with provider obsidian in board.md: pre-commit refuses files in these folders, because the project's notes live in the vault (.agents/bin/board link). Removing them from git is allowed. [] turns it off.",
   "agentsMdMaxLines": 150,
   "workMaxFiles": 6,
   "formatters": {

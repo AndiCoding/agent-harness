@@ -14,5 +14,7 @@ The provider `obsidian` is handled by a local script, `.agents/bin/board`, not b
 - Agents change `status` and `assigned` on the task they work on without asking: it is local, small and easy to undo. Creating or deleting a task, or changing any other task, needs a yes.
 - With `publicRepo.enabled`, commits, branch names and pull request text written through `git-task` or the agent's `gh` commands are checked for vault paths, vault links and text copied from the project's notes. It cannot find rewritten text or short phrases (under 40 characters or six words), warns instead when the vault cannot be reached, and leaves task ids and slugs to the rule.
 
+- Decisions, designs, plans, specs and handoffs live in the vault too, through links in the usual places (`board link`), so skills and agents keep one set of paths. An existing project folder is reused and never overwritten; pre-commit refuses these files in git. Remote boards such as Linear keep them in the repository for now: a hook cannot read a remote board.
+
 ## Consequences
 No board-scout run or cache for this provider, and session start is cheaper. The script has to follow the note format, and a sandboxed client needs the vault folder added by the user. Moving from another board migrates only work in progress; the old board stays as the record of the rest.

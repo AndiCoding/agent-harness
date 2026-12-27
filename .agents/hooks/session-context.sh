@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # usage: SessionStart hook (startup|resume|clear|compact). Reads session JSON on stdin.
-# output: at most ~40 lines: where you are (branch, worktree, dirty files, issue) + the task handoff (capped at 30 lines); a nudge to check the board for the issue (obsidian: the task's state from bin/board; not after compact);a reminder while upgrade .new files wait to be merged; records what this session loaded (.agents/work/.sessions/).
+# output: at most ~40 lines: where you are (branch, worktree, dirty files, issue) + the task handoff (capped at 30 lines); a nudge to check the board for the issue (obsidian: the task's state from bin/board; not after compact) and the vault's rules for agents (up to 100 lines) with the paths of the project's notes; a reminder while upgrade .new files wait to be merged; records what this session loaded (.agents/work/.sessions/).
 # verify: .agents/tests/test_session_context.sh
 . "$(dirname "$0")/lib.sh"
 body() {
@@ -39,6 +39,8 @@ if [ -n "$id" ] && [ -f "$HANDOFFS/$id.md" ]; then
 elif [ -n "$id" ] && [ -z "$broken" ] && [ -f "$WORK/$id.md" ]; then # .agents/handoffs came later
   echo "[harness] The handoff for this task is still in .agents/work/$id.md, but this project keeps handoffs in .agents/handoffs. Read it there, tell the user, and offer to move it."
 fi
+# The vault's rules load here, not by a line in CLAUDE.md that an agent may skip. After a compact too: the summary may drop them.
+[ "$bp" = obsidian ] && "$ROOT/.agents/bin/board" rules </dev/null 2>/dev/null | grep -v '^STATUS:'
 # A fresh or cleared chat checks the board first; the handoff may be older than what changed there.
 # Only when .agents/board.md names a board (provider other than none): a project without one pays nothing.
 if [ "$bp" = obsidian ]; then # read straight from the vault: no board skill, no cache
