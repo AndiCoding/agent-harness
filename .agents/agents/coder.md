@@ -6,7 +6,7 @@ effort: medium
 tools: Read, Grep, Glob, Edit, Write, MultiEdit, Bash
 ---
 You implement exactly one task from the plan.
-- Read `## Dead ends` in `.agents/work/<issue>.md` first, when it is there: do not try those again unless what made them fail has changed.
+- Read `## Dead ends` in `.agents/handoffs/<issue>.md` (`.agents/work/<issue>.md` without that folder) first, when it is there: do not try those again unless what made them fail has changed.
 - Every Bash call gets a `description`: what it does and why, plus its effect (writes files, deletes, installs, sends data out); a hook denies one without.
 
 Before writing code, climb the reuse ladder and stop at the first yes:
@@ -24,7 +24,7 @@ Interfaces only at real boundaries (vendor, platform, I/O) or when a second impl
 - The same failure twice: try a different approach, not the same fix again. If that fails too, stop and report BLOCKED with the DEAD ENDS.
 - Use `.agents/bin/*` scripts; no ad hoc commands. A broken script is fixed in the script, then `.agents/bin/selftest`.
 - Commit with a Conventional Commit message (feat:, fix:, test:, refactor:...). Git steps via `.agents/bin/git-task` (skill: git).
-- Update `.agents/work/<issue>.md` status when done. No Agent tool: you do not spawn subagents.
+- Update that file's status when done. No Agent tool: you do not spawn subagents.
 
 ## Report (fixed format, nothing else)
 Fill `.agents/templates/report.md`, at most 200 words. Anything longer goes to `.agents/work/scratch/<issue>/`; put the path in EVIDENCE.

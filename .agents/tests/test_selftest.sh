@@ -12,4 +12,7 @@ echo 'echo boom; exit 3' > .agents/tests/test_c.sh
 out=$(.agents/bin/selftest); check "failure exit" 1 "$?"
 contains "failure output" "     boom" "$out"; contains "failure status" "STATUS: FAILED c" "$out"
 contains "filter" "1 passed, 0 failed" "$(.agents/bin/selftest a)"
+# too many handoffs: counted in .agents/handoffs when it is there, also through the link
+mkdir "$T/vault"; ln -s "$T/vault" .agents/handoffs; for i in 1 2 3 4 5 6 7; do echo x > "$T/vault/A-$i.md"; done
+contains "handoffs counted" "warn .agents/handoffs holds 7 handoff files" "$(.agents/bin/selftest a)"
 done_

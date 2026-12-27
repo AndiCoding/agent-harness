@@ -73,6 +73,21 @@ check "work linked" "$T/notes" "$(readlink "$w31/.agents/work")"
 check "finish with linked work" "OK_CLEANED" "$(PATH=/usr/bin:/bin st $g finish chore/ABC-31-l)"
 check "linked contents untouched" "keep s no" "$(cat "$T/notes/ABC-31.md") $(cat "$T/notes/scratch/s") $([ -e "$w31" ] && echo yes || echo no)"
 rm .agents/work; mv "$T/work.real" .agents/work
+# linked handoffs are shared as well; a real handoffs folder, or an old handoff in work, stops finish unless the main checkout has it
+printf '\n.agents/handoffs\n' >> .git/info/exclude; mkdir "$T/vault"; echo keep > "$T/vault/ABC-32.md"; ln -s "$T/vault" .agents/handoffs
+git branch -q chore/ABC-32-v; w32="$T/repo/.claude/worktrees/ABC-32-v"; git worktree add -q "$w32" chore/ABC-32-v; .agents/setup --links "$w32" >/dev/null
+check "handoffs linked" "$T/vault" "$(readlink "$w32/.agents/handoffs")"
+mkdir -p "$w32/.agents/work"; echo old > "$w32/.agents/work/ABC-32.md"
+check "old handoff in work" "STATUS: HANDOFF_ONLY_IN_WORKTREE .agents/work/ABC-32.md" "$(PATH=/usr/bin:/bin $g finish chore/ABC-32-v | tail -n1)"
+echo keep > "$w32/.agents/work/ABC-32.md"
+check "finish with linked handoffs" "OK_CLEANED" "$(PATH=/usr/bin:/bin st $g finish chore/ABC-32-v)"
+check "linked handoffs untouched" "keep" "$(cat "$T/vault/ABC-32.md")"
+git branch -q chore/ABC-33-r; w33="$T/repo/.claude/worktrees/ABC-33-r"; git worktree add -q "$w33" chore/ABC-33-r
+mkdir -p "$w33/.agents/handoffs"; echo mine > "$w33/.agents/handoffs/ABC-33.md"
+check "real handoffs folder" "STATUS: HANDOFF_ONLY_IN_WORKTREE .agents/handoffs/ABC-33.md" "$(PATH=/usr/bin:/bin $g finish chore/ABC-33-r | tail -n1)"
+echo mine > "$T/vault/ABC-33.md"
+check "real handoffs folder, copied" "OK_CLEANED" "$(PATH=/usr/bin:/bin st $g finish chore/ABC-33-r)"
+rm .agents/handoffs
 # the main checkout is never removed, and the branch still being there is not reported as cleaned
 git switch -q -c chore/ABC-10-main; git merge -q main >/dev/null 2>&1
 check "finish branch of main checkout" "FAILED" "$(PATH=/usr/bin:/bin st $g finish chore/ABC-10-main)"
@@ -105,9 +120,10 @@ check "merge fails after merging" "OK_MERGED" "$(PATH="$T/fakegh:$PATH" st $g me
 echo OPEN > "$T/ghstate"; rm "$T/ghmerges"
 check "merge really fails" "GH_FAILED" "$(PATH="$T/fakegh:$PATH" st $g merge)"
 # start: a work folder linked in the main checkout is linked in the new worktree too
-git switch -q main; mkdir -p "$T/shared"; rm -rf .agents/work; ln -s "$T/shared" .agents/work
+git switch -q main; mkdir -p "$T/shared"; rm -rf .agents/work; ln -s "$T/shared" .agents/work; ln -s "$T/vault" .agents/handoffs
 $g start feat/ABC-20-link >/dev/null 2>&1; w="$T/repo/wt/feat-ABC-20-link"
 check "start links work" "$T/shared" "$(readlink "$w/.agents/work")"
+check "start links handoffs" "$T/vault" "$(readlink "$w/.agents/handoffs")"
 check "start leaves it clean" "" "$(git -C "$w" status --porcelain | grep work)"
 # pr: a fix needs proof that its test failed before and passes after, or a reason why no test can
 git switch -q -c fix/ABC-21-proof; git commit -qam "chore: settle"; mkdir -p "$T/newgh"

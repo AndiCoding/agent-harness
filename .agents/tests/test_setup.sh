@@ -46,13 +46,15 @@ mkdir -p "$T/shared/work" "$T/shared/design" docs; echo keep > "$T/shared/work/n
 cp .agents/gitignore .gitignore; git add -A >/dev/null; git commit -q -m "chore: init"
 rm -rf .agents/work; ln -s "$T/shared/work" .agents/work; ln -s ../../shared/design docs/design
 ln -s "$T/gone" docs/lost; ln -s guide.md docs/tracked; git add docs/tracked; git commit -q -m "chore: tracked link"
-check "linked work not committable" "" "$(git status --porcelain | grep agents/work)"
+mkdir "$T/shared/handoffs"; ln -s "$T/shared/handoffs" .agents/handoffs
+check "linked work not committable" "" "$(git status --porcelain | grep -E 'agents/(work|handoffs)')"
 # links that stay inside the project are ordinary files of it: left completely alone, also when dangling
 mkdir docs/v2; echo v > docs/v2/a.md; ln -s v2 docs/latest; ln -s not-yet docs/next; ln -s "$T/repo/docs/v2/a.md" docs/file
 w="$T/wt"; git worktree add -q -b feat/x "$w"
 mkdir -p "$w/.agents/work/logs" "$w/.agents/work/scratch"; touch "$w/.agents/work/.setup" "$w/.agents/work/harness-events.log" "$w/.agents/work/.context-k"
 out=$(.agents/setup --links "$w")
 check "work linked" "$T/shared/work" "$(readlink "$w/.agents/work")"
+check "handoffs linked" "$T/shared/handoffs" "$(readlink "$w/.agents/handoffs")"
 check "relative link resolved from main" "yes" "$([ "$w/docs/design" -ef "$T/shared/design" ] && [ -L "$w/docs/design" ] && echo yes)"
 check "dangling linked, not created" "yes no" "$([ -L "$w/docs/lost" ] && echo yes) $([ -e "$T/gone" ] && echo yes || echo no)"
 contains "dangling said" "dangling" "$out"
@@ -74,8 +76,12 @@ contains "real folder said" "kept    .agents/work" "$(.agents/setup --links "$w3
 check "real folder kept" "mine" "$(cat "$w3/.agents/work/ABC-1.md")"
 # linked docs folder, and a dangling work link: nothing is created in their place
 git rm -rq docs >/dev/null; git commit -q -m "chore: docs move out"; rm -rf docs; ln -s "$T/shared/design" docs; rm .agents/work; ln -s "$T/nowork" .agents/work
+rm .agents/handoffs; ln -s "$T/nohandoffs" .agents/handoffs
 w4="$T/wt4"; git worktree add -q -b feat/q "$w4"; .agents/setup --links "$w4" >/dev/null
 check "docs linked" "$T/shared/design" "$(readlink "$w4/docs")"
+contains "dangling handoffs said in the main checkout" "missing .agents/handoffs" "$(.agents/setup --quick 2>&1)"
+contains "dangling handoffs said in the worktree" "missing .agents/handoffs" "$("$w4/.agents/setup" --quick 2>&1)"
+check "no handoffs folder in its place" "yes no" "$([ -L "$w4/.agents/handoffs" ] && echo yes) $([ -e "$T/nohandoffs" ] && echo yes || echo no)"
 contains "dangling work said" "missing .agents/work" "$("$w4/.agents/setup" --quick 2>&1)"
 check "no folder in its place" "yes no" "$([ -L "$w4/.agents/work" ] && echo yes) $([ -e "$T/nowork" ] && echo yes || echo no)"
 # a linked docs or docs/design folder is never filled with blank templates

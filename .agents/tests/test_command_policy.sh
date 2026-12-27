@@ -195,6 +195,12 @@ done; settle
 for c in 'rm src/a' 'rm .agents/work/../src/a' 'mv .agents/work/scratch/a src/a' 'rm .agents/work/scratch/a src/b' 'bash .agents/work/scratch/net.sh' 'rm -rf .agents/work/*' 'git push origin main' 'sudo ls'; do
   bg "work still asks: $c" "ask" d "$c"
 done; settle
+# .agents/handoffs leads to shared notes and is no work area: deleting or changing files there is never let through
+mkdir -p "$T/vault"; ln -s "$T/vault" .agents/handoffs
+for c in 'rm .agents/handoffs/ABC-1.md' 'rm -rf .agents/handoffs/old' "rm $T/repo/.agents/handoffs/ABC-1.md" 'mv .agents/handoffs/ABC-1.md .agents/work/scratch/a' \
+         'rm .agents/work/scratch/a .agents/handoffs/ABC-1.md' 'find .agents/handoffs/ -name ABC-1.md -delete'; do
+  bg "handoffs ask: $c" "ask" d "$c"; bg "handoffs, unattended: no allow: $c" "" u "$c"
+done; settle; rm .agents/handoffs
 ln -s /etc/hosts .agents/work/scratch/link
 for c in "sed -i 's/a/b/w /etc/x' .agents/work/scratch/f" "sed -i 's/a/b/e' .agents/work/scratch/f" "sed -i -f s.sed .agents/work/scratch/f" 'tee .agents/work/scratch/link' 'ln -s /etc .agents/work/scratch/e'; do
   bg "work still asks: $c" "ask" d "$c"

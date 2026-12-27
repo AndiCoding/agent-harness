@@ -42,6 +42,16 @@ for broken in syntax missing; do
 done
 case "$(hook session-context.sh '{"source":"startup"}')" in *"could not run"*) echo "  working repair called broken"; FAILS=$((FAILS + 1)) ;; esac
 check "session stamp saved" "yes" "$([ -s .agents/work/.sessions/s1 ] && echo yes)"
+# .agents/handoffs, a link to shared notes, is where the handoff comes from; a dangling link is said, the old folder not used
+mkdir "$T/vault"; echo "from the vault" > "$T/vault/ABC-12.md"; ln -s "$T/vault" .agents/handoffs
+out=$(hook session-context.sh '{"source":"startup"}')
+contains "handoff from the handoffs folder" "from the vault" "$out"
+case "$out" in *"line 30"*) echo "  handoff also read from work"; FAILS=$((FAILS + 1)) ;; esac
+rm .agents/handoffs; ln -s "$T/gone" .agents/handoffs; out=$(hook session-context.sh '{"source":"startup"}')
+contains "dangling handoffs said" "$T/gone, which is not there" "$out"
+case "$out" in *"line 30"*) echo "  dangling handoffs: work used in silence"; FAILS=$((FAILS + 1)) ;; esac
+check "dangling handoffs: nothing created" "no" "$([ -e "$T/gone" ] && echo yes || echo no)"
+rm .agents/handoffs
 # shared (linked) work folder: main's setup marker does not count for a new worktree
 export HARNESS_SETUP_NO_SELFTEST=1; mv .agents/work "$T/shared"; ln -s "$T/shared" .agents/work; cp .agents/gitignore .gitignore
 .agents/setup --quick >/dev/null 2>&1; git add -A >/dev/null 2>&1; git reset -q .agents/work; git commit -q --no-verify -m "chore: harness"

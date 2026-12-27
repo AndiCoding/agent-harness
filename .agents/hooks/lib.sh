@@ -5,6 +5,10 @@ command -v jq >/dev/null 2>&1 || exit 0
 ROOT="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
 CFG="$ROOT/.agents/harness.json"
 WORK="$ROOT/.agents/work"
+# Handoffs have a folder of their own (a link to shared notes), else they are in the work folder. A dangling link still
+# counts as that folder: nothing goes to another place in silence, the hooks say that the link is broken.
+HANDOFFS="$ROOT/.agents/handoffs"
+[ -e "$HANDOFFS" ] || [ -L "$HANDOFFS" ] || HANDOFFS="$WORK"
 INPUT=$(cat 2>/dev/null) || INPUT='{}'
 [ -n "$INPUT" ] || INPUT='{}'
 
@@ -24,6 +28,12 @@ issue_id() {
   c=""; [ -f "$WORK/current" ] && c=$(head -n1 "$WORK/current")
   if [ -L "$WORK" ]; then case "$(git -C "$ROOT" rev-parse --git-dir 2>/dev/null)" in */worktrees/*) printf '%s' "${id:-$c}"; return ;; esac; fi
   printf '%s' "${c:-$id}"
+}
+
+# Says why handoffs cannot be read or saved (their folder is a dangling link); prints nothing and fails when all is well.
+handoffs_broken() {
+  [ -L "$HANDOFFS" ] && [ ! -e "$HANDOFFS" ] || return 1
+  printf '%s' "${HANDOFFS#"$ROOT"/} links to $(readlink "$HANDOFFS"), which is not there, so handoffs cannot be loaded or saved. Let the notes finish syncing or repair the link; do not make a folder in its place."
 }
 
 # unattended (default) or attended: the HARNESS_MODE environment variable wins over harness.json policy.mode.
