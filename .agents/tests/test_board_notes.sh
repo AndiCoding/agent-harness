@@ -71,10 +71,40 @@ fi
 git add -A >/dev/null; git commit -qm "chore: board"; w="$T/wt"; git worktree add -q -b feat/x "$w"; .agents/setup --links "$w" >/dev/null
 check "worktree links" "$P/Decisions $P/Plans" "$(readlink "$w/docs/decisions") $(readlink "$w/docs/superpowers/plans")"
 check "worktree clean" "" "$(git -C "$w" status --porcelain)"
+git worktree remove --force "$w"
 rm -rf docs .agents/handoffs; sed 's/^\(project: .*\)/\1\narea: app   # this repo/' .agents/board.md > x && mv x .agents/board.md
 .agents/bin/board link >/dev/null; check "area" "$P/Design/app" "$(readlink docs/design)"
 sed 's/^area:.*/area: ..\/x/' .agents/board.md > x && mv x .agents/board.md; check "bad area" "STATUS: NO_PROJECT" "$(last "$(.agents/bin/board link)")"
-sed '/^area:/d' .agents/board.md > x && mv x .agents/board.md
+sed '/^area:/d' .agents/board.md > x && mv x .agents/board.md; rm .agents/handoffs
+
+# docs/ itself leads to the project folder: it is the same folder, not one to move and remove
+rm -rf docs; ln -s "$P" docs; [ -e "$P/design" ] || ln -s Design "$P/design" # one folder already where case does not count
+out=$(.agents/bin/board link); case "$out" in *"docs/design is a real folder"*) echo "  the vault's own folder called a real folder: $out"; FAILS=$((FAILS + 1)) ;; esac
+[ ! -L "$P/design" ] || rm "$P/design"; rm docs; .agents/bin/board link >/dev/null
+
+# a folder that vanished in a sync is made again
+rm -r "$P/Spec"; check "vanished folder" "STATUS: OK yes" "$(last "$(.agents/bin/board link)") $([ -d "$P/Spec" ] && echo yes)"
+
+# a fresh clone of a UI project: setup puts no blank templates where the link belongs
+rm -rf docs; echo '{"dependencies":{"react":"1"}}' > package.json; rm -f .agents/work/.setup; start >/dev/null
+check "no templates" "no" "$([ -e docs/design ] && echo yes || echo no)"; rm package.json; .agents/bin/board link >/dev/null
+
+# while a checkout still has the folder in git it is not hidden, so a merge cannot overwrite a note there unseen
+git init -q -b main "$T/m"; cp -R .agents AGENTS.md .gitignore "$T/m/" 2>/dev/null; cp .agents/gitignore "$T/m/.gitignore"; rm -rf "$T/m/.agents/work" "$T/m/.agents/handoffs"
+( cd "$T/m"; export HARNESS_ROOT="$T/m"; git config user.email t@example.com; git config user.name t
+  mkdir -p docs/decisions; echo old > docs/decisions/0001.md; git add -A; git commit -qm "chore: init"
+  git worktree add -qb feat/move "$T/m2"; cd "$T/m2"; git rm -rq docs/decisions; git commit -qm "docs: move"
+  HARNESS_ROOT="$T/m2" .agents/bin/board link > "$T/m.out" )
+contains "says it is not hidden" "note    docs/decisions" "$(cat "$T/m.out")"
+echo MINE > "$T/m/docs/decisions/0002.md"; check "a new file is seen" "?? docs/decisions/0002.md" "$(git -C "$T/m" status --porcelain docs)"
+
+# another board later: the folders can be committed again, the user's own exclude lines stay
+printf '/mine/\n' >> .git/info/exclude; rm docs/decisions; mkdir docs/decisions; echo a > docs/decisions/0009.md
+check "hidden with obsidian" "" "$(git status --porcelain docs)"
+provider linear; start >/dev/null
+check "seen with another board" "?? docs/" "$(git status --porcelain docs)"
+check "a link that is still there stays hidden, and your lines stay" "yes yes" "$(git check-ignore -q docs/design && echo yes) $(grep -qx '/mine/' .git/info/exclude && echo yes)"
+provider obsidian; rm -r docs/decisions; .agents/bin/board link >/dev/null
 
 # gate-check reads designs through the link
 rm -rf docs; .agents/bin/board link >/dev/null; mkdir -p docs/design/A-1; echo 'https://claude.ai/a/x' > docs/design/A-1/brief.md
@@ -84,9 +114,10 @@ contains "gate-check follows the link" "FAIL artifact" "$(.agents/bin/gate-check
 out=$(start)
 contains "rules in full" "Never read Private/." "$out"; contains "project notes as paths" "in $P: CONTEXT.md" "$out"
 contains "memory titles" "Likes short replies" "$out"
-case "$out" in *"my context"*|*"STATUS: not a code"*|*README*|*"not fully linked"*) echo "  too much at session start: $out"; FAILS=$((FAILS + 1)) ;; esac
+case "$out" in *"my context"*|*"STATUS: not a code"*|*README*|*"not linked to it"*) echo "  too much at session start: $out"; FAILS=$((FAILS + 1)) ;; esac
 contains "after a compact too" "Never read Private/." "$(start compact)"
-rm docs/design; contains "says when notes are not linked" "board link" "$(start)"
+rm docs/design; contains "says which link is gone" "not linked to it: docs/design." "$(start)"
+mv "$P" "$P.away"; contains "rules load without the project folder" "Never read Private/." "$(start)"; mv "$P.away" "$P"
 seq 1 150 > "$V/AI/AGENTS.md"; out=$(start); contains "long rules are cut" "cut: 50 more lines" "$out"
 rm "$V/AI/AGENTS.md"; ln -s "$T/home/secret" "$V/AI/AGENTS.md"; echo SECRET > "$T/home/secret"
 case "$(start)" in *SECRET*) echo "  a symlinked rules file was read"; FAILS=$((FAILS + 1)) ;; esac

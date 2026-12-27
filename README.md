@@ -242,11 +242,12 @@ Decisions, designs, plans, specs and handoffs live in the same project folder, n
 | In the project | In `AI/Projects/<project>/` |
 |---|---|
 | `docs/design`, `docs/decisions`, `docs/spec` | `Design`, `Decisions`, `Spec` |
-| `docs/superpowers/plans` | `Plans` |
+| `docs/superpowers/plans`, `docs/superpowers/specs` | `Plans`, `Spec` |
 | `.agents/handoffs` | `Handoffs` |
 
 - **What is in the vault is never overwritten.** A project folder that exists is reused, also after you removed the harness and installed it again or tried another board. A new one is only made with `board link --create`.
 - **Files already in the project are left where they are.** `board link` names them (`KEPT`); move them yourself or let the agent do it after your yes. Removing them from git does not remove them from its history.
+- **Branches that still have these folders in git replace the links** when you check them out or merge them. Remove the folders on main first; session start names the links that are gone, and `board link` makes them again. An ignored folder with real files in it can be overwritten by such a merge, so keep notes only in the vault.
 - **The commit hook refuses files in those folders** (`notesOutsideGit` in `harness.json`).
 - **Several repositories in one project?** Add `area: <name>` to each `board.md`, and each gets its own subfolder, such as `Design/app`.
 - **Every session starts with the vault's `AI/AGENTS.md`**, and with the paths of the project's CONTEXT and STATUS notes and the titles in `AI/Memory`. Skills, subagents and hooks come from the harness, not from the vault.

@@ -57,7 +57,7 @@ EOF
     inrepo=$(staged -- "$@")
     if [ -n "$inrepo" ] && git rev-parse -q --verify MERGE_HEAD >/dev/null; then inrepo=$(LC_ALL=C comm -12 <(printf '%s\n' "$inrepo") <(staged MERGE_HEAD -- "$@")); fi
     if [ -n "$inrepo" ]; then
-      echo "pre-commit: project notes belong in the Obsidian vault, not in git (move them: .agents/bin/board link; unstage: git rm --cached <file>):" >&2
+      echo "pre-commit: project notes belong in the Obsidian vault, not in git (move them to the project folder .agents/bin/board where shows, never over a file there; unstage: git rm --cached <file>):" >&2
       printf '%s\n' "$inrepo" | head -n 10 >&2; fail=1
     fi
   fi

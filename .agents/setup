@@ -73,7 +73,7 @@ links() { # dir
   link_one "$main" "$d" .agents/handoffs
   if [ -L "$main/docs" ]; then link_one "$main" "$d" docs
   else for p in "$main"/docs/* "$main"/docs/.[!.]*; do link_one "$main" "$d" "docs/${p##*/}"; done
-    link_one "$main" "$d" docs/superpowers/plans; fi
+    for p in plans specs; do link_one "$main" "$d" "docs/superpowers/$p"; done; fi
 }
 # Markdown edits in linked folders (shared notes). Claude Code asks for each, as the real folder is outside the project.
 # An allow rule through a link needs both the real folder and the link path. Files that steer agents keep asking.
@@ -95,7 +95,7 @@ note_rules() {
   ALLOW=""; ASK=""; REFUSED=""
   root=$(pwd -P); home=$(cd "$HOME" 2>/dev/null && pwd -P) || home=$HOME
   main=$(git worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p'); main=$(cd "$main" 2>/dev/null && pwd -P) || main=$root
-  if [ -L docs ]; then set -- .agents/work .agents/handoffs docs; else set -- .agents/work .agents/handoffs docs/* docs/.[!.]* docs/superpowers/plans; fi
+  if [ -L docs ]; then set -- .agents/work .agents/handoffs docs; else set -- .agents/work .agents/handoffs docs/* docs/.[!.]* docs/superpowers/plans docs/superpowers/specs; fi
   for rel in "$@"; do
     [ -L "$rel" ] || continue
     why=""; real=""; own=${rel#.agents/work}; own=${own#.agents/handoffs} # these two are notes folders, whatever lies in .agents/
@@ -224,6 +224,9 @@ if [ "$ui" = auto ]; then
   { [ -d docs/design ] || ls ./*.xcodeproj >/dev/null 2>&1 || [ -n "$(find . -maxdepth 5 -name AndroidManifest.xml -not -path './.git/*' -not -path '*/node_modules/*' 2>/dev/null | head -n 1)" ] ||
     grep -Eqs '"(react|vue|next|svelte|@angular/core|vite|astro|react-native|expo)"' package.json ||
     grep -rqsE 'import SwiftUI|import UIKit' --include='*.swift' . 2>/dev/null; } && ui=true
+fi
+if [ "$ui" = true ] && grep -q '^provider:[[:space:]]*obsidian' .agents/board.md 2>/dev/null; then
+  ui=vault; [ -e docs/design ] || echo "missing docs/design: designs live in the Obsidian vault, run .agents/bin/board link"
 fi
 if [ "$ui" = true ]; then
   # A linked docs folder (here or in the main checkout) is someone's shared folder: no blank templates in it.
