@@ -10,6 +10,7 @@ The handoff file is the only thing a fresh session needs to resume. Keep it at m
 Order: save first, ask second, so nothing is lost if the user clears early.
 1. Find the issue id: `.agents/work/current`, else branch `<type>/<ISSUE>-slug`, else ask. In a linked worktree whose `.agents/work` is a link (`current` is shared then) the branch goes first.
 2. Overwrite `.agents/work/<issue>.md` from `.agents/templates/handoff.md` (same headings, same order). Fill in the `branch:` line with the task's branch (`git branch --show-current`): `work-gc` only removes a handoff whose recorded branch is gone.
+2b. Under `## Dead ends`, one line per approach that was tried and failed: what, and why it failed (the error or `file:line`). Take them from this chat, the coder reports (`DEAD ENDS:`) and the old file: overwriting must not drop one that still applies. Remove a line only when it no longer applies. Leave the section out when there are none.
 3. Move conclusions out of `.agents/work/scratch/<issue>/` into this file or the plan. Delete scratch files that only held findings.
 4. Run `.agents/bin/repeats` and list `.agents/bin/playground/`. On CANDIDATES or drafts, add one line under Memories: "script candidate: <kind>", and offer it in the picker (step 7).
 4b. If `.agents/work/harness-events.log` has lines, add a `## Harness gaps` section at the end (max 4 lines): what was blocked or could not be followed (hook, tool, numbers) and a suggested fix each. Omit it when there are no events. Count it in the 30 lines.

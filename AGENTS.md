@@ -44,6 +44,7 @@ Pick the lane by size and say which one you take.
 - Before writing code, stop at the first yes: does it need to exist? already in the codebase? standard library? installed dependency? one line? Never cut validation, error handling, security or accessibility. A new boundary gets a short ADR in `docs/decisions/`.
 - Git steps go through `.agents/bin/git-task` (skill `git`). Conventional Commits; branches `<type>/<ISSUE-ID>-<slug>`, small PRs, no direct pushes to main. One small logical change per commit, so each commit says what changed.
 - A failing or flaky test is fixed or filed, never skipped or retried to green.
+- The same failure twice: note what you tried under Dead ends in the handoff file and try a different approach. If that fails too, stop and tell the user what you tried.
 
 ## Board and task state
 - The board (issue tracker) is the long-term record. Only the `board-scout` agent talks to it (skill `board`); nothing is written without the user's yes.

@@ -6,6 +6,7 @@ What a reviewer, person or agent, should care about in this project. Keep it sho
 - Wrong behaviour a user would notice: data lost or shown to the wrong person, a crash, a broken main flow.
 - A security problem: a secret in the code, a missing permission check, unvalidated input reaching a query, a file path or a shell.
 - A check that was weakened: a test deleted or skipped, an assertion loosened, a hook or CI step turned off.
+- A bug fix with no proof: nothing shows a test that failed before the fix and passes after it, and no reason why a test is not possible.
 - The change does not do what the pull request says, or does more than it says.
 
 ## Worth a note (the author decides)

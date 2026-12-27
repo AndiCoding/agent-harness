@@ -33,6 +33,7 @@ Read only the last line, `STATUS: <CODE> [detail]`, then do the matching action.
 | ON_MAIN | on the main branch | `git-task start` first |
 | BAD_TITLE | PR title not a Conventional Commit | fix the title, rerun |
 | PUSH_REJECTED | pre-push checks failed or remote ahead (lines above) | if checks: fix and rerun; if remote ahead: `git-task sync` |
+| BUG_PROOF_MISSING | a `fix` PR whose body does not show the bug's test failing before and passing after; branch pushed, PR not opened | run the new test without the fix, note the failing line, then with the fix; add `- Bug fix proof: <test> failed before the fix (<line>), passes after (<STATUS>)` to the body and rerun; only when no test is possible, `- Bug fix proof: no test: <reason>` |
 | OK_PR_CREATED / OK_PR_EXISTS | PR url in detail | give the url; the board pr-impact runs next |
 | NO_GH | gh missing or not signed in | ask the user to install / `gh auth login` |
 | GH_FAILED | gh call failed | show the command; ask the user |

@@ -11,6 +11,11 @@ contains "stage runs a" "PASS a" "$out"
 contains "skip other os" "SKIP m (needs nosuchos)" "$(.agents/bin/check --stage platform --os linux)"
 .agents/bin/check nope >/dev/null 2>&1; check "unknown = usage" 2 "$?"
 check "list" "3" "$(.agents/bin/check --list | wc -l | tr -d ' ')"
+# A cut error list says how many more there are, so 25 and 22 errors do not look the same.
+jq '.checks.many = {stage:"release",os:"any",cmd:"for i in $(seq 1 25); do echo error $i; done; exit 1"}' .agents/harness.json > x && mv x .agents/harness.json
+out=$(.agents/bin/check many); contains "cut list: total" "10 more error lines (25 in all)" "$out"
+check "cut list: 15 shown" 15 "$(printf '%s\n' "$out" | grep -c ':error ')"
+check "short list: no total" 0 "$(.agents/bin/check b | grep -c 'more error lines')"
 # A log that cannot be written is its own status, not a failed check.
 rm -f .agents/work/logs/a.log; mkdir .agents/work/logs/a.log
 out=$(.agents/bin/check a 2>&1); check "unwritable log exit" 3 "$?"

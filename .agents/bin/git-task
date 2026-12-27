@@ -98,6 +98,17 @@ case "$1" in
     git push -q -u origin HEAD >/dev/null 2>"${TMPDIR:-/tmp}/git-task-push.$$" || { tail -n 3 "${TMPDIR:-/tmp}/git-task-push.$$"; rm -f "${TMPDIR:-/tmp}/git-task-push.$$"; out PUSH_REJECTED "see lines above"; }
     rm -f "${TMPDIR:-/tmp}/git-task-push.$$"
     url=$(gh pr view --json url -q .url 2>/dev/null) && [ -n "$url" ] && out OK_PR_EXISTS "$url"
+    # A fix shows that its test failed before and passes after, or says why no test can (.agents/templates/pr.md).
+    if printf '%s' "$title" | grep -Eq '^fix(\([^)]*\))?!?:'; then
+      # Any wording and case will do, as long as fail, before, pass and after are all there.
+      proof=""; [ -f "$3" ] && proof=$(tr '[:upper:]' '[:lower:]' < "$3" | tr -d '*' | sed -nE 's/^-?[[:space:]]*bug fix proof:[[:space:]]*//p' | head -n 1)
+      case "$proof" in
+        *"<test>"*|*"<failing line>"*|*"<status line>"*|*"<reason>"*) proof="" ;; # the template's own placeholders
+        "no test:"*[a-z]*) ;;
+        *) for w in fail before pass after; do case "$proof" in *$w*) ;; *) proof="" ;; esac; done ;;
+      esac
+      [ -n "$proof" ] || out BUG_PROOF_MISSING "branch pushed, PR not opened: the body needs a line '- Bug fix proof: ...'"
+    fi
     ge="${TMPDIR:-/tmp}/git-task-gh.$$"
     if [ -n "$3" ]; then url=$(gh pr create --base "$m" --title "$title" --body-file "$3" 2>"$ge")
     else url=$(gh pr create --base "$m" --title "$title" --body "" 2>"$ge"); fi

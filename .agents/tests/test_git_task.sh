@@ -109,6 +109,28 @@ git switch -q main; mkdir -p "$T/shared"; rm -rf .agents/work; ln -s "$T/shared"
 $g start feat/ABC-20-link >/dev/null 2>&1; w="$T/repo/wt/feat-ABC-20-link"
 check "start links work" "$T/shared" "$(readlink "$w/.agents/work")"
 check "start leaves it clean" "" "$(git -C "$w" status --porcelain | grep work)"
+# pr: a fix needs proof that its test failed before and passes after, or a reason why no test can
+git switch -q -c fix/ABC-21-proof; git commit -qam "chore: settle"; mkdir -p "$T/newgh"
+printf '#!/bin/sh\n[ "$2" = create ] && { echo https://example.test/pr/2; exit 0; }\nexit 1\n' > "$T/newgh/gh"; chmod +x "$T/newgh/gh"
+prb() { printf '%s\n' "$2" > "$T/body.md"; PATH="$T/newgh:$PATH" st $g pr "$1" "$T/body.md"; }
+check "fix without a body" "BUG_PROOF_MISSING" "$(PATH="$T/newgh:$PATH" st $g pr 'fix: x')"
+check "fix without proof" "BUG_PROOF_MISSING" "$(prb 'fix(app): x' 'just text')"
+check "breaking fix without proof" "BUG_PROOF_MISSING" "$(prb 'fix(app)!: x' 'just text')"
+check "fix with the template line untouched" "BUG_PROOF_MISSING" "$(prb 'fix: x' "$(cat .agents/templates/pr.md)")"
+check "fix that only passes after" "BUG_PROOF_MISSING" "$(prb 'fix: x' '- Bug fix proof: test_x passes after the fix')"
+check "fix with an empty reason" "BUG_PROOF_MISSING" "$(prb 'fix: x' '- Bug fix proof: no test: ')"
+for left in 'no test: <reason>' 'test_x failed before the fix (<failing line>), passes after (STATUS: OK)' 'test_x failed before the fix (got 500), passes after (<STATUS line>)' '<test> failed before the fix (got 500), passes after (STATUS: OK)'; do
+  check "placeholder left: $left" "BUG_PROOF_MISSING" "$(prb 'fix: x' "- Bug fix proof: $left")"
+done
+check "fix with proof" "OK_PR_CREATED" "$(prb 'fix: x' '- Bug fix proof: test_x failed before the fix (expected <200>, got 500), passes after (STATUS: OK)')"
+for ok in '- Bug fix proof: before the fix test_x failed, after it passes' '- Bug fix proof: test_x FAILED before, PASSED after' '- Bug fix proof: No test: typo in a comment' '* bug fix proof: passes after the fix, failed before it' '- **Bug fix proof:** test_x fails before, passes after'; do
+  check "other wording: $ok" "OK_PR_CREATED" "$(prb 'fix: x' "$ok")"
+done
+check "placeholder in other case" "BUG_PROOF_MISSING" "$(prb 'fix: x' '- Bug fix proof: No test: <Reason>')"
+check "fix that only failed before" "BUG_PROOF_MISSING" "$(prb 'fix: x' '- Bug fix proof: test_x failed before the fix')"
+check "fix with a reason" "OK_PR_CREATED" "$(prb 'fix: x' '- Bug fix proof: no test: typo in a comment')"
+check "other types need none" "OK_PR_CREATED" "$(prb 'feat: x' 'just text')"
+check "an open PR is only updated" "OK_PR_EXISTS" "$(PATH="$T/fakegh:$PATH" st $g pr 'fix: x')"
 # pr in a repository without the harness: the title is checked by the hook beside the script
 mkdir "$T/plain"; cd "$T/plain" || exit 1
 git init -q -b main . && git -c user.email=t@example.com -c user.name=test -c commit.gpgsign=false commit -q --allow-empty -m "chore: init"; git switch -q -c feat/x
