@@ -1,6 +1,18 @@
 # Guide
 
-The details behind the [README](../README.md).
+How the harness works, how to configure it, and what to do when something is off. The short version is the [README](../README.md).
+
+Other pages: [install and upgrade](install.md) · [workflow](workflow.md) · [unattended mode](unattended.md) · [saving tokens](tokens.md) · [Obsidian and synced notes](notes.md) · [public repositories](public-repositories.md)
+
+## What's inside
+
+- `AGENTS.md`: the shared rules
+- `.agents/bin/`: scripts (`check`, `lint`, `git-task`, `triage`, `gate-check`, ...), `npx agent-harness help` lists them
+- `.agents/hooks/` and `.agents/githooks/`: guards for agents and for git
+- `.agents/agents/` and `.agents/skills/`: subagents with fixed verdicts, and skills
+- `.agents/harness.json`: the one config file
+
+For day-to-day work agents use `check` and `lint`. `selftest` only tests the harness itself: you can skip it, or run it once by hand after an upgrade.
 
 ## Why deterministic scripts
 
@@ -36,9 +48,9 @@ In Claude Code the status line shows how many tokens are in the context (`◕ 15
 
 With `provider: obsidian` a task is a note, `<vault>/AI/Projects/<project>/Tasks/<name>.md`, with `status` (backlog, todo, doing, review, done), `project`, `milestone`, `priority`, `assigned` and `linear` in its frontmatter and its criteria under `## Done when`. The task id is `ABC-12` when the name starts with one, else a slug of the name. It names the handoff and `docs/design/<id>/`, so branches need no id.
 
-`.agents/bin/board` does the work (`where`, `link`, `list`, `show`, `start`, `review`, `done`): a local script costs far less than an agent and needs no 24-hour cache. The vault path comes from `git config harness.vault` or `HARNESS_VAULT`, never from a committed file. If your client's sandbox cannot write to the vault folder, add that folder yourself. The session-start hook loads the vault's `AI/AGENTS.md`; other note text is data. Decisions, designs, plans and specs live in the vault too, through links that are never committed: see [Tasks in an Obsidian vault](../README.md#tasks-in-an-obsidian-vault).
+`.agents/bin/board` does the work (`where`, `link`, `list`, `show`, `start`, `review`, `done`): a local script costs far less than an agent and needs no 24-hour cache. The vault path comes from `git config harness.vault` or `HARNESS_VAULT`, never from a committed file. If your client's sandbox cannot write to the vault folder, add that folder yourself. The session-start hook loads the vault's `AI/AGENTS.md`; other note text is data. Decisions, designs, plans and specs live in the vault too, through links that are never committed: see [Tasks in an Obsidian vault](notes.md#tasks-in-an-obsidian-vault).
 
-The `board` skill has the steps for starting, reviewing and closing a task, the status codes, and how to move a project from another board. In a public repository (`publicRepo.enabled`) the git hooks, `git-task` and the agent's command hook also look for vault paths, vault links and text copied from the project's notes; what is not covered is listed under [Public repositories](../README.md#public-repositories).
+The `board` skill has the steps for starting, reviewing and closing a task, the status codes, and how to move a project from another board. In a public repository (`publicRepo.enabled`) the git hooks, `git-task` and the agent's command hook also look for vault paths, vault links and text copied from the project's notes; what is not covered is listed under [Public repositories](public-repositories.md).
 
 ## Design before code
 
@@ -62,7 +74,7 @@ Installing into a repo with its own setup is safe. Anything that exists and diff
 
 ## Upgrade and uninstall
 
-`init` only does the first install. In a repo that already has the harness it stops with `ALREADY_INSTALLED` and points to `upgrade`. Run `upgrade` (or `upgrade --dry-run` first); the [README](../README.md#upgrade) has the steps and what is kept or overwritten. To tell your edits to a skill, subagent or template from an older harness text, the installer keeps a checksum of each one in `.agents/BASELINE`; commit that file and do not edit it. It updates harness files even when the version number is the same, ends with a `summary` line (updated, new, `.new` files to merge) and `STATUS: OK_UPGRADED`, and refuses to downgrade. To change the install mode or agents, use `migrate`.
+`init` only does the first install. In a repo that already has the harness it stops with `ALREADY_INSTALLED` and points to `upgrade`. Run `upgrade` (or `upgrade --dry-run` first); [Upgrade](install.md#upgrade) has the steps and what is kept or overwritten. To tell your edits to a skill, subagent or template from an older harness text, the installer keeps a checksum of each one in `.agents/BASELINE`; commit that file and do not edit it. It updates harness files even when the version number is the same, ends with a `summary` line (updated, new, `.new` files to merge) and `STATUS: OK_UPGRADED`, and refuses to downgrade. To change the install mode or agents, use `migrate`.
 
 To remove it: `git config --unset core.hooksPath`, delete `.agents/`, `.claude/skills` and `.claude/agents`, and take the harness parts out of `AGENTS.md`, `CLAUDE.md`, `.claude/settings.json`, `.gemini/settings.json`, `.codex/hooks.json` and `.github/workflows/`.
 
