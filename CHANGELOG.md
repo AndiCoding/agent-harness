@@ -3,9 +3,9 @@
 ## Unreleased
 
 ### May change how you work
-- **No code before design.** Code edits are refused until the task has a lane. A small change takes the fast lane with one line on why it is small (`.agents/bin/lane fast "<why>"`) and is stopped if it grows past 10 files or 400 lines. A new screen, flow or interface takes the full lane, where code stays locked until you type `approve brief`, `approve design` and `approve plan`. Notes, `docs/` and Markdown are never locked. `git-task pr` checks the same (new status `LANE`). Branches that are already open need a lane once. Turn it off with `"lane": {"lock": "off"}` in `harness.json`. See "Design comes before code" in `docs/workflow.md`.
+- **No code before design.** Code edits are refused until the task has a lane. A small change takes the fast lane with one line on why it is small (`.agents/bin/lane fast "<why>"`) and is stopped if it grows past 10 files or 400 added lines. A new screen, flow or interface takes the full lane, where code stays locked until you type `approve brief`, `approve design` and `approve plan`. Notes, `docs/` and Markdown are never locked. `git-task pr` checks the same (new status `LANE`). An approval ends when what you approved changes. Branches that are already open need a lane once, and `approve fast lane` from you when they are past the limit. Turn it off with `"lane": {"lock": "off"}` in `harness.json`. See "Design comes before code" in `docs/workflow.md`.
 - **The plan waits for you in unattended mode too.** Gates 4 and 5 still pass on their own.
-- **`gate-check 2` needs a brief.** It passed when nothing had been designed.
+- **`gate-check 2` needs a brief, and `gate-check 3` a filled-in plan.** They passed when nothing had been designed, and on the untouched templates.
 
 ### New
 - **The intake grills you.** `intake-qa` reads the code first, then asks one question at a time about users, main flow, edge cases, failure, data, scope and risk, with a recommended answer. `gate-check 0` checks that every topic is answered, that at least three answers are yours, and that there is a result to check. What the agent assumed is shown to you first.

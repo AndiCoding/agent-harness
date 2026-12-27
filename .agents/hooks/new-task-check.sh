@@ -6,24 +6,15 @@
 prompt=$(inp '.prompt // empty')
 [ -n "$prompt" ] || exit 0
 case "$prompt" in /handoff*|/clear*) exit 0 ;; esac
-# Upgraded while this session runs? Hooks and settings only load when a session starts: say so once.
-sid=$(inp '.session_id // empty' | tr -cd 'A-Za-z0-9_-')
-if [ -n "$sid" ] && [ -f "$WORK/.sessions/$sid" ]; then
-  was=$(head -n 1 "$WORK/.sessions/$sid")
-  if [ "$was" != warned ] && [ "$was" != "$(harness_stamp)" ]; then
-    echo warned > "$WORK/.sessions/$sid"
-    msg="[harness] The harness changed since this session started (upgrade or hook edit). Start a new Claude session (quit and reopen; /clear is not enough) so the new hooks and settings load."
-    jq -n --arg m "$msg" '{systemMessage:$m,hookSpecificOutput:{hookEventName:"UserPromptSubmit",additionalContext:($m + " Tell the user in one line, then answer the prompt.")}}'
-    exit 0
-  fi
-fi
 # Only the user's own words count below: machine-made blocks (agent reports, messages from other sessions, notifications, reminders, command
 # output, pasted text) become a line break; a block that is never closed runs to the end.
 tags='task-notification|system-reminder|side-sessions-event|ci-monitor-event|agent-message|teammate-message|cross-session-message|command-message|command-name|local-command-[a-z]+|pasted_content'
 prompt=$(inp '.prompt // empty | gsub("<(?<t>'"$tags"')(?![-_A-Za-z0-9])[^>]*?(/>|>[\\s\\S]*?(</\\k<t>>|\\z))"; "\n") | gsub("(?m)^[ \t]+"; "")')
-# The user's OK on a brief, design or plan. Only a whole line counts, so "do not approve the plan" and "approve the plan, but ..." do not.
+# The user's OK on a brief, design or plan. Only whole lines at the very end of
+# the message count, so "do not approve the plan", "approve the plan, but ..." and a quoted phrase with a question after it do not.
 item='(the )?(brief|design|plan|all|fast lane)'
-oks=$(printf '%s\n' "$prompt" | tr 'A-Z' 'a-z' | grep -E "^approved? $item((, | and |, and | & | \+ )$item)*[.! ]*$" | grep -Eo 'brief|design|plan|all|fast' | tr '\n' ' ')
+oks=$(printf '%s\n' "$prompt" | tr 'A-Z' 'a-z' | awk -v p="^approved? $item((, | and |, and | & | [+] )$item)*[.! ]*$" '
+  /^[ \t\r]*$/ { next } { sub(/\r$/, ""); if ($0 ~ p) keep = keep $0 "\n"; else keep = "" } END { printf "%s", keep }' | grep -Eo 'brief|design|plan|all|fast' | tr '\n' ' ')
 if [ -n "$oks" ] && [ -x "$ROOT/.agents/bin/lane" ]; then
   cwd=$(inp '.cwd // empty'); top=$(git -C "${cwd:-$ROOT}" rev-parse --show-toplevel 2>/dev/null)
   # shellcheck disable=SC2086 # one word per step
@@ -35,6 +26,17 @@ if [ -n "$oks" ] && [ -x "$ROOT/.agents/bin/lane" ]; then
     *) warn UserPromptSubmit "[harness] The approval was not recorded (${st:-lane did not run}). $(printf '%s\n' "$res" | grep -v '^STATUS:') Fix this, tell the user, and ask for the approval again." ;;
   esac
   exit 0
+fi
+# Upgraded while this session runs? Hooks and settings only load when a session starts: say so once.
+sid=$(inp '.session_id // empty' | tr -cd 'A-Za-z0-9_-')
+if [ -n "$sid" ] && [ -f "$WORK/.sessions/$sid" ]; then
+  was=$(head -n 1 "$WORK/.sessions/$sid")
+  if [ "$was" != warned ] && [ "$was" != "$(harness_stamp)" ]; then
+    echo warned > "$WORK/.sessions/$sid"
+    msg="[harness] The harness changed since this session started (upgrade or hook edit). Start a new Claude session (quit and reopen; /clear is not enough) so the new hooks and settings load."
+    jq -n --arg m "$msg" '{systemMessage:$m,hookSpecificOutput:{hookEventName:"UserPromptSubmit",additionalContext:($m + " Tell the user in one line, then answer the prompt.")}}'
+    exit 0
+  fi
 fi
 cur=$(issue_id)
 reason=""

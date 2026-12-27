@@ -6,7 +6,7 @@ description: Close a workflow gate. Checks the gate's output file and exit crite
 
 The full gates are for a new screen or flow, a new interface, or work that spans sessions. Everything else takes the fast lane in AGENTS.md (`.agents/bin/lane fast "<why>"`, build, `check` and `lint`, PR, one handoff) and does not come here.
 
-The lock: in the full lane a hook refuses code edits until the user has approved the brief, the design and the plan, in that order, by typing `approve brief`, `approve design` or `approve plan` on a line of its own (`approve brief and design` and `approve all` work too). Each is recorded only when its `gate-check` passes. `.agents/bin/lane` shows what is missing.
+The lock: in the full lane a hook refuses code edits until the user has approved the brief, the design and the plan, in that order, by typing `approve brief`, `approve design` or `approve plan` on a line of its own at the end of their message (`approve brief and design` and `approve all` work too). Each is recorded only when its `gate-check` passes, and ends when what was approved changes (ticks, links and task details may). `.agents/bin/lane` shows what is missing.
 
 | Gate | Output | Exit criterion |
 |---|---|---|

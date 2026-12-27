@@ -154,7 +154,7 @@
     "maxUsdPerCase": 0.5
   },
   "lane": {
-    "_comment": "bin/lane. lock: on = code edits are refused until the task has a lane (fast with a reason, or full with the user's OK on brief, design and plan); off = no lock. fastMaxFiles and fastMaxLines: a fast-lane branch that grows past either is stopped (Markdown, docs/ and lock files do not count). free: extra path patterns that are never locked, such as \"config/*\".",
+    "_comment": "bin/lane. lock: on = code edits are refused until the task has a lane (fast with a reason, or full with the user's OK on brief, design and plan); off = no lock. fastMaxFiles and fastMaxLines: a fast-lane branch that grows past either is stopped (added lines; Markdown, docs/ and lock files do not count). free: extra path patterns that are never locked, such as \"config/*\".",
     "lock": "on",
     "fastMaxFiles": 10,
     "fastMaxLines": 400,

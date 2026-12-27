@@ -75,12 +75,13 @@ if [ "$g" = artifacts ] || [ "$g" = 2 ]; then
 fi
 item "handoff file $h exists"            "[ -f '$h' ]"
 item "handoff is at most 30 lines"       "[ \$(wc -l < '$h') -le 30 ]"
-item "plan has steps with a verify:"     "grep -Eq '^[0-9]+\..*verify:' '$h'"
+item "plan has steps with a verify:"     "grep -E '^[0-9]+\..*verify:' '$h' | grep -Evq '^[0-9]+\.[[:space:]]*<'"
 if [ "$g" = 3 ]; then
   # The full plan (.agents/templates/plan.md): every task names files at a line, the change, its test, a verify command and an agent.
   p=".agents/work/scratch/${id:-none}/plan.md"
   item "plan file $p exists" "[ -f '$p' ]"
   if [ -f "$p" ]; then
+    item "plan is filled in, no <placeholder> left" "! grep -Eq '^(Scope:|## [0-9]+\\.|- (files|test|verify|agent):)[[:space:]]*<|^- files:.*<what changes there>|^[[:space:]]*<snippet or the exact change>' '$p'"
     miss=$(awk '
       function close_task() { if (t != "") { m = ""; split("files change test verify agent", k, " ")
           for (i = 1; i <= 5; i++) if (!(k[i] in seen)) m = m " " k[i]
