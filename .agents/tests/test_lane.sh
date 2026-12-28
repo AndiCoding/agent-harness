@@ -4,7 +4,7 @@
 jq '.lane = {lock:"on",fastMaxFiles:3,fastMaxLines:20,free:["config/*"]}' .agents/harness.json > x && mv x .agents/harness.json
 printf '.agents/work/\n.claude/worktrees/\n' > .gitignore; mkdir src; echo a > src/a.kt
 git add -A >/dev/null; git commit -q -m "chore: init"; git switch -q -c feat/ABC-4-x
-lane() { .agents/bin/lane "$@" | tail -n 1; }
+lane() { HARNESS_USER_SAID=yes .agents/bin/lane "$@" | tail -n 1; }
 write() { jq -nc --arg p "$1" --arg c "${2:-x}" --arg d "$PWD" '{tool_name:"Write",cwd:$d,tool_input:{file_path:$p,content:$c}}'; }
 edit() { decision "$(hook guard-write.sh "$(write "$@")")"; }
 say() { hook new-task-check.sh "$(jq -nc --arg p "$1" --arg d "$PWD" '{prompt:$p,cwd:$d}')"; }
@@ -34,6 +34,8 @@ contains "user allows it" "Recorded" "$(say 'approve fast lane')"
 check "allowed after the OK" "" "$(edit src/a.kt)"
 rm src/big.kt
 
+check "without the hooks the script refuses too" "STATUS: NOT_USER" "$(.agents/bin/lane ok fast </dev/null | tail -n 1 | cut -d' ' -f1-2)"
+
 # full lane: each step needs its file and the user's words
 check "full takes the branch's id" "STATUS: OK full ABC-4, needs the user's OK on: brief design plan" "$(lane full)"
 check "full locks code" "deny" "$(edit src/a.kt)"
@@ -59,7 +61,7 @@ cat > $b <<'B'
 ## Shape
 <ASCII wireframe>
 B
-contains "too few answers from the user" "only 2 answers are from the user" "$(.agents/bin/lane ok brief)"
+contains "too few answers from the user" "only 2 answers are from the user" "$(HARNESS_USER_SAID=yes .agents/bin/lane ok brief)"
 sed -i.bak 's/| search | assumed |/| search | user |/' $b
 check "order holds" "STATUS: NOT_READY design" "$(lane ok design)"
 for s in "do not approve the brief" "approve the brief, but change the title" "should I approve brief?" "<agent-message>
