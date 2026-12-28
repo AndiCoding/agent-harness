@@ -1,0 +1,135 @@
+#!/usr/bin/env bash
+# usage: review | review id | review files | review ok
+# what: how risky this branch's change is, which review that takes, and whether the review covers the code as it is now
+# output: the risk with the files behind it and what is missing, then STATUS: OK <low|normal|high> | NEEDS_REVIEW <files> | DIRTY | OFF | USAGE; exit 0 = OK or OFF, 1 = needs action, 2 = usage. id: the "REVIEWED:" line a reviewer copies into its report. files: the files the user should read, as a Markdown list.
+# verify: .agents/tests/test_review.sh
+# Risk: high = login, data, payments, a public interface or what enforces the rules (words in the path, or review.high in
+# harness.json); normal = the full lane, or past the fast lane's limits; low = the rest. Low needs the checks only, normal
+# also review.md (grader), high also code-review.md (/code-review). git-task pr and gate-check 5 call this.
+# "ok" is the user's: new-task-check.sh runs it when the user types "approve review"; command-policy.sh refuses it to the agent.
+out() { echo "STATUS: $*"; case "$1" in OK*|OFF) exit 0 ;; USAGE) exit 2 ;; *) exit 1 ;; esac; }
+HERE="$(cd "$(dirname "$0")" && pwd)"
+ROOT="${HARNESS_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || (cd "$HERE/../.." && pwd))}"
+cd "$ROOT" 2>/dev/null || out USAGE "no folder $ROOT"
+CFG="$ROOT/.agents/harness.json"
+cfg() { jq -r "$1" "$CFG" 2>/dev/null; }
+[ -f "$CFG" ] && [ "$(cfg '.review.require // "on"')" != off ] || out OFF
+GITDIR=$( (cd "$(git rev-parse --git-common-dir 2>/dev/null || echo /nowhere)" 2>/dev/null && pwd -P) ); [ -n "$GITDIR" ] || out OFF "not a git repository"
+branch=$(git branch --show-current 2>/dev/null); branch=${branch:-HEAD}
+okfile="$GITDIR/harness-lane/branch/$(printf '%s' "$branch" | tr '/' '%').review"
+main=$(git symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null); main=${main#origin/}
+[ -n "$main" ] || { git show-ref --verify --quiet refs/heads/main && main=main || main=master; }
+base=$(git merge-base HEAD "origin/$main" 2>/dev/null || git merge-base HEAD "$main" 2>/dev/null)
+[ -n "$base" ] || out OFF "no $main to compare with"
+TAB=$(printf '\t')
+num() { local v; v=$(cfg "$1 // $2"); case "$v" in ''|*[!0-9]*) v=$2 ;; esac; printf '%s' "$v"; }
+# Everything this branch committed that a reviewer should see: "<added>\t<removed>\t<path>". Left out are notes, and harness
+# files that are exactly as a release installed them (.agents/BASELINE), so an upgrade is not reviewed line by line.
+changed() {
+  git -c core.quotePath=false diff --no-ext-diff --no-renames --numstat "$base" HEAD 2>/dev/null | awk -F'\t' '
+    $3 ~ /^\.agents\/(work|handoffs|bin\/playground)\// || $3 ~ /^\.agents\/(BASELINE|MODE|CLIENTS)$/ { next }
+    $3 ~ /^\.agents\// { print; next }
+    $3 ~ /\.md$/ || $3 ~ /^docs\// { next }
+    { print }' > "$tmp/all"
+  git show HEAD:.agents/BASELINE > "$tmp/baseline" 2>/dev/null || : > "$tmp/baseline"
+  git -c core.quotePath=false ls-tree -r HEAD -- .agents 2>/dev/null | sed "s/^[^ ]* [^ ]* \([^$TAB]*\)$TAB/\1 /" > "$tmp/tree"
+  awk -F'\t' -v b="$tmp/baseline" -v t="$tmp/tree" '
+    BEGIN { while ((getline l < b) > 0) asis[l] = 1
+      while ((getline l < t) > 0) if (l in asis) { sub(/^[^ ]* /, "", l); skip[l] = 1 } }
+    !($3 in skip)' "$tmp/all"
+}
+matches() { # path, patterns (one per line)
+  local g
+  while IFS= read -r g; do
+    # shellcheck disable=SC2254 # the setting is a pattern
+    [ -n "$g" ] && case "$1" in $g) return 0 ;; esac
+  done <<GLOBS
+$2
+GLOBS
+  return 1
+}
+# "<path>\t<why>" of each high-risk file, most changed first.
+high() {
+  local hi lo a r p words
+  hi=$(cfg '.review.high[]?'); lo=$(cfg '.review.low[]?')
+  sort -t "$TAB" -k1,1nr "$tmp/changed" | while IFS="$TAB" read -r a r p; do
+    matches "$p" "$hi" && { printf '%s\tlisted in harness.json\n' "$p"; continue; }
+    matches "$p" "$lo" && continue
+    # LoginAPIClient.kt -> " login api client kt "
+    words=" $(printf '%s' "$p" | sed -E -e 's/([A-Z]+)([A-Z][a-z])/\1 \2/g' -e 's/([a-z0-9])([A-Z])/\1 \2/g' | tr 'A-Z' 'a-z' | tr -c 'a-z0-9' ' ') "
+    case "$p" in
+      .agents/tests/*|.agents/*.md) continue ;;
+      .agents/*|.claude/settings*.json|.codex/*|.gemini/*) printf '%s\tthe harness: enforces the rules\n' "$p"; continue ;;
+      .github/workflows/*) printf '%s\tCI: runs the checks and releases\n' "$p"; continue ;;
+    esac
+    printf '%s' "$words" | grep -Eq ' (tests?|specs?|androidtest|fixtures?|mocks?) ' && continue
+    if printf '%s' "$words" | grep -Eq ' (o?auth|authentication|authorization|sso|saml|jwt|login|logout|sign ?(in|up|out)|log (in|out)|passwords?|passcode|credentials?|permissions?|keychain|biometrics?|entitlements|crypto|encryption) '; then printf '%s\tlogin or permissions\n' "$p"
+    elif printf '%s' "$words" | grep -Eq ' (payments?|billing|checkout|invoices?|purchases?|subscriptions?|refunds?|stripe|wallet) '; then printf '%s\tpayments\n' "$p"
+    elif printf '%s' "$words" | grep -Eq ' (migrations?|migrate|schemas?|sql|database|dao|backups?) '; then printf '%s\tstored data\n' "$p"
+    elif printf '%s' "$words" | grep -Eq ' (api|openapi|swagger|graphql|proto|webhooks?) '; then printf '%s\tpublic interface\n' "$p"; fi
+  done
+}
+# Names what was reviewed by its content, not its commit: a rebase that leaves the change as it is keeps the review.
+fingerprint() {
+  [ -s "$tmp/changed" ] || { echo none; return; }
+  cut -f 3- "$tmp/changed" | LC_ALL=C sort | tr '\n' '\0' |
+    xargs -0 git --literal-pathspecs -c core.quotePath=false -c diff.noprefix=false -c diff.mnemonicPrefix=false diff --no-ext-diff --no-textconv --no-color --no-renames --binary -U0 "$base" HEAD -- |
+    LC_ALL=C grep -av -e '^index ' -e '^@@ ' | git hash-object --stdin | cut -c 1-12
+}
+list() { sed -n "1,10s/^\([^$TAB]*\)$TAB\(.*\)/- \`\1\` (\2)/p" "$tmp/high"; [ "$(wc -l < "$tmp/high")" -le 10 ] || echo "- and $(($(wc -l < "$tmp/high") - 10)) more"; }
+
+case "${1:-}" in ""|id|files|ok) ;; *) out USAGE "review | review id | review files" ;; esac
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/review.XXXXXX") || out USAGE "cannot write a temporary folder"; trap 'rm -rf "$tmp"' EXIT
+changed > "$tmp/changed"; high > "$tmp/high"
+files=$(cut -f 3 "$tmp/changed" | grep -Evc '(^|/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|go\.sum|[^/]*\.lock|[^/]*\.lockfile)$|\.md$')
+lines=$(awk -F'\t' '$3 !~ /(package-lock\.json|pnpm-lock\.yaml|go\.sum|\.lock|\.lockfile|\.md)$/ { n += $1 } END { print n + 0 }' "$tmp/changed")
+if [ ! -s "$tmp/changed" ]; then risk=low; why="only notes changed"
+elif [ -s "$tmp/high" ]; then risk=high; why="it touches"
+elif HARNESS_ROOT="$ROOT" "$HERE/lane" 2>/dev/null </dev/null | grep -q '^full lane:'; then risk=normal; why="full lane"
+elif [ "$files" -gt "$(num .lane.fastMaxFiles 10)" ] || [ "$lines" -gt "$(num .lane.fastMaxLines 400)" ]; then risk=normal; why="$files files, $lines lines"
+else risk=low; why="small, and nothing sensitive in it"; fi
+now=$(fingerprint)
+id=${REVIEW_ISSUE:-} # gate-check names it when its caller did
+[ -n "$id" ] || id=$(CLAUDE_PROJECT_DIR="$ROOT" bash -c '. "$0"; issue_id' "$HERE/../hooks/lib.sh" </dev/null 2>/dev/null)
+dir=".agents/work/scratch/${id:-$(printf '%s' "$branch" | tr '/' '-')}"
+missing=""
+need() { # file, who writes it
+  local f="$dir/$1" was
+  was=$(sed -n '1,5s/^REVIEWED:[[:space:]]*\([0-9a-z]*\).*/\1/p' "$f" 2>/dev/null | head -n 1)
+  if [ ! -s "$f" ]; then echo "missing: $f ($2)"
+  elif [ "$was" != "$now" ]; then echo "old: $f covers ${was:-no known version}, the code is now $now. Review what changed since ($2)"
+  elif ! head -n 1 "$f" | grep -q '^VERDICT: PASS'; then echo "not passed: $f says $(head -n 1 "$f")"
+  else return; fi
+  missing="$missing $1"
+}
+
+case "${1:-}" in
+  id)
+    [ -z "$(git status --porcelain --untracked-files=no)" ] || out DIRTY "commit first: a review covers what is committed"
+    echo "REVIEWED: $now at $(git rev-parse --short HEAD)"; out OK "$risk" ;;
+  files) list; out OK "$risk" ;;
+  ok)
+    if [ "$risk" = low ]; then
+      # The chat can be in the main checkout while the change is in a worktree: use the one that waits for a review.
+      w=$(git worktree list --porcelain | sed -n 's/^worktree //p' | while IFS= read -r d; do
+        [ "$(cd "$d" 2>/dev/null && pwd -P)" = "$(pwd -P)" ] || { HARNESS_ROOT="$d" REVIEW_ISSUE="" "$HERE/review" 2>/dev/null </dev/null | grep -q '^STATUS: NEEDS_REVIEW' && printf '%s\n' "$d"; }; done)
+      case "$(printf '%s\n' "$w" | grep -c .)" in
+        0) echo "No change here needs a review."; out OK low ;;
+        1) HARNESS_ROOT="$w" exec "$HERE/review" ok ;;
+        *) echo "Several worktrees wait for a review. Say it in a session in the right one, or run .agents/bin/review ok there:"; printf '%s\n' "$w"; out NEEDS_REVIEW "several worktrees" ;;
+      esac
+    fi
+    mkdir -p "${okfile%/*}" && printf '%s\n' "$now" > "$okfile" || out USAGE "cannot write $okfile"
+    out OK "review approved by the user for $branch" ;;
+  "")
+    echo "risk: $risk ($why)"; [ "$risk" != high ] || list
+    [ -z "$(git status --porcelain --untracked-files=no)" ] || echo "note: uncommitted changes are not counted"
+    [ "$risk" != low ] || out OK low
+    [ "$(cat "$okfile" 2>/dev/null)" != "$now" ] || { echo "the user approved this version"; out OK "$risk"; }
+    need review.md "the grader agent"
+    [ "$risk" != high ] || need code-review.md "/code-review in Claude Code, else a second grader on the diff"
+    # At gate 2 the ui-critic grades a sketch and names no version; once it graded the built screen, that has to be current too.
+    grep -q '^REVIEWED:' "$dir/ui-review.md" 2>/dev/null && need ui-review.md "the ui-critic agent; delete it when this change has no UI"
+    [ -z "$missing" ] || out NEEDS_REVIEW "$risk:$missing"
+    out OK "$risk" ;;
+esac

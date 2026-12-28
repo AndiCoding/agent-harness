@@ -187,7 +187,8 @@ do_ sh -c "echo $agents > '$T/.agents/CLIENTS'"
 do_ mkdir -p "$T/.agents"; do_ sh -c "echo $mode > '$T/.agents/MODE'"
 # What this version ships, so the next upgrade can tell your edits from ours. A repair changes no version, so it leaves this alone.
 if [ $dry = no ] && [ $repair = no ]; then
-  texts=$(for f in $files; do is_text "$f" && echo "$f"; done)
+  # Scripts and hooks are in it too: bin/review leaves out what is exactly as installed.
+  texts=$(printf '%s\n' "$files" | grep '^\.agents/')
   (cd "$SRC" && printf '%s\n' "$texts" | git hash-object --no-filters --stdin-paths) | paste -d' ' - <(printf '%s\n' "$texts") > "$T/.agents/BASELINE"
 fi
 

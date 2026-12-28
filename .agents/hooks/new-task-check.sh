@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # usage: UserPromptSubmit hook. Reads the prompt JSON on stdin.
-# output: when the user types "approve brief" (design, plan, all, fast lane) on a line of its own, records it with bin/lane; once per session, a note to start a new session when the harness changed since it started; one line asking for /handoff then /clear when the prompt starts a new task (judged on the user's own words, not on machine-made blocks in the prompt); once per band, a context reminder for the user (context.compactAt, default 150K tokens: /compact, or say you want to clear; context.clearAt, default 250K: say you want to clear now); a clear-the-chat phrase gets only the handoff reminder; silent otherwise.
+# output: when the user types "approve brief" (design, plan, all, fast lane, review) on a line of its own, records it with bin/lane or bin/review; once per session, a note to start a new session when the harness changed since it started; one line asking for /handoff then /clear when the prompt starts a new task (judged on the user's own words, not on machine-made blocks in the prompt); once per band, a context reminder for the user (context.compactAt, default 150K tokens: /compact, or say you want to clear; context.clearAt, default 250K: say you want to clear now); a clear-the-chat phrase gets only the handoff reminder; silent otherwise.
 # verify: .agents/tests/test_new_task_check.sh
 . "$(dirname "$0")/lib.sh"
 prompt=$(inp '.prompt // empty')
@@ -12,13 +12,21 @@ tags='task-notification|system-reminder|side-sessions-event|ci-monitor-event|age
 prompt=$(inp '.prompt // empty | gsub("<(?<t>'"$tags"')(?![-_A-Za-z0-9])[^>]*?(/>|>[\\s\\S]*?(</\\k<t>>|\\z))"; "\n") | gsub("(?m)^[ \t]+"; "")')
 # The user's OK on a brief, design or plan. Only whole lines at the very end of
 # the message count, so "do not approve the plan", "approve the plan, but ..." and a quoted phrase with a question after it do not.
-item='(the )?(brief|design|plan|all|fast lane)'
+item='(the )?(brief|design|plan|all|fast lane|review)'
 oks=$(printf '%s\n' "$prompt" | tr 'A-Z' 'a-z' | awk -v p="^approved? $item((, | and |, and | & | [+] )$item)*[.! ]*$" '
-  /^[ \t\r]*$/ { next } { sub(/\r$/, ""); if ($0 ~ p) keep = keep $0 "\n"; else keep = "" } END { printf "%s", keep }' | grep -Eo 'brief|design|plan|all|fast' | tr '\n' ' ')
+  /^[ \t\r]*$/ { next } { sub(/\r$/, ""); if ($0 ~ p) keep = keep $0 "\n"; else keep = "" } END { printf "%s", keep }' | grep -Eo 'brief|design|plan|all|fast|review' | tr '\n' ' ')
 if [ -n "$oks" ] && [ -x "$ROOT/.agents/bin/lane" ]; then
   cwd=$(inp '.cwd // empty'); top=$(git -C "${cwd:-$ROOT}" rev-parse --show-toplevel 2>/dev/null)
+  # A review is recorded by bin/review, the rest by bin/lane.
+  rv=""
+  case " $oks" in *" review "*) rv=$(HARNESS_ROOT="${top:-$ROOT}" "$ROOT/.agents/bin/review" ok 2>&1); oks=$(printf ' %s' "$oks" | sed 's/ review / /g') ;; esac
+  res=""
   # shellcheck disable=SC2086 # one word per step
-  res=$(HARNESS_ROOT="${top:-$ROOT}" "$ROOT/.agents/bin/lane" ok $oks 2>&1)
+  case "$oks" in *[a-z]*) res=$(HARNESS_ROOT="${top:-$ROOT}" "$ROOT/.agents/bin/lane" ok $oks 2>&1) ;; esac
+  # One message for both; the one that went wrong decides what it says.
+  if [ -z "$res" ]; then res=$rv; elif [ -n "$rv" ]; then
+    case "$(printf '%s\n' "$rv" | tail -n 1)" in "STATUS: OK"*) res="$res; $(printf '%s\n' "$rv" | sed -n 's/^STATUS: OK //p')" ;; *) res=$(printf '%s\n%s\n' "$res" "$rv") ;; esac
+  fi
   st=$(printf '%s\n' "$res" | sed -n 's/^STATUS: //p' | tail -n 1)
   case "$st" in
     OK*) warn UserPromptSubmit "[harness] Recorded: ${st#OK }." ;;
