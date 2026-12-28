@@ -29,6 +29,7 @@ if [ -n "$oks" ] && [ -x "$ROOT/.agents/bin/lane" ]; then
   fi
   st=$(printf '%s\n' "$res" | sed -n 's/^STATUS: //p' | tail -n 1)
   case "$st" in
+    "OK nothing"*) warn UserPromptSubmit "[harness] Nothing here waits for a review, so there was nothing to approve." ;;
     OK*) warn UserPromptSubmit "[harness] Recorded: ${st#OK }." ;;
     OFF*) ;;
     *) warn UserPromptSubmit "[harness] The approval was not recorded (${st:-lane did not run}). $(printf '%s\n' "$res" | grep -v '^STATUS:') Fix this, tell the user, and ask for the approval again." ;;

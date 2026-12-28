@@ -81,8 +81,8 @@ esac
 # (a search, a commit message) may name it, unless they redirect or run something inside.
 forged=$(printf '%s\n' "$segments" | awk '
   { t = $0; gsub(/["\047\\]/, "", t); gsub(/[ \t]+/, " ", t); sub(/^ /, "", t); split(t, w, " ")
-    reads = w[1] ~ /^(git|gh|grep|rg|echo|printf|cat|head|tail|ls|jq)$/ && $0 !~ /`|\$\(/
-    if (!reads && t ~ /(^|[ \/;&|(])(lane|review) ok( |;|\)|$)/) print "y"
+    reads = w[1] ~ /^(git|gh|grep|rg|echo|printf|cat|head|tail|ls|jq|([^ ]*\/)?git-task)$/ && $0 !~ /`|\$\(/
+    if (!reads && t ~ /(^|[ \/;&|(])(lane|review) ok([ ;)<>#]|$)/) print "y"
     if (t ~ /harness-lane/ && (!reads || t ~ />/)) print "y" }' | head -n 1)
 if [ -n "$forged" ]; then
   harness_event command-policy deny-approval Bash - -
