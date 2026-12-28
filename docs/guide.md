@@ -58,6 +58,24 @@ For a new screen, flow or landing page, the `design` skill (or `/design` in Clau
 
 `docs/design/` is the source of truth (with an Obsidian board a link into the vault); a published artifact (a claude.ai page, a v0 link) is only a copy for viewing, because it is often private to one person. A mockup made as an artifact is exported in the same task (source plus a PNG), and `gate-check 2`, `4` and `5` fail on an artifact link in `docs/design/` with no copy named on the same line, and on a relative link in `docs/design/README.md` or `decisions.md` whose file is missing. `docs/design/README.md` holds the reading rules and an index of every mockup with its status (proposed, chosen, rejected, built), and `docs/design/decisions.md` is the one home for design decisions. Setup creates those files from `.agents/templates/design/` for projects with UI (`design.ui` in `harness.json`), only when missing, and a nested `docs/design/CLAUDE.md` loads the README only when Claude works in that folder. Architecture diagrams go beside the architecture docs (`docs/architecture/` by default), Mermaid first. The board only gets links to these files on main, proposed by `pr-impact` and written after the merge. `upgrade` lists artifact links that still need an export.
 
+### A design canvas (optional)
+
+[Easel](https://github.com/nemodleo/easel) shows the mockups on a canvas in your browser. You and your agents edit the same HTML files: change text or styling yourself, or pin a comment to an element for the agent. It replaces notes about how a design should look. Handoffs still carry status, plan and dead ends. It is off by default and needs Node 20.
+
+```bash
+.agents/bin/design on      # new mockups go in docs/design/screens/<ISSUE>/
+.agents/bin/design open    # prints the canvas address
+.agents/bin/detect --mcp   # prints the command that gives Claude or Gemini the canvas tools
+```
+
+- **Version:** `design.easel.version` in `harness.json` is exact, and Easel's own update check is off. Easel is a young project, so read its changes before you raise it, and stop a canvas that is already open, or it keeps the old version.
+- **Port:** each design folder has its own, so several projects can be open at once. Worktrees that link to the same vault folder share one canvas. If two folders get the same port, `design open` says `PORT_BUSY`: set `design.easel.port`.
+- **Approval:** a changed file in the issue's mockup folder ends `approve design`, with or without the canvas. Files shared by several issues (`docs/design/assets/`, `docs/design/mockups/`) and boards lying directly in `screens/` are not covered.
+- **Privacy:** the canvas listens on your computer only. Its "Live share" button sends an encrypted copy through the maker's relay to whoever has the link; leave it off for private work.
+- **Obsidian:** the canvas keeps its layout in `board.json` beside the mockups. With Obsidian Sync, `.html` and `.json` files need "Sync all other types" under Settings → Sync, or they stay on this computer.
+- **Not used:** Easel's Claude Code plugin and `easel-canvas connect`. The plugin wakes a session by itself, and `connect` adds a version that is not pinned.
+- **Turn it off:** `.agents/bin/design off`. The mockups stay as plain HTML.
+
 ## Install modes
 
 **committed** (the default) puts everything in `.agents/`, with two small links in `.claude/` if you use Claude, all committed, so every clone and teammate gets the same harness. **ignore** is for repos you share but don't want to change, like a work repo: the same files go in but are listed in `.git/info/exclude`, Claude's hooks go in `.claude/settings.local.json`, and no CI files are added, so `git status` stays clean. Worktrees made with `git-task start` get their own copy. **standard** is committed with real copies in `.claude/skills` and `.claude/agents` instead of links, for Windows or tools that don't follow symlinks; setup keeps the copies in sync and lint complains if they drift. You always edit the originals in `.agents/`.

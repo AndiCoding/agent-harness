@@ -127,6 +127,7 @@
       "install-statusline --apply",
       "harness-install",
       "detect --apply",
+      "design on",
       "eval"
     ],
     "mode": "unattended",
@@ -135,6 +136,7 @@
       "git-task merge",
       "harness-install",
       "install-statusline --apply",
+      "design on",
       "eval"
     ],
     "autoAllow": "clean",
@@ -192,12 +194,13 @@
   "maxCommandLines": 10,
   "maxCommandChars": 600,
   "design": {
-    "_comment": "Design work lives in docs/design/ (mockups, briefs, decisions.md); diagrams beside the architecture docs. artifactHosts: links to these hosts are copies for viewing and need an exported copy in docs/design/ (gate-check artifacts). ui: auto | true | false decides whether setup adds docs/design/.",
+    "_comment": "Design work lives in docs/design/ (mockups, briefs, decisions.md); diagrams beside the architecture docs. artifactHosts: links to these hosts are copies for viewing and need an exported copy in docs/design/ (gate-check artifacts). ui: auto | true | false decides whether setup adds docs/design/. easel: the optional design canvas (.agents/bin/design). on: mockups go in docs/design/screens/<ISSUE>/, where you and agents edit the same HTML. version: the exact easel-canvas version that runs. port: 0 = one per design folder.",
     "artifactHosts": [
       "claude.ai",
       "claude.site",
       "v0.dev"
     ],
-    "ui": "auto"
+    "ui": "auto",
+    "easel": { "on": false, "version": "0.6.2", "port": 0 }
   }
 }

@@ -43,6 +43,12 @@ Every `.agents/bin` script ends with `STATUS: <CODE> [detail]`. Act on the code;
 | | NEEDS_REVIEW `<risk>: <files>` | get each review named above the line (gate-review skill, "Review by risk"), rerun |
 | | DIRTY | commit first: a review covers committed code |
 | | NO_BASE `<branch>` | this clone lacks the branch the work started from: fetch it as the line above says, rerun |
+| `design` (design canvas) | OK | continue; `open` printed the address: give it to the user |
+| | OFF | no canvas in this project: mockups go where `design path <issue>` says |
+| | NO_NODE | Node 20 or newer is missing: tell the user; continue without the canvas |
+| | NO_DESIGN | make `docs/design` the way the line above says, rerun |
+| | PORT_BUSY `<port>` | tell the user what the line above says; do not stop a program you did not start |
+| | FAILED | show the lines above; continue without the canvas |
 | `board-cache` (not for provider obsidian) | FRESH | use the lines shown; no board call |
 | | STALE / MISSING / TOO_LONG | board-scout `related` |
 | `board` (provider obsidian) | any | the table in the board skill |

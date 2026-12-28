@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### After you upgrade
+1. **Want the design canvas?** Merge `design.easel` and the two `design on` entries (`policy.askScripts`, `policy.unattendedAsk`) from `.agents/harness.json.new` first. Without those entries an agent can turn the canvas on without asking.
+
+### May change how you work
+- **A mockup is part of `approve design`.** The approval ends when a file in the issue's mockup folder changes. Notes, backups, and a PNG beside the HTML file it shows do not count. A design with a mockup that you approved before the upgrade needs `approve design` once more.
+
+### New
+- **An optional design canvas.** With `.agents/bin/design on`, mockups open in [Easel](https://github.com/nemodleo/easel), where you and your agents edit the same HTML files instead of passing notes. Off by default, pinned to one version, with its own port for each design folder. See "A design canvas" in `docs/guide.md`.
+
+### Fixed
+- `approve design` typed in the main checkout reaches a worktree whose design changed after you approved it.
+
 ## 0.9.2
 
 ### After you upgrade

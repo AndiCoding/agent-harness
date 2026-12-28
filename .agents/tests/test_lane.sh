@@ -88,7 +88,17 @@ sed -i.bak 's/- \[ \] the/- [x] the/' $b; echo '## Links' >> $b; echo '- note: l
 check "ticks and links are fine" "STATUS: OK full ABC-4" "$(lane)"
 cp $b "$T/b"; cp $pl "$T/pl"; sed -i.bak 's/| search | user/| nothing | user/' $b
 check "a changed answer needs a new OK" "STATUS: NEEDS_OK brief" "$(lane)"
-cp "$T/b" $b; printf '\n## 2. More\n' >> $pl
+cp "$T/b" $b; mkdir -p docs/design/screens/ABC-4; for m in docs/design/ABC-4/mockup.html docs/design/screens/ABC-4/list.html; do echo '<p>a</p>' > $m
+  check "a new mockup needs a new OK: $m" "STATUS: NEEDS_OK design" "$(lane)"; lane ok design >/dev/null
+  check "approved with it" "STATUS: OK full ABC-4" "$(lane)"
+  echo '<p>b</p>' > $m; check "a changed mockup needs a new OK: $m" "STATUS: NEEDS_OK design" "$(lane)"; rm $m; lane ok design >/dev/null
+done
+for m in docs/design/ABC-4/mockup.png docs/design/screens/ABC-4/app.js; do echo a > $m; lane ok design >/dev/null; echo b > $m; check "every kind of file counts: $m" "STATUS: NEEDS_OK design" "$(lane)"; rm $m; done
+echo '<p>' > docs/design/ABC-4/mockup.html; lane ok design >/dev/null; echo p > docs/design/ABC-4/mockup.png; echo n > docs/design/ABC-4/notes.md
+check "its picture and notes do not" "STATUS: OK full ABC-4" "$(lane)"; rm docs/design/ABC-4/mockup.* docs/design/ABC-4/notes.md; lane ok design >/dev/null
+mkdir -p docs/design/screens/ABC-5; echo x > docs/design/screens/ABC-5/a.html; echo '{}' > docs/design/board.json
+check "another task's mockup and the canvas layout do not count" "STATUS: OK full ABC-4" "$(lane)"
+printf '\n## 2. More\n' >> $pl
 check "a new task needs a new OK" "STATUS: NEEDS_OK plan" "$(lane)"
 cp "$T/pl" $pl; rm -f $b.bak
 check "back as approved" "STATUS: OK full ABC-4" "$(lane)"
@@ -121,6 +131,9 @@ check "ends with the next commit" "STATUS: NO_LANE main" "$(lane)"
 HARNESS_ROOT="$w" .agents/bin/lane full T-7 >/dev/null; mkdir -p "$w/docs/design/T-7"; cp "$T/b" "$w/docs/design/T-7/brief.md"
 contains "from the main checkout" "approved for T-7: brief" "$(say 'approve brief')"
 check "in the worktree" "STATUS: NEEDS_OK design plan" "$(HARNESS_ROOT="$w" .agents/bin/lane | tail -n 1)"
+cp "$T/pl" "$w/docs/design/T-7/plan.md"; mkdir -p "$w/.agents/work"; cp .agents/work/ABC-4.md "$w/.agents/work/T-7.md"; say 'approve design and plan' >/dev/null
+echo x > "$w/docs/design/T-7/mockup.html"; contains "a mockup changed later: also from the main checkout" "approved for T-7: design" "$(say 'approve design')"; rm "$w/docs/design/T-7/mockup.html" "$w/.agents/work/T-7.md"
+rm .git/harness-lane/task/T-7/design .git/harness-lane/task/T-7/plan
 .agents/bin/git-task start fix/two >/dev/null 2>&1; HARNESS_ROOT="$PWD/.claude/worktrees/fix-two" .agents/bin/lane full T-8 >/dev/null
 contains "two waiting: not guessed" "Several worktrees wait" "$(say 'approve design')"
 # finished: the same names later start without a lane

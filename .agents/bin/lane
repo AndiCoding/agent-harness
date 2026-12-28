@@ -40,7 +40,16 @@ sum_of() { # step
   case "$1" in brief) h='Intake|Done when' ;; design) h='Design|Shape|Wireframe' ;; plan) f=$(HARNESS_ROOT="$ROOT" "$HERE/plan" path "$value" 2>/dev/null | head -n 1) ;; esac
   [ -f "$f" ] || return 0
   if [ "$1" = plan ]; then grep -E '^(Scope:|Try:|###? )' "$f"
-  else awk -v h="$h" '/^## /{ on = ($0 ~ ("^## (" h ")")) } on' "$f"; fi | sed -e 's/\[[xX]\]/[ ]/g' -e 's/[[:space:]]*$//' | cksum | tr ' ' '-'
+  else awk -v h="$h" '/^## /{ on = ($0 ~ ("^## (" h ")")) } on' "$f"; [ "$1" != design ] || mockups; fi | sed -e 's/\[[xX]\]/[ ]/g' -e 's/[[:space:]]*$//' | cksum | tr ' ' '-'
+}
+# The task's mockups are part of the design OK: a canvas (bin/design) makes them easy to change after it. Every file in its
+# two folders counts, except notes, backups and the picture of an HTML mockup beside it (an export, not the design).
+mockups() {
+  find -L "docs/design/$value/" "docs/design/screens/$value/" -type f ! -name '*.md' ! -name '*.bak' ! -path '*/.*' 2>/dev/null | LC_ALL=C sort |
+    while IFS= read -r m; do
+      case "$m" in *.png) [ ! -f "${m%.png}.html" ] || continue ;; esac
+      printf '%s %s\n' "$m" "$(cksum < "$m")"
+    done
 }
 approved() { # step: the user's OK is there and still covers the file
   local was now
@@ -104,7 +113,7 @@ elsewhere() { # fast | step: prints the folder of each worktree that waits for t
     case "$1:$l" in
       fast:fast) [ -f "$S/branch/$(key "$r").big" ] || printf '%s\n' "$d" ;;
       fast:*|*:fast) ;;
-      *) for s in brief design plan; do [ -f "$S/task/$v/$s" ] || { printf '%s\n' "$d"; break; }; done ;;
+      *) case "$(HARNESS_ROOT="$d" "$HERE/lane" </dev/null 2>/dev/null | tail -n 1)" in "STATUS: NEEDS_OK"*) printf '%s\n' "$d" ;; esac ;;
     esac
   done
 }

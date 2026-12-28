@@ -11,6 +11,7 @@ This folder is the source of truth for mockups, briefs and design decisions. A p
 ## Layout
 - `decisions.md`: design decisions, open choices first.
 - `<ISSUE>/`: brief and mockup for one issue.
+- `screens/<ISSUE>/`: mockups when the design canvas is on (`.agents/bin/design`); the brief stays in `<ISSUE>/`. `board.json`, `comments.json` and `tokens.json` belong to the canvas.
 - `mockups/`: boards shared by several issues, each with a PNG.
 - Architecture diagrams are not here: they live beside the architecture docs (`docs/architecture/` by default). User flows are design and stay here.
 
