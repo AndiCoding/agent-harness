@@ -12,6 +12,12 @@
 - **Plans have milestones, and tasks can be built side by side.** Each milestone is something you can try and becomes one pull request. Tasks name their files and what they come after; `bin/plan` finds tasks that would clash and says which can start. `git-task split` gives each its own worktree and agent (3 at most), `git-task join` merges it back once it has touched only its own files.
 - **The plan is kept beside the brief,** in `docs/design/<ISSUE>/plan.md`, so it follows you to another computer. A plan in the old scratch folder still works, and one without milestones is one list, done in order.
 - **The intake grills you.** `intake-qa` reads the code first, then asks one question at a time about users, main flow, edge cases, failure, data, scope and risk, with a recommended answer. `gate-check 0` checks that every topic is answered, that at least three answers are yours, and that there is a result to check. What the agent assumed is shown to you first.
+- **`init` asks where to save, and sets it up.** In a terminal it asks for the board (Obsidian, Linear or none), finds your vault, suggests the project's folder in `AI/Projects`, links the notes folders, sets you as git author for the repository and, if you say yes, gives Claude write access to that folder, `AI/Log` and `AI/Memory`. It shows the plan first and reuses a folder that exists. In a project that already has the harness, run `.agents/bin/connect`. See "Where things are saved" in `docs/install.md`.
+- **Linear: pick the team and project in Claude.** Choose Linear at install and say "connect Linear" in your first session. It lists your teams and projects, and creates a project only after your yes. No API key.
+- **`doctor` lists what is still missing**, each with the command that fixes it. It changes nothing.
+
+### Fixed
+- `lint` took `process.exit(` for the skip marker `xit(`.
 
 ## 0.9.1
 

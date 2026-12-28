@@ -47,7 +47,8 @@ cp ../help.ok .agents/bin/help
 # A test skip added since the branch point fails lint; an explained one, old ones and Markdown do not.
 git add -A >/dev/null; git commit -q -m "chore: init"
 mkdir -p src; printf '@Test fun a() {}\n' > src/ATest.kt; git add -A >/dev/null; git commit -q -m "test: a"
-check "no skip: clean" "STATUS: OK" "$(.agents/bin/lint | tail -n1)"
+mkdir -p src; echo 'process.exit(0);' > src/end.js; git add -A >/dev/null
+check "no skip: clean, and exit( is not xit(" "STATUS: OK" "$(.agents/bin/lint | tail -n1)"
 printf '@Ignore @Test fun a() {}\n' > src/ATest.kt
 contains "new skip is found" "new test skip (@Ignore) in src/ATest.kt" "$(.agents/bin/lint)"
 git add -A >/dev/null; git commit -q -m "test: skip a"

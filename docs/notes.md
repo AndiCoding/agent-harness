@@ -4,6 +4,8 @@ Keep handoffs, decisions, designs and tasks in Obsidian or other synced notes.
 
 ## Tasks in an Obsidian vault
 
+`.agents/bin/connect` sets this up for you ([where things are saved](install.md#where-things-are-saved)). By hand:
+
 Besides Linear, GitHub, Jira and a `BOARD.md` file, the board can be task notes in an Obsidian vault on the same computer. Set the project in `.agents/board.md` (after an upgrade, copy the adapter section from `board.md.new`):
 
 ```

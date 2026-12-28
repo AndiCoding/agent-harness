@@ -23,7 +23,10 @@ function run(file, args, cwd) {
 }
 const usage = `agent-harness ${version}
   init [dir] [claude] [codex] [gemini] [antigravity] [--mode=committed|ignore|standard] [--owner=<login>] [--license=mit|none]
-            [--dry-run | --no-setup]                first install; Claude only unless you name more. In a terminal it asks for the mode and shows the agents as a list (space to toggle)
+            [--dry-run | --no-setup]                first install; Claude only unless you name more. In a terminal it asks for the mode, the agents and where to save
+            [--board=obsidian|linear|none ...]      with any connect flag it also runs connect with those flags
+  connect [flags]                                   choose the board and where to save, the git author and Claude's write access; asks in a terminal
+  doctor [--remote]                                 what is still missing in this project, with the command for each; changes nothing
   upgrade [dir] [--dry-run]                         update an installed harness; your files, and skills you edited, get a .new, never overwritten
   repair [--dry-run] [dir]                          check and fix what silently disables protection (hooks, links, git hooks, missing files); never changes your files or the version
   agents [claude,codex,...] [dir]                   show the agents this project uses; with a list, switch to them (same as migrate --agents=)
@@ -43,6 +46,21 @@ const MODES = `  1) committed  .agents/ + links, committed for the whole team (r
 
 function install(flags, dir) {
   process.exit(run(path.join(pkg, '.agents', 'bin', 'harness-install'), [dir, ...flags]));
+}
+// Flags for bin/connect, which runs in the new project after a first install (and asks there when nothing is given).
+const isConnect = (a) => /^--(board|vault|project|area|team|author)=/.test(a) || a === '--create' || a === '--access';
+function installAndConnect(flags, dir, connect, asks) {
+  const board = connect.filter((a) => a.startsWith('--board='));
+  const code = run(path.join(pkg, '.agents', 'bin', 'harness-install'), [dir, ...flags, ...board]);
+  if (code || flags.includes('--dry-run')) process.exit(code);
+  const bin = path.join(dir, '.agents', 'bin');
+  if (!asks && !connect.length) process.exit(0);
+  console.log('');
+  const c = run(path.join(bin, 'connect'), connect, dir);
+  console.log('');
+  run(path.join(bin, 'doctor'), [], dir);
+  console.log(c ? 'STATUS: INSTALLED_NOT_CONNECTED (run .agents/bin/connect again)' : 'STATUS: OK_INSTALLED');
+  process.exit(c);
 }
 if (cmd === 'repair') {
   const dir = path.resolve(rest.filter((a) => !a.startsWith('--'))[0] || process.cwd());
@@ -68,7 +86,8 @@ if (cmd === 'upgrade') {
 if (cmd === 'init' || cmd === 'migrate') {
   const AGENTS = ['claude', 'codex', 'gemini', 'antigravity'];
   const named = rest.filter((a) => AGENTS.includes(a.toLowerCase())).map((a) => a.toLowerCase());
-  const flags = rest.filter((a) => a.startsWith('--'));
+  const connect = cmd === 'init' ? rest.filter(isConnect) : [];
+  const flags = rest.filter((a) => a.startsWith('--') && !connect.includes(a));
   if (named.length) flags.push(`--agents=${named.join(',')}`);
   const dir = path.resolve(rest.filter((a) => !a.startsWith('--') && !AGENTS.includes(a.toLowerCase()))[0] || process.cwd());
   const hasMode = flags.some((f) => f.startsWith('--mode='));
@@ -80,7 +99,8 @@ if (cmd === 'init' || cmd === 'migrate') {
   }
   const hasAgents = flags.some((f) => f.startsWith('--agents='));
   // Prompts only for a bare `init` (or `init <dir>`) in a terminal; any agent name or flag means no questions.
-  if (installed || !process.stdin.isTTY || named.length || flags.length) install(flags, dir);
+  if (installed) { if (connect.length) console.log('note    the harness is already here; to connect it: .agents/bin/connect ' + connect.join(' ')); install(flags, dir); }
+  if (!process.stdin.isTTY || named.length || flags.length || connect.length) installAndConnect(flags, dir, connect, false);
   const rl = require('readline').createInterface({ input: process.stdin, output: process.stdout });
   const lines = rl[Symbol.asyncIterator]();
   const ask = async (q) => { process.stdout.write(q); const r = await lines.next(); return r.done ? '' : r.value.trim(); };
@@ -96,7 +116,7 @@ if (cmd === 'init' || cmd === 'migrate') {
       const a = await pickAgents(AGENTS, ['claude']);
       if (a.length) extra.push(`--agents=${a.join(',')}`);
     }
-    install([...flags, ...extra], dir);
+    installAndConnect([...flags, ...extra], dir, connect, true);
   })();
 } else main();
 

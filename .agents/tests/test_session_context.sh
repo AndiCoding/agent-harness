@@ -16,7 +16,7 @@ case "$out" in *"line 31"*) echo "  handoff not capped"; FAILS=$((FAILS + 1)) ;;
 check "line count" "33" "$(printf '%s\n' "$out" | wc -l | tr -d ' ')"
 # The board line shows only when .agents/board.md names a board.
 case "$out" in *"from the board"*) echo "  board check without a board"; FAILS=$((FAILS + 1)) ;; esac
-sed 's/^provider: none/provider: linear/' .agents/board.md > x && mv x .agents/board.md
+sed -e 's/^provider: none/provider: linear/' -e 's/^project:.*/project: Demo/' .agents/board.md > x && mv x .agents/board.md
 out=$(hook session-context.sh '{"source":"startup"}')
 check "line count with a board" "34" "$(printf '%s\n' "$out" | wc -l | tr -d ' ')"
 contains "board check on start" "get ABC-12 from the board" "$out"

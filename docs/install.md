@@ -15,6 +15,27 @@ npx github:AndiCoding/agent-harness#vX.Y.Z init
 
 It asks for an install mode, then shows the agents as a list with Claude ticked: move with the arrow keys, press space to tick Codex, Gemini or Antigravity, enter to confirm. Without a terminal, or with any flag, it installs for Claude only; name more to skip the questions (`init claude codex`) or add them later (`agents claude,codex`). Then it sets everything up. It also writes `.github/CODEOWNERS` for the files that hold the checks and agent rules, with the owner taken from the GitHub remote (or `--owner=<login>`), and a `LICENSE` only when you ask (`--license=mit`; the default is none, so a private project does not become MIT by accident). Both are yours afterwards and never overwritten. Code owners only bite once the default branch requires their review; `init` prints the rule to set. It detects your stack (Gradle, npm, Python, Cargo, Go, SwiftPM, Xcode), adds the matching build and test checks, writes a Dependabot config, and recommends MCP servers that fit the project. Needs `git`, `jq`, `bash` and Node 18.
 
+### Where things are saved
+
+In a terminal, `init` then runs `.agents/bin/connect`. It asks the questions below, shows what it will do, and writes nothing before your yes. Run it again at any time to change an answer: links and write access for the old folder go, and the notes in it stay where they are.
+
+| Question | What it does |
+|---|---|
+| **Board** | Obsidian, Linear or none. For GitHub, Jira or a file, edit `.agents/board.md`. |
+| **Obsidian: vault** | Suggests the vaults Obsidian knows on this computer, and saves your choice in `git config harness.vault`. |
+| **Obsidian: project** | Suggests the folder in `AI/Projects` with the repository's name. A folder that exists is reused and none of its notes change. When several repositories share it, each gets a subfolder. Then it links the notes folders ([notes](notes.md)). |
+| **Obsidian: write access** | Lets Claude write in the project's folder, `AI/Log` and `AI/Memory` without asking, not in the rest of `AI/`. It goes in `.claude/settings.local.json`, for edits and for the Bash sandbox. Edits to files that steer agents keep asking. |
+| **Linear: team and project** | Picked in your first Claude session, which has the sign-in: say "connect Linear". It lists your teams and projects, and creates a project only after your yes. A new team you make in Linear yourself. |
+| **Git author** | For this repository only. Suggests your GitHub no-reply address when `gh` is signed in. Skipped when the repository has one. |
+
+Without a terminal, give the answers as flags. A new vault folder then needs `--create`, and write access needs `--access`:
+
+```sh
+npx 'github:AndiCoding/agent-harness#vX.Y.Z' init --board=obsidian --vault="$HOME/Notes" --project=my-app --create --access --author=auto
+```
+
+`.agents/bin/doctor` lists what is still missing, each with the command that fixes it: hooks, checks for your stack, the board, the links, the git author. It changes nothing. `doctor --remote` also asks GitHub about branch protection.
+
 Pick **committed** (the default) if you also run agents in the cloud, like Claude Code on the web: the harness travels with the repo, so cloud sessions get the same rules, hooks and scripts. With **ignore** the harness stays on your machine only, so cloud sessions run without it and you need to run the agents locally.
 
 ## Upgrade
