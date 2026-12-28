@@ -38,8 +38,8 @@ Pick the lane by size, record it with `.agents/bin/lane` and say which one you t
 
 ## Delegation
 - Delegate what would flood this context: wide searches, logs, big MCP lookups, files over ~400 lines, and review by a context that has not seen your reasoning. Handing the same task to an agent does not improve it; it only costs more. Hooks warn at 40 KB of direct tool output and stop at 80 KB.
-- Use the agents in `.agents/agents/` (each sets its model: haiku to look up, sonnet to code, opus to judge); a general subagent must name a model. This is standing permission to start them.
-- One task per agent, with a full brief: goal, files it owns, files it may only read, verify command, what to report (`.agents/templates/report.md`).
+- Use the agents in `.agents/agents/` (each sets its model: haiku to look up, sonnet to code, opus to judge and for hard coding tasks); a general subagent must name a model. This is standing permission to start them.
+- One task per agent, with a full brief (skill `brief-agent`): goal, files it owns, files it may only read, verify command, what to report (`.agents/templates/report.md`).
 
 ## Code and git
 - Before writing code, stop at the first yes: does it need to exist? already in the codebase? standard library? installed dependency? one line? Never cut validation, error handling, security or accessibility. A new boundary gets a short ADR in `docs/decisions/`.

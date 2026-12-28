@@ -31,7 +31,7 @@ The lock: in the full lane a hook refuses code edits until the user has approved
 1. `.agents/bin/git-task start <type>/<ISSUE>-m1-<slug>` from main, then `.agents/bin/lane full <ISSUE>` there. Work in that worktree. The approvals hold for every milestone of the plan.
 2. `.agents/bin/plan next` says what can start:
    - `ONE <task>`: build it here, yourself or with one `coder`, then `.agents/bin/plan done <task>`, and commit.
-   - `PARALLEL <tasks>`: `.agents/bin/git-task split <tasks>` gives each task a branch and a worktree. Start one `coder` per task in a single message. The brief has the worktree's absolute path (every command and file is there), the task's text from the plan, the files it owns and the ones it may only read, and the verify command. Do not build in the milestone's worktree meanwhile.
+   - `PARALLEL <tasks>`: `.agents/bin/git-task split <tasks>` gives each task a branch and a worktree. Start one `coder` per task in a single message. The brief (skill `brief-agent`, also for the model) has the worktree's absolute path (every command and file is there), the task's text from the plan, the files it owns and the ones it may only read, and the verify command. Do not build in the milestone's worktree meanwhile.
    - `WAIT <tasks>`: those are still being built.
 3. When a coder reports DONE: `.agents/bin/git-task join <task>`. It merges the branch, marks the task done, saves the coder's reports to `.agents/work/scratch/t<task>/` and removes the worktree. A split that turns out not to be needed: `git-task unsplit <task>`. Then `plan next` again.
 4. After the last join run the full checks once in the milestone's worktree: tasks that pass alone can still clash. Then gate 5, and the pull request for this milestone.
