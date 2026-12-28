@@ -15,7 +15,7 @@ It works with Claude Code, Codex, Gemini CLI and Antigravity, in new and existin
 You need `git`, `jq`, `bash` and Node 18. In your project:
 
 ```sh
-npx 'github:AndiCoding/agent-harness#v0.9.1' init
+npx 'github:AndiCoding/agent-harness#v0.9.2' init
 ```
 
 It asks which agents you use and where tasks and notes should live (an Obsidian vault, Linear or nowhere), finds your stack and adds matching checks. Your own files are never overwritten. At the end it lists what is still missing; `.agents/bin/doctor` shows that list again at any time. [More about installing](docs/install.md)

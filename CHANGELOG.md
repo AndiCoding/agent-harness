@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.9.2
+
+### After you upgrade
+1. **Start a new session first**, so the new hooks load. Without them your typed approvals are not seen.
+2. **Give the upgrade branch a lane:** `.agents/bin/lane fast "harness upgrade to 0.9.2"`. The upgrade is larger than the fast lane allows, so also type `approve fast lane` before its pull request.
+3. **Branches that are already open need a lane too**, once you have merged main into them: `lane fast "<why it is small>"`, or `lane full <task>` for a big one.
+4. **Merge the new rules into your own files.** The upgrade never overwrites them: `AGENTS.md.new` (lanes, milestones, briefs), `.agents/harness.json.new` (the `lane`, `plan` and `review` settings) and `.agents/board.md.new`. Take "How much review" from `.agents/templates/REVIEW.md`.
+5. Run `.agents/bin/doctor` to see what is still missing. `.agents/bin/connect` sets up the board, the notes folders and access.
 
 ### May change how you work
 - **No code before design.** Code edits are refused until the task has a lane. A small change takes the fast lane with one line on why it is small (`.agents/bin/lane fast "<why>"`) and is stopped if it grows past 10 files or 400 added lines. A new screen, flow or interface takes the full lane, where code stays locked until you type `approve brief`, `approve design` and `approve plan`. Notes, `docs/` and Markdown are never locked. `git-task pr` checks the same (new status `LANE`). An approval ends when what you approved changes. Branches that are already open need a lane once, and `approve fast lane` from you when they are past the limit. Turn it off with `"lane": {"lock": "off"}` in `harness.json`. See "Design comes before code" in `docs/workflow.md`.
