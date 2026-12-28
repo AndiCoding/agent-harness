@@ -65,12 +65,12 @@ For a new screen, flow or landing page, the `design` skill (or `/design` in Clau
 ```bash
 .agents/bin/design on      # new mockups go in docs/design/screens/<ISSUE>/
 .agents/bin/design open    # prints the canvas address
-.agents/bin/detect --mcp   # prints the command that gives agents the canvas tools
+.agents/bin/detect --mcp   # prints the command that gives Claude or Gemini the canvas tools
 ```
 
-- **Version:** `design.easel.version` in `harness.json` is exact, and Easel's own update check is off. Easel is a young project, so read its changes before you raise it.
+- **Version:** `design.easel.version` in `harness.json` is exact, and Easel's own update check is off. Easel is a young project, so read its changes before you raise it, and stop a canvas that is already open, or it keeps the old version.
 - **Port:** each design folder has its own, so several projects can be open at once. Worktrees that link to the same vault folder share one canvas. If two folders get the same port, `design open` says `PORT_BUSY`: set `design.easel.port`.
-- **Approval:** a changed mockup ends `approve design`, with or without the canvas.
+- **Approval:** a changed file in the issue's mockup folder ends `approve design`, with or without the canvas. Files shared by several issues (`docs/design/assets/`, `docs/design/mockups/`) and boards lying directly in `screens/` are not covered.
 - **Privacy:** the canvas listens on your computer only. Its "Live share" button sends an encrypted copy through the maker's relay to whoever has the link; leave it off for private work.
 - **Obsidian:** the canvas keeps its layout in `board.json` beside the mockups. With Obsidian Sync, `.html` and `.json` files need "Sync all other types" under Settings → Sync, or they stay on this computer.
 - **Not used:** Easel's Claude Code plugin and `easel-canvas connect`. The plugin wakes a session by itself, and `connect` adds a version that is not pinned.

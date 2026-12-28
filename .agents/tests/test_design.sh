@@ -36,6 +36,9 @@ check "failure" "STATUS: FAILED" "$(NPX_FAIL="npm error 404" last open)"
 contains "sandbox" "your own terminal" "$(NPX_FAIL="Error: listen EPERM: operation not permitted" d open)"
 check "old node" "STATUS: NO_NODE" "$(NODE_MAJOR=18 last open)"
 
+# it starts a package from the internet, so the user decides
+for m in attended unattended; do check "$m: design on asks" "ask" "$(export HARNESS_MODE=$m; decision "$(hook command-policy.sh "$(bashcall ".agents/bin/design on")")")"; done
+
 # worktrees that link to one folder share a port; separate folders do not
 mkdir "$T/vault"; rm -r docs/design; ln -s "$T/vault" docs/design; mkdir -p "$T/w/docs" "$T/o/docs/design"; ln -s "$T/vault" "$T/w/docs/design"; cp -R .agents "$T/w/"; cp -R .agents "$T/o/"
 one=$(d | head -n 1)
@@ -43,10 +46,18 @@ check "same vault folder, same port" "$one" "$(HARNESS_ROOT="$T/w" .agents/bin/d
 check "another folder, another port" "no" "$([ "$one" = "$(HARNESS_ROOT="$T/o" .agents/bin/design | head -n 1)" ] && echo yes || echo no)"
 jq '.design.easel.port = 5123' .agents/harness.json > x && mv x .agents/harness.json
 contains "a port of your own" "localhost:5123" "$(d)"
-for v in latest "0.6.2; id" ""; do jq --arg v "$v" '.design.easel.version = $v' .agents/harness.json > x && mv x .agents/harness.json; contains "version [$v] refused" "STATUS: USAGE" "$(d open)"; done
+for v in latest "0.6.2; id" ""; do jq --arg v "$v" '.design.easel.version = $v' .agents/harness.json > x && mv x .agents/harness.json; contains "version [$v] refused" "STATUS: USAGE" "$(d open)"; contains "and not OK [$v]" "STATUS: USAGE" "$(d)"; done
 rm docs/design; jq '.design.easel.version = "0.6.2"' .agents/harness.json > x && mv x .agents/harness.json
 check "no design folder" "STATUS: NO_DESIGN" "$(last open)"
 check "off again" "STATUS: OFF" "$(last off)"
+git init -q "$T/main"; mkdir -p "$T/main/docs/design/screens/ABC-3"; cp -R .agents "$T/main/"; touch "$T/main/docs/design/screens/ABC-3/a.html"
+check "off, but its mockup is in screens" "docs/design/screens/ABC-3" "$(HARNESS_ROOT="$T/main" .agents/bin/design path ABC-3 | head -n 1)"
+# the canvas must not depend on the worktree that started it
+rm -r "$T/main/docs/design"; ln -s "$T/vault" "$T/main/docs/design"; cd "$T/main" && git config user.email t@example.com && git config user.name t && git commit -q --allow-empty -m x && git worktree add -q "$T/wt" 2>/dev/null
+mkdir -p "$T/wt/docs"; cp -R .agents "$T/wt/"; ln -s "$T/vault" "$T/wt/docs/design"; HARNESS_ROOT="$T/wt" .agents/bin/design on >/dev/null
+HARNESS_ROOT="$T/wt" .agents/bin/design open >/dev/null; contains "started through the main checkout" "--dir $(pwd -P)/docs/design " "$(tail -n 1 "$NPX_LOG")"
+rm docs/design; HARNESS_ROOT="$T/wt" .agents/bin/design open >/dev/null; contains "or the folder itself" "--dir $(cd "$T/vault" && pwd -P) " "$(tail -n 1 "$NPX_LOG")"
+cd "$T/repo" || exit 1
 # a project from before the setting
 jq 'del(.design.easel)' .agents/harness.json > x && mv x .agents/harness.json
 check "missing setting is off" "STATUS: OFF" "$(last)"

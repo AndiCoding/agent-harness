@@ -127,6 +127,7 @@
       "install-statusline --apply",
       "harness-install",
       "detect --apply",
+      "design on",
       "eval"
     ],
     "mode": "unattended",
@@ -135,6 +136,7 @@
       "git-task merge",
       "harness-install",
       "install-statusline --apply",
+      "design on",
       "eval"
     ],
     "autoAllow": "clean",

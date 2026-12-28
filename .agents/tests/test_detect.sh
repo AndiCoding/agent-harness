@@ -52,6 +52,7 @@ mk m2; check "mcp default only docs" "STATUS: OK context7" "$("$D" --mcp "$T/m2"
 contains "gemini user scope" "gemini mcp add -s user -t http context7" "$("$D" --mcp "$T/m2")"
 check "easel off" "" "$("$D" --mcp "$T/m2" | grep easel)"; echo '{"design":{"easel":{"on":true}}}' > "$T/m2/.agents/harness.json"
 contains "easel on" "claude mcp add easel -- .agents/bin/design mcp" "$("$D" --mcp "$T/m2")"
+echo codex > "$T/m2/.agents/CLIENTS"; check "no project script in a config all projects read" "0" "$("$D" --mcp "$T/m2" | grep -c 'mcp add easel')"
 check "catalog valid" "ok" "$(jq -e '.servers | to_entries | all(.value.when and .value.why and (.value.url or .value.cmd))' "$SRC/.agents/mcp.json" >/dev/null && echo ok)"
 check "no secret values in catalog" "0" "$(grep -cE 'ghp_|github_pat_|Bearer [A-Za-z0-9_-]{12,}' "$SRC/.agents/mcp.json")"
 done_

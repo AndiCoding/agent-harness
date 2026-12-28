@@ -86,6 +86,8 @@ case $act in
       url=$(get url); cmd=$(get cmd); tok=$(get token); os=$(get os); sc=""; gs="-s project"; [ "$(get global)" = true ] && { sc=" --scope user"; gs="-s user"; }; [ -n "$tok" ] && gs="-s user"  # a token never lands in the committed .gemini/settings.json
       found="$found $name"; echo "mcp $name ($hit${os:+, $os only}${sc:+, global}): $(get why)"
       for c in $clients; do
+        # A script of this project cannot go in a config that every project reads: elsewhere the path is missing, or another project's script.
+        case "$c:$cmd" in codex:.agents/*|antigravity:.agents/*) echo "  $c   not added: its servers are shared by all projects. It works without: edit the files directly"; continue ;; esac
         case "$c:${url:+http}" in
           claude:http) echo "  claude  claude mcp add$sc --transport http $name $url${tok:+ --header \"Authorization: Bearer \$$tok\"}" ;;
           claude:) echo "  claude  claude mcp add$sc $name -- $cmd" ;;

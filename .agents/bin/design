@@ -16,9 +16,17 @@ version() { v=$(cfg '.design.easel.version // ""'); printf '%s' "$v" | grep -Eq 
 port() {
   p=$(cfg '.design.easel.port // 0'); case "$p" in ''|0|*[!0-9]*) ;; *) printf '%s' "$p"; return ;; esac
   d=$(cd docs/design 2>/dev/null && pwd -P) || d="$(pwd -P)/docs/design"
-  printf '%s' $((4400 + $(printf '%s' "$d" | cksum | cut -d ' ' -f 1) % 1000))
+  printf '%s' $((10000 + $(printf '%s' "$d" | cksum | cut -d ' ' -f 1) % 20000))
+}
+# Easel keeps the path it was started with, so it must outlive the worktree that starts it: for a linked folder, the main
+# checkout's way in when that leads to the same folder, else the folder itself.
+folder() {
+  [ -L docs/design ] || [ -L docs ] || { printf '%s' "$PWD/docs/design"; return; }
+  m=$(cd "$(git rev-parse --git-common-dir 2>/dev/null)/.." 2>/dev/null && pwd -P)
+  if [ -n "$m" ] && [ "$m/docs/design" -ef docs/design ]; then printf '%s' "$m/docs/design"; else (cd docs/design && pwd -P); fi
 }
 set_on() { jq --argjson on "$1" '.design.easel.on = $on | .design.easel.version //= "0.6.2"' "$CFG" > "$CFG.tmp" && mv "$CFG.tmp" "$CFG" || { rm -f "$CFG.tmp"; out FAILED "cannot write $CFG"; }; }
+bad_version() { out USAGE "design.easel.version in $CFG must be a full version, such as 0.6.2"; }
 need_node() {
   command -v npx >/dev/null 2>&1 && [ "$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)" -ge 20 ] && return
   echo "Easel needs Node 20 or newer, with npx." >&2; [ "${1:-}" = quiet ] && exit 1; out NO_NODE
@@ -26,8 +34,9 @@ need_node() {
 
 command -v jq >/dev/null 2>&1 || out USAGE "jq is required"
 case "${1:-}" in
-  "") is_on || out OFF; echo "easel-canvas $(version), http://localhost:$(port)"; out OK ;;
+  "") is_on || out OFF; v=$(version) || bad_version; echo "easel-canvas $v, http://localhost:$(port)"; out OK ;;
   on) set_on true
+    echo "Changed $CFG: commit it when the project keeps the harness in git, or new worktrees start with the canvas off."
     echo "New mockups go in docs/design/screens/<ISSUE>/. Open the canvas: .agents/bin/design open"
     echo "To let agents read your selection and comments: .agents/bin/detect --mcp prints the command that adds the easel server."
     out OK ;;
@@ -35,16 +44,16 @@ case "${1:-}" in
   path)
     printf '%s' "${2:-}" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]*$' || out USAGE "design path <issue>"
     # An issue that already has a mockup keeps its place.
-    if is_on && ! ls "docs/design/$2"/mockup.* >/dev/null 2>&1; then echo "docs/design/screens/$2"; else echo "docs/design/$2"; fi
+    if ls "docs/design/screens/$2"/*.html >/dev/null 2>&1 || { is_on && ! ls "docs/design/$2"/mockup.* >/dev/null 2>&1; }; then echo "docs/design/screens/$2"; else echo "docs/design/$2"; fi
     out OK ;;
   open)
     is_on || { echo "The canvas is off. Turn it on: .agents/bin/design on"; out OFF; }
-    v=$(version) || out USAGE "design.easel.version in $CFG must be a full version, such as 0.6.2"
+    v=$(version) || bad_version
     [ -d docs/design ] || { echo "There is no docs/design here (.agents/setup makes it, or .agents/bin/board link with Obsidian)."; out NO_DESIGN; }
     need_node; p=$(port); mkdir -p docs/design/screens
     busy() { echo "Port $p is taken, or this canvas was started another way, so the agent's easel tools would not find it. Stop the other program, or set design.easel.port in $CFG."; out PORT_BUSY "$p"; }
     # No update check: its button would replace the pinned version.
-    r=$(EASEL_NO_UPDATE_CHECK=1 npx -y "easel-canvas@$v" up --no-open --json --dir "$ROOT/docs/design" --port "$p" 2>&1) || {
+    r=$(EASEL_NO_UPDATE_CHECK=1 npx -y "easel-canvas@$v" up --no-open --json --dir "$(folder)" --port "$p" 2>&1) || {
       case "$r" in *"already in use"*) busy ;; esac
       printf '%s\n' "$r" | tail -n 5
       case "$r" in *"listen EPERM"*) echo "This client's sandbox blocks local servers: run .agents/bin/design open in your own terminal." ;; esac
