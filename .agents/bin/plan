@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# usage: plan check [issue] | next [issue] | done <task> [issue] | left [issue] | owner <file> [issue] | path [issue]
+# what: read a plan's milestones and tasks: is the split sound, which tasks can start now (side by side or one at a time), what is left
+# output: one line per problem or task, then STATUS: OK [detail] | PROBLEMS <n> | ONE <task> | PARALLEL <tasks> | WAIT <running tasks> | ALL_DONE | NO_PLAN <path> | NO_TASK <task> | USAGE; exit 0 = an answer, 1 = needs action, 2 = usage.
+# verify: .agents/tests/test_plan.sh
+# The format is .agents/templates/plan.md. A plan without "## M1." headings is one list, done in order.
+out() { echo "STATUS: $*"; case "$1" in PROBLEMS|NO_*) exit 1 ;; USAGE) exit 2 ;; *) exit 0 ;; esac; }
+HERE="$(cd "$(dirname "$0")" && pwd)"
+ROOT="${HARNESS_ROOT:-$(cd "$HERE/../.." && pwd)}"
+cd "$ROOT" || exit 2
+usage() { out USAGE "plan check|next|left|path [issue], plan done <task> [issue], plan owner <file> [issue]"; }
+cmd=${1:-}; [ $# -eq 0 ] || shift
+arg=""
+case "$cmd" in check|next|left|path) ;; done|owner) arg=${1:-}; [ -n "$arg" ] || usage; shift ;; *) usage ;; esac
+id=${1:-$(CLAUDE_PROJECT_DIR="$ROOT" bash -c '. "$0"; issue_id' "$HERE/../hooks/lib.sh" </dev/null 2>/dev/null)}; id=${id:-none}
+case "$id" in */*|.*) usage ;; esac
+# Beside the brief, so it follows the task to another computer (in git, or in the vault). Older plans were in the scratch folder.
+P="docs/design/$id/plan.md"; [ -f "$P" ] || [ ! -f ".agents/work/scratch/$id/plan.md" ] || P=".agents/work/scratch/$id/plan.md"
+[ "$cmd" = path ] && { echo "$P"; out OK; }
+[ -f "$P" ] || out NO_PLAN "$P"
+num() { v=$(jq -r "$1 // $2" .agents/harness.json 2>/dev/null); case "$v" in ''|*[!0-9]*|0) v=$2 ;; esac; printf '%s' "$v"; }
+# Tasks that have a branch of their own now (git-task split): <branch>-t<task>.
+cur=$(git branch --show-current 2>/dev/null)
+running=$(git for-each-ref --format='%(refname)' refs/heads 2>/dev/null | B="refs/heads/$cur-t" awk 'ENVIRON["B"] != "refs/heads/-t" && index($0, ENVIRON["B"]) == 1 { t = substr($0, length(ENVIRON["B"]) + 1); if (t ~ /^[0-9]+$/) print t }' | tr '\n' ' ')
+
+res=$(CMD="$cmd" ARG="${arg#"$ROOT"/}" RUN="$running" MAXP="$(num .plan.maxParallel 3)" FROM="$(num .plan.parallelFrom 3)" awk '
+  function trim(s) { gsub(/^[ \t]+|[ \t\r]+$/, "", s); return s }
+  function bad(s) { print s; probs++ }
+  # The files of a task: what is in backticks and has a folder or a line number (`Item.name` in a remark has neither), else words that end in a line number. The line number goes.
+  function add_files(s,   w, n, i, x) {
+    if (s ~ /`/) { n = split(s, w, "`"); for (i = 2; i <= n; i += 2) add_file(w[i]) }
+    else { n = split(s, w, /[ \t,;]+/); for (i = 1; i <= n; i++) if (w[i] ~ /:[0-9]+$/) add_file(w[i]) }
+  }
+  function add_file(x,   ok) { ok = x ~ /\// || x ~ /:[0-9]/; sub(/:[0-9][0-9,-]*$/, "", x); sub(/^\.\//, "", x)
+    if (x !~ /[ \t]/ && ok) { nf[nt]++; file[nt, nf[nt]] = x } }
+  function same(a, b) { return a == b || (a ~ /\/$/ && index(b, a) == 1) || (b ~ /\/$/ && index(a, b) == 1) }
+  { sub(/\r$/, "") }
+  /^[ \t]*```/ { fence = !fence }
+  fence { next }
+  /^## M[0-9]+\./ { nm++; mname[nm] = trim(substr($0, 4)); field = ""; t = 0; next }
+  /^###? [0-9]+\./ { nt++; t = nt; h = $0; sub(/^#+ /, "", h); title[nt] = trim(h); no[nt] = h + 0
+    if (no[nt] in at) bad("task number " no[nt] " is used twice"); else at[no[nt]] = nt
+    ms[nt] = nm + 0; if (nm) count[nm]++; field = ""; next }
+  /^#+ *([Mm]ilestone|M) *[0-9]/ { bad("heading \"" $0 "\" is not read as a milestone: write it as ## M1. <what the user can do>") }
+  /^#/ { t = 0; field = ""; next }
+  !t && nm && /^Try:/ { v = trim(substr($0, 5)); if (v != "" && v !~ /^</) try[nm] = 1; next }
+  t && /^- [a-z]+:/ { field = $0; sub(/^- /, "", field); sub(/:.*/, "", field); v = $0; sub(/^- [a-z]+:/, "", v); v = trim(v)
+    if (field == "files") add_files(v)
+    if (field == "after") after[nt] = v
+    if (field == "status" && v ~ /^done/) fin[nt] = 1
+    next }
+  t && field == "files" { add_files($0) }
+  END {
+    if (!nt) { bad("no tasks (### 1. <task>)"); print "=PROBLEMS " probs; exit }
+    for (i = 1; i <= nt; i++) {
+      if (!nm) { if (i > 1) dep[i, i - 1] = 1; continue }
+      if (!ms[i]) bad("task " title[i] " is in no milestone")
+      a = tolower(after[i]); gsub(/[ \t]+/, " ", a)
+      if (a == "") { bad("task " title[i] " has no \"after:\" (none, or the numbers of the tasks it needs)"); continue }
+      if (a ~ /^none/) continue
+      n = split(a, w, /[ ,]+/)
+      for (k = 1; k <= n; k++) { if (w[k] == "" || w[k] == "and") continue
+        if (w[k] !~ /^[0-9]+$/ || !((w[k] + 0) in at)) { bad("task " title[i] ": \"after: " after[i] "\" names a task that is not in the plan"); continue }
+        j = at[w[k] + 0]
+        if (ms[j] > ms[i]) bad("task " title[i] " waits for task " no[j] ", which is in a later milestone")
+        dep[i, j] = 1 }
+    }
+    # reach[i,j]: task i comes after task j, directly or through others
+    for (i = 1; i <= nt; i++) for (j = 1; j <= nt; j++) if ((i, j) in dep) reach[i, j] = 1
+    for (k = 1; k <= nt; k++) for (i = 1; i <= nt; i++) if ((i, k) in reach) for (j = 1; j <= nt; j++) if ((k, j) in reach) reach[i, j] = 1
+    for (i = 1; i <= nt; i++) if ((i, i) in reach) bad("task " title[i] " waits for itself")
+    for (i = 1; i <= nt; i++) for (j = i + 1; j <= nt; j++) {
+      if (ms[i] != ms[j] || (i, j) in reach || (j, i) in reach) continue
+      hit = ""
+      for (a = 1; a <= nf[i] && hit == ""; a++) for (b = 1; b <= nf[j]; b++) if (same(file[i, a], file[j, b])) { hit = file[i, a]; break }
+      if (hit != "") bad("tasks " no[i] " and " no[j] " can run side by side but both change " hit ": give one of them \"after:\" the other, or split the file")
+    }
+    for (m = 1; m <= nm; m++) {
+      if (!count[m]) bad("milestone " mname[m] " has no tasks")
+      if (!try[m]) bad("milestone " mname[m] " has no \"Try:\" line (what the user can do or see when it is done)")
+    }
+    c = ENVIRON["CMD"]
+    if (c == "check") { if (probs) print "=PROBLEMS " probs; else print "=OK " nt " tasks, " (nm ? nm : 1) " milestones"; exit }
+    if (c == "done") { i = ENVIRON["ARG"]; if (i ~ /^[0-9]+$/ && ((i + 0) in at)) print "=OK"; else print "=NO_TASK " i; exit }
+    if (c == "owner") { for (i = 1; i <= nt; i++) for (a = 1; a <= nf[i]; a++) if (same(file[i, a], ENVIRON["ARG"])) { own = own " " no[i]; break }
+      print "=OK" own; exit }
+    if (c == "left") { for (i = 1; i <= nt; i++) if (!fin[i]) { x = title[i]; if (nm) x = mname[ms[i]] " · " x; print x; left++ }
+      if (left) print "=OK " left " left"; else print "=ALL_DONE"; exit }
+    # next: only tasks of the first milestone that is not finished
+    if (probs) { print "=PROBLEMS " probs; exit }
+    n = split(ENVIRON["RUN"], w, " "); for (k = 1; k <= n; k++) if ((w[k] + 0) in at && !fin[at[w[k] + 0]]) run[at[w[k] + 0]] = 1
+    m = -1; for (i = 1; i <= nt; i++) if (!fin[i] && (m < 0 || ms[i] < m)) m = ms[i]
+    if (m < 0) { print "=ALL_DONE"; exit }
+    for (i = 1; i <= nt; i++) if (ms[i] == m) { total++; if (fin[i]) finished++; if (i in run) { r++; runs = runs " " no[i] } }
+    if (nm) print "milestone " mname[m] ": " finished + 0 " of " total " tasks done"
+    if (nm && !finished && !r && m > 1) print "milestone " mname[m - 1] " is finished: it gets its own pull request before this one starts"
+    for (i = 1; i <= nt; i++) { if (ms[i] != m || fin[i] || i in run) continue
+      ok = 1; for (j = 1; j <= nt; j++) if ((i, j) in dep && !fin[j]) ok = 0
+      if (ok) { ready++; if (ready + r <= ENVIRON["MAXP"] + 0) { list = list " " no[i]; print "ready " title[i]; if (!first) first = no[i] } } }
+    if (list == "") { print "=WAIT" runs; exit }
+    if (r || (total >= ENVIRON["FROM"] + 0 && ready > 1 && list ~ / .* /)) print "=PARALLEL" list; else print "=ONE " first
+  }' "$P")
+printf '%s\n' "$res" | grep -v '^='
+st=$(printf '%s\n' "$res" | sed -n 's/^=//p' | tail -n 1)
+if [ "$cmd" = done ] && [ "$st" = OK ]; then
+  # One line under the task's heading. Written through the file, so a link into a vault stays a link.
+  new=$(N="$arg" awk '
+    /^###? [0-9]+\./ { h = $0; sub(/^#+ /, "", h); on = (h + 0 == ENVIRON["N"] + 0); print; if (on) print "- status: done"; next }
+    /^#/ { on = 0 }
+    on && /^- status:/ { next }
+    { print }' "$P") && [ -n "$new" ] && printf '%s\n' "$new" > "$P" || out PROBLEMS "cannot write $P"
+  out OK "task $arg is done"
+fi
+# shellcheck disable=SC2086 # the code and its detail
+out ${st:-PROBLEMS the plan could not be read}

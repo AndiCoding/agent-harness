@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # usage: gate-check <0|2|3|4|5|artifacts> [issue]
 # what: check a gate's fixed exit items (handoff, plan, checks, reviews); before asking the user to close gate 0 or 2-5
-# output: PASS/FAIL <item> per deterministic exit item of the gate, then STATUS: OK | FAILED <n>. Judgment items stay with the user and the grader. 0 and 2 check docs/design/<issue>/brief.md (template: .agents/templates/design-brief.md): the intake answers, then the shape. 3 also checks .agents/work/scratch/<issue>/plan.md (template: .agents/templates/plan.md). artifacts: only the design checks (artifact links have an exported copy; relative links in docs/design/README.md and decisions.md exist).
+# output: PASS/FAIL <item> per deterministic exit item of the gate, then STATUS: OK | FAILED <n>. Judgment items stay with the user and the grader. 0 and 2 check docs/design/<issue>/brief.md (template: .agents/templates/design-brief.md): the intake answers, then the shape. 3 also checks docs/design/<issue>/plan.md (template: .agents/templates/plan.md), with bin/plan for its milestones. artifacts: only the design checks (artifact links have an exported copy; relative links in docs/design/README.md and decisions.md exist).
 # verify: .agents/tests/test_gate_check.sh
 ROOT="${HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
 cd "$ROOT" || exit 2
@@ -78,15 +78,18 @@ item "handoff is at most 30 lines"       "[ \$(wc -l < '$h') -le 30 ]"
 item "plan has steps with a verify:"     "grep -E '^[0-9]+\..*verify:' '$h' | grep -Evq '^[0-9]+\.[[:space:]]*<'"
 if [ "$g" = 3 ]; then
   # The full plan (.agents/templates/plan.md): every task names files at a line, the change, its test, a verify command and an agent.
-  p=".agents/work/scratch/${id:-none}/plan.md"
+  p=$(HARNESS_ROOT="$ROOT" "$(dirname "$0")/plan" path "${id:-none}" 2>/dev/null | head -n 1)
   item "plan file $p exists" "[ -f '$p' ]"
   if [ -f "$p" ]; then
-    item "plan is filled in, no <placeholder> left" "! grep -Eq '^(Scope:|## [0-9]+\\.|- (files|test|verify|agent):)[[:space:]]*<|^- files:.*<what changes there>|^[[:space:]]*<snippet or the exact change>' '$p'"
+    item "plan is filled in, no <placeholder> left" "! grep -Eq '^(Scope:|Try:|##+ M?[0-9]+\\.|- (files|test|verify|agent):)[[:space:]]*<|^- files:.*<what changes there>|^[[:space:]]*<snippet or the exact change>' '$p'"
     miss=$(awk '
       function close_task() { if (t != "") { m = ""; split("files change test verify agent", k, " ")
           for (i = 1; i <= 5; i++) if (!(k[i] in seen)) m = m " " k[i]
           if (m != "") print t ":" m }; delete seen }
-      /^## [0-9]+\./ { close_task(); t = substr($0, 4); n++; next }
+      /^[ \t]*```/ { fence = !fence }
+      fence { next }
+      /^###? [0-9]+\./ { close_task(); t = $0; sub(/^#+ /, "", t); n++; next }
+      /^#/ { close_task(); t = ""; next }
       /^- files:.*:[0-9]+/ { seen["files"] = 1 }
       /^- change:/ { seen["change"] = 1 }
       /^- test:[[:space:]]*[^[:space:]]/ { seen["test"] = 1 }
@@ -95,6 +98,12 @@ if [ "$g" = 3 ]; then
       END { close_task(); if (n == 0) print "no tasks (## 1. <task>)" }' "$p")
     if [ -z "$miss" ]; then echo "PASS every plan task has files at path:line, change, test, verify, agent"
     else printf '%s\n' "$miss" | while IFS= read -r l; do echo "FAIL plan task $l missing"; done; f=$((f + $(printf '%s\n' "$miss" | wc -l))); fi
+    # Can the split be built as written: tasks that may run side by side share no file, nothing waits in a circle.
+    ps=$(HARNESS_ROOT="$ROOT" "$(dirname "$0")/plan" check "$id" 2>&1)
+    case "$(printf '%s\n' "$ps" | tail -n 1)" in
+      "STATUS: OK"*) echo "PASS milestones and task order" ;;
+      *) c=$(printf '%s\n' "$ps" | grep -v '^STATUS:' | grep -v '^no tasks'); [ -z "$c" ] || { printf '%s\n' "$c" | sed 's/^/FAIL plan: /'; f=$((f + $(printf '%s\n' "$c" | wc -l))); } ;;
+    esac
   fi
 fi
 if [ "$g" -ge 4 ]; then
