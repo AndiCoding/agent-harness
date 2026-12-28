@@ -10,7 +10,7 @@ c() { .agents/bin/connect "$@" 2>&1 </dev/null; }
 answer() { printf "$1" | HARNESS_ASK=1 .agents/bin/connect 2>&1; }
 val() { sed -n "s/^$1: *//p" .agents/board.md | sed 's/ *#.*//'; }
 S=.claude/settings.local.json
-V="$T/va ult"; B="$V/AI/Projects"
+V="$(cd "$T" && pwd -P)/va ult"; B="$V/AI/Projects"
 sums() { (cd "$V" && find . -type f -exec cksum {} + | LC_ALL=C sort -k3); }
 
 # without a terminal: only what the flags say
@@ -54,6 +54,12 @@ mkdir -p "$T/company"; ln -s "$T/company" docs/company; echo '{}' > $S; chmod 60
 c --board=obsidian --access >/dev/null; check "mode kept" "-rw-------" "$(ls -l $S | cut -c1-10)"
 check "only the promised folders" "false" "$(jq 'tostring | contains("company")' $S)"; rm docs/company
 mkdir -p "$B/a (1)"; check "parentheses" "STATUS: OK obsidian" "$(last "$(c --board=obsidian --project='a (1)' --access)")"
+# a vault reached through a link (as /var on a Mac): the rules need the link and the real path
+mkdir -p "$V/../linked/AI/Projects/My-App"; ln -s "$V/../linked" "$T/lv"; cp $S "$T/settings.ok"
+R=$(cd "$T/lv" && pwd -P); c --board=obsidian --vault="$T/lv" --project=My-App --access >/dev/null
+check "both paths" "true true" "$(jq -r --arg a "$T/lv/AI/Log" --arg b "$R/AI/Log" '.sandbox.filesystem.allowWrite | "\(index($a) != null) \(index($b) != null)"' $S)"
+c --board=obsidian --vault="$V" --project='a (1)' --access >/dev/null; git config --local --unset harness.vault
+check "both paths go again" "false" "$(jq --arg b "$R" 'tostring | contains($b)' $S)"
 # another answer: links and access move along, the notes stay
 check "moved" "$B/a (1)/Handoffs false true" "$(readlink .agents/handoffs) $(jq --arg o "$B/My-App" 'tostring | contains($o)' $S) $([ -d "$B/My-App/Handoffs" ] && echo true)"
 c --board=obsidian --project=My-App --access >/dev/null
