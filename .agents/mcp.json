@@ -24,6 +24,13 @@
       "url": "https://mcp.context7.com/mcp",
       "global": true
     },
+    "easel": {
+      "when": [
+        "easel"
+      ],
+      "why": "agents read your selection, comments and requests on the design canvas",
+      "cmd": ".agents/bin/design mcp"
+    },
     "github": {
       "when": [
         "github"

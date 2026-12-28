@@ -64,7 +64,7 @@ if [ "$g" = 0 ] || [ "$g" = 2 ]; then
     intake
     item "brief has a criterion under Done when" "section 'Done when' | grep -Eq '^- \\[[ xX]\\] *[^<[:space:]]'"
   elif [ -f "$brief" ]; then
-    item "brief shows the shape (wireframe, flow, stubs) or has a mockup" "section 'Shape|Wireframe' | grep -v '^\`\`\`' | grep -Ev '^[[:space:]]*(<.*>)?[[:space:]]*\$' | grep -q . || ls docs/design/'${id:-none}'/mockup.*"
+    item "brief shows the shape (wireframe, flow, stubs) or has a mockup" "section 'Shape|Wireframe' | grep -v '^\`\`\`' | grep -Ev '^[[:space:]]*(<.*>)?[[:space:]]*\$' | grep -q . || ls docs/design/'${id:-none}'/mockup.* || ls docs/design/screens/'${id:-none}'/*.html"
   fi
   [ "$g" = 0 ] && { [ $f -eq 0 ] && { echo "STATUS: OK"; exit 0; }; echo "STATUS: FAILED $f"; exit 1; }
 fi

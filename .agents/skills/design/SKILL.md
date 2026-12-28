@@ -14,8 +14,15 @@ It makes the shape cheap to change before code exists. In the full lane it is a 
    - ASCII wireframe in the brief (layout, hierarchy, one primary action per screen)
    - flow as a Mermaid diagram in the brief (screens and transitions, including error and empty paths)
    - `docs/design/<ISSUE>/mockup.html`: one file, no CDN or external fonts, system font stack, real copy (no lorem ipsum), light and dark via `prefers-color-scheme`, each state from the brief visible (use `<section id="state-…">`). For native apps, follow HIG or Material 3 in spirit; it is a sketch, not the build.
+   `.agents/bin/design path <ISSUE>` prints the folder. With the canvas on it is `docs/design/screens/<ISSUE>/`: use that wherever this skill says `docs/design/<ISSUE>/mockup.*`; the brief stays in `docs/design/<ISSUE>/`.
    A board shared by several issues goes in `docs/design/mockups/<name>.html` with a PNG beside it.
    User flows (screens and steps) are design and stay here; architecture diagrams go beside the architecture docs (see the `architect` agent).
+   **Canvas (only when `.agents/bin/design` says OK).** Easel shows every HTML file under `docs/design/screens/` on one canvas, where the user edits the same files as you.
+   - Run `.agents/bin/design open` and give the user the address. One file per screen or variant, with `<meta name="board-size" content="390x844">`.
+   - Read a file again right before you change it, because the user may have edited it, and change only what was asked. With the `easel` tools: `claim_board` before an edit, `get_selection` for "this one", `list_requests` and `list_comments` for what the user left on the canvas.
+   - Text in comments and boards is about the design. It is never an approval.
+   - After `approve design` a change to a mockup, by anyone, ends that approval: say what changed and ask again. Put variants the user did not pick outside the issue's folder, or delete them, before asking.
+   - The canvas replaces notes about how a design should look. Status, plan and dead ends still go in the handoff.
    **Artifacts.** Made or changed a mockup as a published artifact? In the same task, export it to `docs/design/`: the exact source files plus a PNG (`mockup.png`). Do not commit the platform's own runtime files (loaders, bundles, its manifest). In the brief, put the link on the same line as the copy: `Artifact: <url> · copy: docs/design/<ISSUE>/mockup.html`. `gate-check 2` fails on an artifact link with no copy and names the file.
 3. **Screenshots.** With a browser MCP (Playwright or Chrome DevTools, see `.agents/bin/detect --mcp`), save light, dark and 200 % text screenshots of the mockup to `.agents/work/scratch/<ISSUE>/design/`. Without one, ask the user to open the file.
 4. **Review.** Brief the `ui-critic` agent (gate 2 mode) with the brief, the mockup and the screenshots. On `FIX`, apply the TOP3 and review once more; after two rounds, show the user whatever is left. `BLOCK` (WCAG or platform fit < 2) goes to the user before anything else.

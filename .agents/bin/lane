@@ -40,7 +40,12 @@ sum_of() { # step
   case "$1" in brief) h='Intake|Done when' ;; design) h='Design|Shape|Wireframe' ;; plan) f=$(HARNESS_ROOT="$ROOT" "$HERE/plan" path "$value" 2>/dev/null | head -n 1) ;; esac
   [ -f "$f" ] || return 0
   if [ "$1" = plan ]; then grep -E '^(Scope:|Try:|###? )' "$f"
-  else awk -v h="$h" '/^## /{ on = ($0 ~ ("^## (" h ")")) } on' "$f"; fi | sed -e 's/\[[xX]\]/[ ]/g' -e 's/[[:space:]]*$//' | cksum | tr ' ' '-'
+  else awk -v h="$h" '/^## /{ on = ($0 ~ ("^## (" h ")")) } on' "$f"; [ "$1" != design ] || mockups; fi | sed -e 's/\[[xX]\]/[ ]/g' -e 's/[[:space:]]*$//' | cksum | tr ' ' '-'
+}
+# The task's mockups are part of the design OK: a canvas (bin/design) makes them easy to change after it.
+mockups() {
+  find "docs/design/$value/" "docs/design/screens/$value/" -type f \( -name '*.html' -o -name '*.css' -o -name '*.svg' \) ! -path '*/.*' 2>/dev/null |
+    LC_ALL=C sort | while IFS= read -r m; do printf '%s %s\n' "$m" "$(cksum < "$m")"; done
 }
 approved() { # step: the user's OK is there and still covers the file
   local was now

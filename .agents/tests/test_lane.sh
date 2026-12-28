@@ -86,7 +86,14 @@ sed -i.bak 's/- \[ \] the/- [x] the/' $b; echo '## Links' >> $b; echo '- note: l
 check "ticks and links are fine" "STATUS: OK full ABC-4" "$(lane)"
 cp $b "$T/b"; cp $pl "$T/pl"; sed -i.bak 's/| search | user/| nothing | user/' $b
 check "a changed answer needs a new OK" "STATUS: NEEDS_OK brief" "$(lane)"
-cp "$T/b" $b; printf '\n## 2. More\n' >> $pl
+cp "$T/b" $b; mkdir -p docs/design/screens/ABC-4; for m in docs/design/ABC-4/mockup.html docs/design/screens/ABC-4/list.html; do echo '<p>a</p>' > $m
+  check "a new mockup needs a new OK: $m" "STATUS: NEEDS_OK design" "$(lane)"; lane ok design >/dev/null
+  check "approved with it" "STATUS: OK full ABC-4" "$(lane)"
+  echo '<p>b</p>' > $m; check "a changed mockup needs a new OK: $m" "STATUS: NEEDS_OK design" "$(lane)"; rm $m; lane ok design >/dev/null
+done
+mkdir -p docs/design/screens/ABC-5; echo x > docs/design/screens/ABC-5/a.html; echo '{}' > docs/design/board.json
+check "another task's mockup and the canvas layout do not count" "STATUS: OK full ABC-4" "$(lane)"
+printf '\n## 2. More\n' >> $pl
 check "a new task needs a new OK" "STATUS: NEEDS_OK plan" "$(lane)"
 cp "$T/pl" $pl; rm -f $b.bak
 check "back as approved" "STATUS: OK full ABC-4" "$(lane)"

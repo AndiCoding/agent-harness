@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# usage: design | design on | design off | design path <issue> | design open | design mcp
+# what: the optional design canvas (Easel): turn it on, open it, and say where an issue's mockups go; when making or changing a mockup
+# output: on, off: what changed. path: the folder for the issue's mockups. open: the canvas address. Then STATUS: OK [detail] | OFF | NO_NODE | NO_DESIGN | FAILED | PORT_BUSY <port> | USAGE; exit 0 = OK or OFF, 1 = needs action, 2 = usage. mcp prints no status: it is the server an agent client starts.
+# verify: .agents/tests/test_design.sh
+# Settings are design.easel in harness.json: on, version (pinned, so an update is a change you can read) and port (0 = one per design folder).
+out() { echo "STATUS: $*"; case "$1" in OK|OFF) exit 0 ;; USAGE) exit 2 ;; *) exit 1 ;; esac; }
+ROOT="${HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
+cd "$ROOT" || exit 2
+CFG=.agents/harness.json
+cfg() { jq -r "$1" "$CFG" 2>/dev/null; }
+is_on() { [ "$(cfg '.design.easel.on // false')" = true ]; }
+version() { v=$(cfg '.design.easel.version // ""'); printf '%s' "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || return 1; printf '%s' "$v"; }
+# The canvas and the agent's tools both need the port, and neither can ask the other: the same design folder gives the same port.
+# A linked folder (an Obsidian vault) is one folder for every worktree, so they share a canvas; a folder in git has one per worktree.
+port() {
+  p=$(cfg '.design.easel.port // 0'); case "$p" in ''|0|*[!0-9]*) ;; *) printf '%s' "$p"; return ;; esac
+  d=$(cd docs/design 2>/dev/null && pwd -P) || d="$(pwd -P)/docs/design"
+  printf '%s' $((4400 + $(printf '%s' "$d" | cksum | cut -d ' ' -f 1) % 1000))
+}
+set_on() { jq --argjson on "$1" '.design.easel.on = $on | .design.easel.version //= "0.6.2"' "$CFG" > "$CFG.tmp" && mv "$CFG.tmp" "$CFG" || { rm -f "$CFG.tmp"; out FAILED "cannot write $CFG"; }; }
+need_node() {
+  command -v npx >/dev/null 2>&1 && [ "$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)" -ge 20 ] && return
+  echo "Easel needs Node 20 or newer, with npx." >&2; [ "${1:-}" = quiet ] && exit 1; out NO_NODE
+}
+
+command -v jq >/dev/null 2>&1 || out USAGE "jq is required"
+case "${1:-}" in
+  "") is_on || out OFF; echo "easel-canvas $(version), http://localhost:$(port)"; out OK ;;
+  on) set_on true
+    echo "New mockups go in docs/design/screens/<ISSUE>/. Open the canvas: .agents/bin/design open"
+    echo "To let agents read your selection and comments: .agents/bin/detect --mcp prints the command that adds the easel server."
+    out OK ;;
+  off) set_on false; echo "Mockups stay where they are, as plain HTML."; out OFF ;;
+  path)
+    printf '%s' "${2:-}" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]*$' || out USAGE "design path <issue>"
+    # An issue that already has a mockup keeps its place.
+    if is_on && ! ls "docs/design/$2"/mockup.* >/dev/null 2>&1; then echo "docs/design/screens/$2"; else echo "docs/design/$2"; fi
+    out OK ;;
+  open)
+    is_on || { echo "The canvas is off. Turn it on: .agents/bin/design on"; out OFF; }
+    v=$(version) || out USAGE "design.easel.version in $CFG must be a full version, such as 0.6.2"
+    [ -d docs/design ] || { echo "There is no docs/design here (.agents/setup makes it, or .agents/bin/board link with Obsidian)."; out NO_DESIGN; }
+    need_node; p=$(port); mkdir -p docs/design/screens
+    busy() { echo "Port $p is taken, or this canvas was started another way, so the agent's easel tools would not find it. Stop the other program, or set design.easel.port in $CFG."; out PORT_BUSY "$p"; }
+    # No update check: its button would replace the pinned version.
+    r=$(EASEL_NO_UPDATE_CHECK=1 npx -y "easel-canvas@$v" up --no-open --json --dir "$ROOT/docs/design" --port "$p" 2>&1) || {
+      case "$r" in *"already in use"*) busy ;; esac
+      printf '%s\n' "$r" | tail -n 5
+      case "$r" in *"listen EPERM"*) echo "This client's sandbox blocks local servers: run .agents/bin/design open in your own terminal." ;; esac
+      out FAILED; }
+    got=$(printf '%s\n' "$r" | sed -n 's/.*"port"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p' | head -n 1)
+    [ -n "$got" ] || { printf '%s\n' "$r" | tail -n 5; out FAILED; }
+    echo "http://localhost:$got"
+    [ "$got" = "$p" ] || busy
+    out OK ;;
+  mcp) # standard output belongs to the protocol here, so messages go to standard error
+    is_on || { echo "The canvas is off: .agents/bin/design on" >&2; exit 1; }
+    v=$(version) || { echo "design.easel.version in $CFG must be a full version, such as 0.6.2" >&2; exit 1; }
+    need_node quiet
+    exec npx -y -p "easel-canvas@$v" easel-mcp --port "$(port)" ;;
+  *) out USAGE "design | design on | off | path <issue> | open | mcp" ;;
+esac
