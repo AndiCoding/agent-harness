@@ -44,6 +44,7 @@ Read only the last line, `STATUS: <CODE> [detail]`, then do the matching action.
 | OUTSIDE_TASK | the task changed files that are another task's (lines above) | take the change out, or give the file to this task in the plan if the other one is done; rerun `join` |
 | TASKS_OPEN | `pr` refused: tasks are still in their own branches | `git-task join` each |
 | LANE `<code>` | the branch has code but no lane, a full lane without every approval, or a fast lane that grew too big; nothing pushed | the `lane` rows in the checks skill |
+| REVIEW `<code>` | the change's risk takes a review that is missing, did not pass, or is older than the code (lines above); nothing pushed | the `review` rows in the checks skill |
 | VAULT_LEAK | public repo with an obsidian board: a vault path or note text in the branch name, PR title or body (lines above) | rewrite in your own words (or pick another branch name), rerun; never copy from notes |
 | PUSH_REJECTED | pre-push checks failed or remote ahead (lines above) | if checks: fix and rerun; if remote ahead: `git-task sync` |
 | BUG_PROOF_MISSING | a `fix` PR whose body does not show the bug's test failing before and passing after; branch pushed, PR not opened | run the new test without the fix, note the failing line, then with the fix; add `- Bug fix proof: <test> failed before the fix (<line>), passes after (<STATUS>)` to the body and rerun; only when no test is possible, `- Bug fix proof: no test: <reason>` |

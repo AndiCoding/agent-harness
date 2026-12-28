@@ -38,6 +38,9 @@ Every `.agents/bin` script ends with `STATUS: <CODE> [detail]`. Act on the code;
 | | TOO_BIG `<size>` | it is no longer a small change: `lane full <task>`, or say why it still is and ask the user to type `approve fast lane` |
 | | NOT_READY `<step>` | the approval was not recorded: fix the FAIL lines, show it again |
 | | FULL_LANE `<task>` | only the user moves a task back to the fast lane (`approve fast lane`) |
+| `review` | OK `<risk>` / OFF | continue |
+| | NEEDS_REVIEW `<risk>: <files>` | get each review named above the line (gate-review skill, "Review by risk"), rerun |
+| | DIRTY | commit first: a review covers committed code |
 | `board-cache` (not for provider obsidian) | FRESH | use the lines shown; no board call |
 | | STALE / MISSING / TOO_LONG | board-scout `related` |
 | `board` (provider obsidian) | any | the table in the board skill |

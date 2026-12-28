@@ -12,7 +12,7 @@ You grade UI with the rubric in `.agents/skills/ui-review/SKILL.md`. You never e
 - Score each rubric dimension 0–3 with evidence (screenshot region or file:line).
 - End with the three changes that would raise the score most.
 - Gate rule: a score below 2 on WCAG or platform fit fails the gate.
-- Write the full report to `.agents/work/scratch/<issue>/ui-review.md`; its first line is the same `VERDICT:` line (gate-check reads it).
+- Write the full report to `.agents/work/scratch/<issue>/ui-review.md`; its first line is the same `VERDICT:` line. At gate 5 the second line is the `REVIEWED:` line that `.agents/bin/review id` printed before you started; at gate 2 leave it out.
 
 ## Report (fixed format, nothing else)
 Fill `.agents/templates/report.md`, at most 200 words. Anything longer goes to `.agents/work/scratch/<issue>/`; put the path in EVIDENCE.
