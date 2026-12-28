@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# usage: lane | lane fast "<why>" | lane full [task] | lane ok <brief|design|plan|all|fast>... | lane edit <path>... | lane pr | lane move <branch> | lane share <branch> | lane clear <branch>
+# usage: lane | lane fast "<why>" | lane full [task] | lane edit <path>... | lane pr | lane move <branch> | lane share <branch> | lane clear <branch>
 # what: record how big a task is and what the user approved; code edits are refused until the lane allows them
-# output: reasons, then STATUS: OK [detail] | OFF | NO_LANE | NEEDS_OK <steps> | TOO_BIG <size> | NOT_READY <step> | FULL_LANE <task> | USAGE; exit 0 = OK or OFF, 1 = needs action, 2 = usage.
+# output: reasons, then STATUS: OK [detail] | OFF | NO_LANE | NEEDS_OK <steps> | TOO_BIG <size> | NOT_READY <step> | FULL_LANE <task> | NOT_USER | USAGE; exit 0 = OK or OFF, 1 = needs action, 2 = usage.
 # verify: .agents/tests/test_lane.sh
 # "ok" is the user's: new-task-check.sh runs it when the user types "approve brief" (or design, plan, all, fast lane), and
 # command-policy.sh refuses it to the agent. "edit" is called by guard-write.sh, "pr" by git-task pr, "move" by git-task start,
@@ -143,6 +143,9 @@ case "${1:-}" in
     value=$t; m=$(missing); [ -z "$m" ] || out OK "full $t, needs the user's OK on: $m"
     out OK "full $t" ;;
   ok)
+    # Hooks do not run everywhere (cloud sessions), so the script checks too: the prompt hook sets HARNESS_USER_SAID, and the
+    # user's own terminal is a terminal. This stops a mistake, not a forgery.
+    [ "${HARNESS_USER_SAID:-}" = yes ] || [ -t 0 ] || { echo "Only the user approves, by typing: approve brief (or design, plan, all, fast lane). To see what is approved, run .agents/bin/lane."; out NOT_USER "nothing recorded"; }
     shift; [ $# -gt 0 ] || out USAGE "lane ok <brief|design|plan|all|fast>..."
     read_lane; done=""
     for s in "$@"; do case "$s" in brief|design|plan|all|fast) ;; *) out USAGE "lane ok <brief|design|plan|all|fast>..." ;; esac; done
