@@ -38,6 +38,7 @@ Every `.agents/bin` script ends with `STATUS: <CODE> [detail]`. Act on the code;
 | | TOO_BIG `<size>` | it is no longer a small change: `lane full <task>`, or say why it still is and ask the user to type `approve fast lane` |
 | | NOT_READY `<step>` | the approval was not recorded: fix the FAIL lines, show it again |
 | | FULL_LANE `<task>` | only the user moves a task back to the fast lane (`approve fast lane`) |
+| `lane`, `review` | NOT_USER | you tried to record an approval, which only the user can: nothing happened. `lane` or `review` alone shows the state |
 | `review` | OK `<risk>` / OFF | continue |
 | | NEEDS_REVIEW `<risk>: <files>` | get each review named above the line (gate-review skill, "Review by risk"), rerun |
 | | DIRTY | commit first: a review covers committed code |

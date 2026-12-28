@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# usage: review | review id | review files | review ok
+# usage: review | review id | review files
 # what: how risky this branch's change is, which review that takes, and whether the review covers the code as it is now
-# output: the risk with the files behind it and what is missing, then STATUS: OK <low|normal|high> | NEEDS_REVIEW <files> | DIRTY | NO_BASE | OFF | USAGE; exit 0 = OK or OFF, 1 = needs action, 2 = usage. id: the "REVIEWED:" line a reviewer copies into its report. files: the files the user should read, as a Markdown list.
+# output: the risk with the files behind it and what is missing, then STATUS: OK <low|normal|high> | NEEDS_REVIEW <files> | DIRTY | NO_BASE | NOT_USER | OFF | USAGE; exit 0 = OK or OFF, 1 = needs action, 2 = usage. id: the "REVIEWED:" line a reviewer copies into its report. files: the files the user should read, as a Markdown list.
 # verify: .agents/tests/test_review.sh
 # Risk: high = login, data, payments, a public interface or what enforces the rules (words in the path, or review.high in
 # harness.json); normal = the full lane, or past the fast lane's limits; low = the rest. Low needs the checks only, normal
@@ -123,6 +123,9 @@ case "${1:-}" in
     echo "REVIEWED: $now at $(git rev-parse --short HEAD)"; out OK "$risk" ;;
   files) list; out OK "$risk" ;;
   ok)
+    # Hooks do not run everywhere (cloud sessions), so the script checks too: the prompt hook sets HARNESS_USER_SAID, and the
+    # user's own terminal is a terminal. This stops a mistake, not a forgery.
+    [ "${HARNESS_USER_SAID:-}" = yes ] || [ -t 0 ] || { echo "Only the user approves a review, by typing: approve review. To see whether the reviews are in order, run .agents/bin/review."; out NOT_USER "nothing recorded"; }
     if [ "$risk" = low ]; then
       # The chat can be in the main checkout while the change is in a worktree: use the one that waits for a review.
       w=$(git worktree list --porcelain | sed -n 's/^worktree //p' | while IFS= read -r d; do

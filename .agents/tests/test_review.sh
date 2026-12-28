@@ -91,6 +91,7 @@ say() { hook new-task-check.sh "$(jq -nc --arg p "$1" --arg d "$PWD" '{prompt:$p
 for m in attended unattended; do for c in ".agents/bin/review ok" "cd .agents/bin; bash review ok" ".agents/bin/review ok>/dev/null" ".agents/bin/lane ok plan>x"; do
   check "$m: $c" "deny" "$(HARNESS_MODE=$m; export HARNESS_MODE; decision "$(hook command-policy.sh "$(bashcall "$c")")")"; done; done
 case "$(hook command-policy.sh "$(bashcall '.agents/bin/git-task pr "docs: when is a review ok"')")" in *"Only the user"*) check "a title is only text" allowed denied ;; esac
+check "without the hooks the script refuses too" "STATUS: NOT_USER nothing recorded" "$(.agents/bin/review ok </dev/null | tail -n 1)"
 say 'do not approve the review' >/dev/null; check "not an OK" "NEEDS_REVIEW" "$(rv | cut -d' ' -f2)"
 contains "recorded" "review approved by the user" "$(say 'approve review')"
 check "accepted" "STATUS: OK high" "$(rv)"
