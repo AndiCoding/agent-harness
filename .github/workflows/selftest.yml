@@ -18,3 +18,12 @@ jobs:
         env:
           RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
       - run: .agents/bin/selftest   # after lint, which leaves its list of scripts shellcheck found clean
+
+  # Projects run the harness on Macs: bash 3.2 and BSD tools behave differently. macOS runners sometimes never start,
+  # so this is a job of its own and the one above does not wait for it.
+  selftest-macos:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: .agents/bin/selftest

@@ -8,14 +8,14 @@ git add -A >/dev/null; git commit -q -m "chore: init"; git switch -q -c feat/ABC
 last() { .agents/bin/gate-check "$@" | tail -n1; }
 check "no handoff" "STATUS: FAILED 4" "$(last 3)"
 cp .agents/templates/handoff.md .agents/work/ABC-4.md
-contains "gate 3 needs the plan file" "FAIL plan file .agents/work/scratch/ABC-4/plan.md exists" "$(.agents/bin/gate-check 3)"
+contains "gate 3 needs the plan file" "FAIL plan file docs/design/ABC-4/plan.md exists" "$(.agents/bin/gate-check 3)"
 mkdir -p .agents/work/scratch/ABC-4; cp .agents/templates/plan.md .agents/work/scratch/ABC-4/plan.md
-check "template plan" "STATUS: FAILED 2" "$(last 3)"
+check "template plan" "STATUS: FAILED 3" "$(last 3)"
 sed -i.bak 's/^1\. <next step>/1. do it/' .agents/work/ABC-4.md
-sed -i.bak -e 's/<small task, one commit>/Do it/' -e 's/<what is in, what is out>/all/' -e 's/<what changes there>/the call/' -e 's/<snippet or the exact change>/x = 1/' -e 's/test: <.*/test: it runs/' .agents/work/scratch/ABC-4/plan.md; rm -f .agents/work/*.bak .agents/work/scratch/ABC-4/*.bak
+sed -i.bak -e 's/<small task, one commit>/Do it/' -e "s/<what the user.*/See it/" -e "s/<how to see.*/open it/" -e 's/<what is in, what is out>/all/' -e 's/<what changes there>/the call/' -e 's/<snippet or the exact change>/x = 1/' -e 's/test: <.*/test: it runs/' .agents/work/scratch/ABC-4/plan.md; rm -f .agents/work/*.bak .agents/work/scratch/ABC-4/*.bak
 check "filled plan" "STATUS: OK" "$(last 3)"
 # a task without a line number or a test fails, and says which task and what is missing
-printf '\n## 2. second task\n- files: `src/a.kt` add a field\n- change: x\n- verify: .agents/bin/check ok\n- agent: coder\n' >> .agents/work/scratch/ABC-4/plan.md
+printf '\n## 2. second task\n- after: 1\n- files: `src/a.kt` add a field\n- change: x\n- verify: .agents/bin/check ok\n- agent: coder\n' >> .agents/work/scratch/ABC-4/plan.md
 contains "names what is missing" "FAIL plan task 2. second task: files test missing" "$(.agents/bin/gate-check 3)"
 check "plan gaps count" "STATUS: FAILED 1" "$(last 3)"
 printf '# plan\nScope: x\n' > .agents/work/scratch/ABC-4/plan.md
@@ -62,12 +62,12 @@ contains "decisions checked" "FAIL link ABC-9/brief.md in docs/design/decisions.
 # the issue id follows the hooks' rule: argument, else .agents/work/current, else the branch; a version is no issue
 planfor() { .agents/bin/gate-check 3 "$@" | grep -o 'plan file [^ ]*' | head -n 1; }
 rm -f .agents/work/current; git switch -q -c chore/release-0-8-1
-check "release branch names no issue" "plan file .agents/work/scratch/none/plan.md" "$(planfor)"
+check "release branch names no issue" "plan file docs/design/none/plan.md" "$(planfor)"
 git switch -q -c feat/ABC-99-y
-check "id from the branch" "plan file .agents/work/scratch/ABC-99/plan.md" "$(planfor)"
+check "id from the branch" "plan file docs/design/ABC-99/plan.md" "$(planfor)"
 echo ABC-4 > .agents/work/current
-check "current wins over the branch" "plan file .agents/work/scratch/ABC-4/plan.md" "$(planfor)"
-check "argument wins" "plan file .agents/work/scratch/ABC-7/plan.md" "$(planfor ABC-7)"
+check "current wins over the branch" "plan file docs/design/ABC-4/plan.md" "$(planfor)"
+check "argument wins" "plan file docs/design/ABC-7/plan.md" "$(planfor ABC-7)"
 # the handoff is read from .agents/handoffs when that is there; a dangling link fails instead of falling back
 mkdir "$T/vault"; ln -s "$T/vault" .agents/handoffs
 contains "no handoff in handoffs" "FAIL handoff file .agents/handoffs/ABC-4.md exists" "$(.agents/bin/gate-check 3)"

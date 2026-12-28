@@ -160,6 +160,11 @@
     "fastMaxLines": 400,
     "free": []
   },
+  "plan": {
+    "_comment": "bin/plan. maxParallel: tasks built at the same time, each by its own agent in its own worktree. parallelFrom: a milestone with fewer tasks than this is built by one agent, one task after the other.",
+    "maxParallel": 3,
+    "parallelFrom": 3
+  },
   "nudgeAfter": 0,
   "repeatAfter": 3,
   "skipMarkers": ["@Ignore", "@Disabled", "XCTSkip", "it.skip(", "test.skip(", "describe.skip(", "xit(", "xdescribe(", "t.Skip(", "@pytest.mark.skip", "@unittest.skip", "#[ignore]"],

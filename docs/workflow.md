@@ -29,7 +29,7 @@ The agent stops for your OK at fixed points. At each stop it lists the files you
 | Stop | You review | Then |
 |---|---|---|
 | Brief (gate 0) and design (gate 2) | `docs/design/<ISSUE>/brief.md`: your answers, what the agent assumed, the shape | you type `approve brief`, `approve design` |
-| Plan (gate 3) | `.agents/work/scratch/<ISSUE>/plan.md`: each task's files at `path:line`, the change and its tests | you type `approve plan` |
+| Plan (gate 3) | `docs/design/<ISSUE>/plan.md`: the milestones, and each task's files at `path:line`, the change and its tests | you type `approve plan` |
 | Progress (every handoff) | the handoff file and the files changed since the last one | you pick what carries over, then `/clear` |
 | Code review (gate 5) | `.agents/work/scratch/<ISSUE>/code-review.md` (`/code-review` on the diff) and the changed files | you OK the findings or ask for fixes |
 | Pull request | the PR on GitHub | you merge, or say yes when `git-task merge` asks |
@@ -57,6 +57,14 @@ An approval counts only when the file behind it is complete (`gate-check 0`, `2`
 Notes, `docs/` and Markdown are never locked. A branch with code but no lane, for example from edits made with a script, is stopped at `git-task pr`. Limits and exceptions are in `lane` in `.agents/harness.json`; `"lock": "off"` turns it off. Like the rest of the harness this catches mistakes and shortcuts; it is not a security boundary.
 
 The hooks run in Claude Code and Codex. Other agents, and cloud threads that do not load the repo's hooks, are only stopped at `git-task pr`.
+
+## Milestones, and tasks side by side
+
+A plan is split into milestones. Each one is something you can try, says how to try it, and becomes one pull request, so you see the first result early and can change course before the rest is built.
+
+Inside a milestone every task lists the files it changes and the tasks it comes after. `.agents/bin/plan check` refuses a plan in which two tasks that may run together change the same file. While building, `plan next` says which tasks can start. When there are several, `git-task split 2 3` gives each a branch and a worktree with its own agent (at most 3 at once), and `git-task join 2` brings a finished one back, after checking that it only touched its own files. A milestone with fewer than 3 tasks is built by one agent, because parallel agents cost more tokens. Both numbers are in `plan` in `.agents/harness.json`.
+
+The plan is beside the brief in `docs/design/<ISSUE>/`: in git, or in the vault with an Obsidian board. On Linear, GitHub or Jira the agent proposes issues for the milestones and tasks, and creates them after one yes. One `approve plan` covers all its milestones; code locks again when the scope, milestones or tasks change.
 
 ## Clear the chat without losing your place
 
