@@ -13,3 +13,13 @@ A new chat is not empty: Claude Code's own prompt, your MCP servers, plugins, sk
 4. **Measure.** `.agents/bin/cost [branch]` shows the estimated cost and API time of each session and sums them per branch, so you can compare before and after a change.
 
 The harness itself stays small on purpose: `AGENTS.md` is about 1,300 tokens, skills load only when used, and lookups go to cheaper models. It also turns Claude Code's auto memory off for the project (`autoMemoryEnabled` in `.claude/settings.json`): the handoff file and `AGENTS.md` already carry what should last, and a second self-written memory would load into every chat too.
+
+## A stronger lead for large plans
+
+You can let Fable lead and the agents build: start the session with `claude --model fable`. Fable plans, writes the briefs and reviews, `coder` does the work on Sonnet, or on Opus at medium effort for hard tasks. It is a choice per session, never the default.
+
+- **Use it** for a plan with several independent, sizeable tasks, for long unattended work, or when Fable usage is what runs out.
+- **Skip it** for work that fits one session. Every agent reads the project again, and the lead pays for a plan, a handoff and a merge. In [one public test](https://flaviocopes.com/fable-orchestrator/) of a 33-file feature (one run each), Fable alone cost $10.73 and took 19 minutes; Fable with five Opus agents cost $20.70 and took 55. Fable's own share fell from $10.73 to $4.19.
+- **Check the bill.** On some plans Fable uses usage credits; the `/model` picker says so. Compare branches with `.agents/bin/cost`.
+
+The `brief-agent` skill follows Anthropic's guides for [Opus 5](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5) and [Opus 5.5](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-5): the whole task up front, a clear scope, no "double-check" lines, few agents.

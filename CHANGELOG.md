@@ -10,6 +10,7 @@
 ### New
 - **Plans have milestones, and tasks can be built side by side.** Each milestone is something you can try and becomes one pull request. Tasks name their files and what they come after; `bin/plan` finds tasks that would clash and says which can start. `git-task split` gives each its own worktree and agent (3 at most), `git-task join` merges it back once it has touched only its own files.
 - **The plan is kept beside the brief,** in `docs/design/<ISSUE>/plan.md`, so it follows you to another computer. A plan in the old scratch folder still works, and one without milestones is one list, done in order.
+- **Better briefs for agents.** The new `brief-agent` skill says when an agent is worth it, what the brief must hold and what to leave out. `coder` still runs on Sonnet; the lead can start it on Opus for a hard task. `docs/tokens.md` explains when a Fable lead (`claude --model fable`) pays off.
 - **The intake grills you.** `intake-qa` reads the code first, then asks one question at a time about users, main flow, edge cases, failure, data, scope and risk, with a recommended answer. `gate-check 0` checks that every topic is answered, that at least three answers are yours, and that there is a result to check. What the agent assumed is shown to you first.
 
 ## 0.9.1
