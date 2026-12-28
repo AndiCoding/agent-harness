@@ -165,6 +165,12 @@
     "maxParallel": 3,
     "parallelFrom": 3
   },
+  "review": {
+    "_comment": "bin/review. require: on = git-task pr and gate-check 5 ask for the review that the change's risk takes, done on the code as it is now; off = no check. High risk (login, data, payments, public interfaces, the harness's scripts and CI) is found from words in the file path. high: extra path patterns that always are, such as \"src/pricing/*\". low: patterns that never are, such as \"src/theme/*\".",
+    "require": "on",
+    "high": [],
+    "low": []
+  },
   "nudgeAfter": 0,
   "repeatAfter": 3,
   "skipMarkers": ["@Ignore", "@Disabled", "XCTSkip", "it.skip(", "test.skip(", "describe.skip(", "xit(", "xdescribe(", "t.Skip(", "@pytest.mark.skip", "@unittest.skip", "#[ignore]"],

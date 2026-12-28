@@ -16,7 +16,13 @@ What a reviewer, person or agent, should care about in this project. Keep it sho
 ## Not a finding
 - Style that a formatter or linter owns, naming taste, anything outside the diff.
 
+## How much review
+`.agents/bin/review` says what a change needs, by risk:
+- Low (small, nothing sensitive): the checks.
+- Normal (a new screen, flow or interface, a large change, or what agents are told in `.agents/` and `AGENTS.md`): also the grader.
+- High (login, data, payments, a public interface, the harness and CI): also a full code review, and the owner reads the files listed in the pull request. More paths that count as high go in `review.high` in `.agents/harness.json`.
+
 ## How to report
 - Every finding has a file and line, what goes wrong, and how you know (a failing command, a trace through the code). No evidence, no finding.
 - Blocking findings first. At most five notes.
-- Two rounds at most. After the second, list what is still open for the owner instead of reviewing again.
+- Two rounds at most. After the second, list what is still open for the owner instead of reviewing again; the owner can accept that by typing `approve review`.

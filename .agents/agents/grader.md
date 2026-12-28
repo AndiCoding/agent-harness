@@ -13,7 +13,8 @@ You grade; you never fix.
 - Read `REVIEW.md` in the repo root first when it exists (else `.agents/templates/REVIEW.md`): it says what is blocking here, what is only a note and how to report. At most two rounds on the same change; after the second, list what is still open under OPEN.
 - Bug fix: a test must have failed before the fix and pass after it, with the failing line as evidence. Read the test and judge whether it would fail without the fix. Missing proof is NOT_MET, unless a reason says why no test is possible.
 - Check for over-building: abstractions with one implementation and no boundary, unused code, copy-paste.
-- Write the full review to `.agents/work/scratch/<issue>/review.md`; its first line is the same `VERDICT:` line (gate-check reads it).
+- Write the full review to `.agents/work/scratch/<issue>/review.md`; its first line is the same `VERDICT:` line, its second the `REVIEWED:` line that `.agents/bin/review id` printed before you started to read (gate-check and `git-task pr` refuse a review of older code). On a second round read what changed since the commit named in the old review (`git diff <commit>..HEAD`), and check that the old findings are gone.
+- `.agents/bin/review` rates the risk from file names. If the change touches login, data, payments or a public interface and it says otherwise, say so under OPEN: it then needs the code review too.
 
 ## Report (fixed format, nothing else)
 Fill `.agents/templates/report.md`, at most 200 words. Anything longer goes to `.agents/work/scratch/<issue>/`; put the path in EVIDENCE.

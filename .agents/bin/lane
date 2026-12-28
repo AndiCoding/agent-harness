@@ -210,10 +210,10 @@ case "${1:-}" in
     [ -n "${2:-}" ] || out USAGE "lane clear <branch>"
     b="$S/branch/$(key "$2")"; [ -f "$b" ] || out OK "nothing to clear"
     IFS=$(printf '\t') read -r l v _ < "$b"
-    rm -f "$b" "$b.big"
+    rm -f "$b" "$b.big" "$b.review"
     # Lanes of branches that were deleted by hand would keep a task open.
     for x in "$S"/branch/*; do
-      n=$(printf '%s' "${x##*/}" | tr '%' '/'); n=${n%.big}
+      n=$(printf '%s' "${x##*/}" | tr '%' '/'); n=${n%.big}; n=${n%.review}
       [ "$n" = HEAD ] || git show-ref --verify --quiet "refs/heads/$n" || rm -f "$x"
     done
     # Another branch may still build the same task: its approvals stay until the last one is finished. They
