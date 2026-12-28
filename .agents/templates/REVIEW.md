@@ -19,7 +19,7 @@ What a reviewer, person or agent, should care about in this project. Keep it sho
 ## How much review
 `.agents/bin/review` says what a change needs, by risk:
 - Low (small, nothing sensitive): the checks.
-- Normal (a new screen, flow or interface, or a large change): also the grader.
+- Normal (a new screen, flow or interface, a large change, or what agents are told in `.agents/` and `AGENTS.md`): also the grader.
 - High (login, data, payments, a public interface, the harness and CI): also a full code review, and the owner reads the files listed in the pull request. More paths that count as high go in `review.high` in `.agents/harness.json`.
 
 ## How to report

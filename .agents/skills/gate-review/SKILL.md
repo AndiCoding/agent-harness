@@ -40,7 +40,7 @@ The lock: in the full lane a hook refuses code edits until the user has approved
 Parallel agents cost more tokens and only save waiting, so `plan next` keeps a milestone with fewer than 3 tasks with one agent (`plan.parallelFrom` and `plan.maxParallel` in `.agents/harness.json`).
 
 ## Review by risk (gate 5, and any fast-lane change that touches something sensitive)
-1. Commit, then run `.agents/bin/review`. It names the risk, the files behind it and the reviews that are missing or old. Low needs the checks only.
+1. Commit, then run `.agents/bin/review`. It names the risk, the files behind it and the reviews that are missing or old. Low needs the checks only. Every reviewer follows `REVIEW.md`: what blocks, evidence per finding, two rounds at most.
 2. Normal: `grader` writes `review.md` in the folder named there. With UI also `ui-critic`.
 3. High: also a code review of the whole diff (`/code-review` in Claude Code, else a second `grader` that is told only to look for bugs), saved as `code-review.md`: first line `VERDICT: PASS`, `FIX` or `BLOCK`, second line the output of `.agents/bin/review id` from before the review, then the findings. `git-task pr` puts the files the user should read in the pull request.
 4. A review covers the code it read. Fix the blocking findings together in one go, then ask for the second round on what changed since. Leave small remarks for a follow-up: each edit makes the review old. A rebase or a note does not.

@@ -63,7 +63,7 @@ Notes, `docs/` and Markdown are never locked. A branch with code but no lane, fo
 | Risk | When | Review |
 |---|---|---|
 | Low | small, nothing sensitive | the checks |
-| Normal | the full lane, or a change past the fast lane's limits | also the `grader` agent, in a context that has not seen the work |
+| Normal | the full lane, a change past the fast lane's limits, or an edit to `AGENTS.md`, `REVIEW.md`, a skill or an agent | also the `grader` agent, in a context that has not seen the work |
 | High | login and permissions, stored data, payments, public interfaces, CI, the harness's own scripts and settings; also in the fast lane | also a full code review, and "Read these first" in the pull request: at most 10 files for you |
 
 A review covers the code it read. When the code changes afterwards the review is old and the pull request waits for a new one; a rebase that leaves the change alone, or a note, does not count. After two rounds, or when you have read it yourself, type `approve review`: it accepts this version only, and the agent cannot type it for you.

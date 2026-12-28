@@ -41,6 +41,7 @@ Every `.agents/bin` script ends with `STATUS: <CODE> [detail]`. Act on the code;
 | `review` | OK `<risk>` / OFF | continue |
 | | NEEDS_REVIEW `<risk>: <files>` | get each review named above the line (gate-review skill, "Review by risk"), rerun |
 | | DIRTY | commit first: a review covers committed code |
+| | NO_BASE `<branch>` | this clone lacks the branch the work started from: fetch it as the line above says, rerun |
 | `board-cache` (not for provider obsidian) | FRESH | use the lines shown; no board call |
 | | STALE / MISSING / TOO_LONG | board-scout `related` |
 | `board` (provider obsidian) | any | the table in the board skill |
