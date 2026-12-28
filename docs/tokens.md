@@ -16,9 +16,9 @@ The harness itself stays small on purpose: `AGENTS.md` is about 1,300 tokens, sk
 
 ## A stronger lead for large plans
 
-You can let Fable lead and the agents build: start the session with `claude --model fable`. Fable plans, writes the briefs and reviews, `coder` does the work on Sonnet, or on Opus at medium effort for hard tasks. It is a choice per session, never the default.
+You can let Fable lead and the agents build: start the session with `claude --model fable`. Fable plans, writes the briefs and reads what comes back; `coder` does the work on Sonnet, or on Opus at medium effort for hard tasks. It is a choice per session, never the default.
 
-- **Use it** for a plan with several independent, sizeable tasks, for long unattended work, or when Fable usage is what runs out.
+- **Use it** for a plan with several independent, sizeable tasks, for long unattended work, or when you want to spend less of your Fable usage.
 - **Skip it** for work that fits one session. Every agent reads the project again, and the lead pays for a plan, a handoff and a merge. In [one public test](https://flaviocopes.com/fable-orchestrator/) of a 33-file feature (one run each), Fable alone cost $10.73 and took 19 minutes; Fable with five Opus agents cost $20.70 and took 55. Fable's own share fell from $10.73 to $4.19.
 - **Check the bill.** On some plans Fable uses usage credits; the `/model` picker says so. Compare branches with `.agents/bin/cost`.
 

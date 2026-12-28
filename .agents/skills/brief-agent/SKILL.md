@@ -20,7 +20,7 @@ The agent starts with an empty context: it knows only the brief and what it read
 1. **Goal and why:** the result the user gets, not only the edit.
 2. **The whole task at once:** the task's text from the plan, the decisions already made, and what was tried and failed.
 3. **Files:** the ones it owns, the ones it may only read, and `path:line` to start at. In a split, the worktree's absolute path.
-4. **Scope:** "Deliver what is asked, at this scope. Make routine choices yourself. If a better way exists, say so in one sentence and carry on. Stop only when two readings would lead to clearly different work."
+4. **Scope:** "Deliver what is asked, at this scope. Make routine choices yourself. If a better way exists, say so in one sentence and carry on. Stop when two readings would lead to clearly different work." The stops in the agent's own file still hold: `coder` also stops for a file it was not given, and after two failed approaches.
 5. **Done when:** the acceptance criteria and the exact verify command.
 6. **Report:** the agent's own fixed format. Do not ask for a longer one.
 
@@ -32,7 +32,7 @@ The agent starts with an empty context: it knows only the brief and what it read
 
 ## When it reports back
 - Build on the report: do not redo the work or search again for what it found. Read the diff before you join it.
-- Wrong or incomplete because the brief left something out: fix the brief and start again once. Wrong again: use Opus, or do it yourself.
+- Wrong or incomplete because the brief left something out: fix the brief and start again once. Failed twice on a complete brief: do not send it a third time. Try Opus once if the task was only too hard for Sonnet; else stop and tell the user what was tried.
 
 ## A Fable lead (optional)
-For a large plan with several independent, sizeable tasks, the user can start the session with `claude --model fable`: Fable plans, briefs and reviews, and the agents build. Never switch to it yourself; suggest it when `plan next` keeps showing `PARALLEL` and the milestones are big. For work that fits one session it costs more and takes longer than one model alone. See "A stronger lead for large plans" in `docs/tokens.md` of the agent-harness repo.
+For a large plan with several independent, sizeable tasks, the user can start the session with `claude --model fable`: Fable plans, briefs and reads what comes back, and the agents build. The review gates stay the same. Never switch to it yourself; suggest it when `plan next` keeps showing `PARALLEL` and the milestones are big. For work that fits one session it costs more and takes longer than one model alone. See "A stronger lead for large plans" in `docs/tokens.md` of the agent-harness repo.
