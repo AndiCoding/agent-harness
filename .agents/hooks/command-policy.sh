@@ -74,6 +74,7 @@ note() { # class (own | undo | routine) reason
 # Switching on edit rules widens what the agent may change without asking: the owner's call in every mode, whatever
 # harness.json lists. Looked for in the whole command, so no way of calling setup (bash, npx, cd, quotes) gets past.
 case "$(printf '%s' "$cmd" | tr -d "\"'\\\\\n")" in
+  *connect*--access*|*--access*connect*|*agent-harness*init*--access*|*HARNESS_ASK*connect*) note own "\`connect --access\` lets Claude write in the project's notes folder, AI/Log and AI/Memory without asking" ;;
   *setup*--allow-notes-edits*|*--allow-notes-edits*setup*) note own "\`setup --allow-notes-edits\` lets Markdown edits in linked folders through without asking" ;;
 esac
 
@@ -81,12 +82,12 @@ esac
 # (a search, a commit message) may name it, unless they redirect or run something inside.
 forged=$(printf '%s\n' "$segments" | awk '
   { t = $0; gsub(/["\047\\]/, "", t); gsub(/[ \t]+/, " ", t); sub(/^ /, "", t); split(t, w, " ")
-    reads = w[1] ~ /^(git|gh|grep|rg|echo|printf|cat|head|tail|ls|jq)$/ && $0 !~ /`|\$\(/
-    if (!reads && t ~ /(^|[ \/;&|(])lane ok( |;|\)|$)/) print "y"
+    reads = w[1] ~ /^(git|gh|grep|rg|echo|printf|cat|head|tail|ls|jq|([^ ]*\/)?git-task)$/ && $0 !~ /`|\$\(/
+    if (!reads && t ~ /(^|[ \/;&|(])(lane|review) ok([ ;)<>#]|$)/) print "y"
     if (t ~ /harness-lane/ && (!reads || t ~ />/)) print "y" }' | head -n 1)
 if [ -n "$forged" ]; then
   harness_event command-policy deny-approval Bash - -
-  pre_decide deny "[harness] Only the user approves a brief, design or plan. Show it, and ask them to type: approve brief (or design, plan, all, fast lane)." "[harness] Blocked the agent from recording your approval."
+  pre_decide deny "[harness] Only the user approves a brief, design, plan or review. Show it, and ask them to type: approve brief (or design, plan, all, fast lane, review)." "[harness] Blocked the agent from recording your approval."
   exit 0
 fi
 

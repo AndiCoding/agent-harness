@@ -9,7 +9,7 @@ issue id pattern: <e.g. ABC-123>   # used in branch names <type>/<ISSUE>-slug
 ## Adapters (board-scout follows the one matching provider)
 
 ### linear
-Linear MCP tools (`mcp__Linear__*`). Read: list_issues (team, query), get_issue, list_comments. Writes (save_issue, save_comment) only after the user's yes.
+Filled in by `.agents/bin/connect` and the board skill ("Connect Linear"): `project:` is the Linear project, `team:` its team key. Look in that project only. Linear MCP tools (`mcp__Linear__*`). Read: list_issues (team, query), get_issue, list_comments. Writes (save_issue, save_comment) only after the user's yes.
 
 ### github
 `gh api` (REST): `repos/<o>/<r>/issues?state=open&labels=…`, `repos/<o>/<r>/issues/<n>`, `.../comments`. Writes only after a yes.

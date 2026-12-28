@@ -26,4 +26,4 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - run: .agents/bin/selftest
+      - run: PATH="/bin:$PATH" .agents/bin/selftest

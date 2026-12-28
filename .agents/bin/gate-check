@@ -114,6 +114,16 @@ if [ "$g" -ge 4 ]; then
   artifacts
 fi
 if [ "$g" -ge 5 ]; then
+  # Which reviews the change needs depends on its risk, and each has to cover the code as it is now.
+  rv=$(HARNESS_ROOT="$ROOT" REVIEW_ISSUE="$id" "$(dirname "$0")/review" 2>&1)
+  case "$(printf '%s\n' "$rv" | tail -n 1)" in
+    "STATUS: OK"*) echo "PASS review ($(printf '%s\n' "$rv" | head -n 1))" ;;
+    "STATUS: OFF"*) old_reviews=yes ;;
+    *) c=$(printf '%s\n' "$rv" | grep -E '^(missing|old|not passed):'); c=${c:-$(printf '%s\n' "$rv" | tail -n 1)}
+       printf '%s\n' "$rv" | grep '^risk:'; printf '%s\n' "$c" | sed 's/^/FAIL review /'; f=$((f + $(printf '%s\n' "$c" | wc -l))) ;;
+  esac
+fi
+if [ "${old_reviews:-no}" = yes ]; then # review.require is off: the files only have to be there
   item "grader review says VERDICT: PASS"  "grep -q '^VERDICT: PASS' '.agents/work/scratch/$id/review.md'"
   item "code review saved for the user"    "[ -s '.agents/work/scratch/$id/code-review.md' ]"
   if ls ".agents/work/scratch/$id/ui-review.md" >/dev/null 2>&1; then

@@ -191,6 +191,17 @@ case "$1" in
       res=$(HARNESS_ROOT="$ROOT" "$(dirname "$0")/lane" pr 2>&1) || { printf '%s\n' "$res" | grep -v '^STATUS:'; out LANE "$(printf '%s\n' "$res" | sed -n 's/^STATUS: //p' | tail -n 1)"; }
       printf '%s\n' "$res" | grep -v '^STATUS:'
     fi
+    body="$3"
+    if [ -x "$(dirname "$0")/review" ]; then
+      res=$(HARNESS_ROOT="$ROOT" REVIEW_BASE="$m" "$(dirname "$0")/review" 2>&1) || { printf '%s\n' "$res" | grep -v '^STATUS:'; out REVIEW "$(printf '%s\n' "$res" | sed -n 's/^STATUS: //p' | tail -n 1)"; }
+      printf '%s\n' "$res" | grep -v '^STATUS:'
+      # High risk: the person who merges gets the short list of files to read, in the pull request itself.
+      read_first=$(HARNESS_ROOT="$ROOT" REVIEW_BASE="$m" "$(dirname "$0")/review" files 2>/dev/null | grep '^- ')
+      if [ -n "$read_first" ] && { [ -z "$3" ] || [ -f "$3" ]; } && ! grep -q '^## Read these first' "${3:-/dev/null}"; then
+        body="${TMPDIR:-/tmp}/git-task-body.$$"; trap 'rm -f "$body"' EXIT
+        { [ -z "$3" ] || { cat "$3"; echo; }; printf '## Read these first\n%s\n' "$read_first"; } > "$body"
+      fi
+    fi
     has_remote || out NO_REMOTE
     need_gh
     git push -q -u origin HEAD >/dev/null 2>"${TMPDIR:-/tmp}/git-task-push.$$" || { tail -n 3 "${TMPDIR:-/tmp}/git-task-push.$$"; rm -f "${TMPDIR:-/tmp}/git-task-push.$$"; out PUSH_REJECTED "see lines above"; }
@@ -208,7 +219,7 @@ case "$1" in
       [ -n "$proof" ] || out BUG_PROOF_MISSING "branch pushed, PR not opened: the body needs a line '- Bug fix proof: ...'"
     fi
     ge="${TMPDIR:-/tmp}/git-task-gh.$$"
-    if [ -n "$3" ]; then url=$(gh pr create --base "$m" --title "$title" --body-file "$3" 2>"$ge")
+    if [ -n "$body" ]; then url=$(gh pr create --base "$m" --title "$title" --body-file "$body" 2>"$ge")
     else url=$(gh pr create --base "$m" --title "$title" --body "" 2>"$ge"); fi
     [ -n "$url" ] || { tail -n 3 "$ge"; rm -f "$ge"; out GH_FAILED "gh pr create (base $m; see lines above)"; }
     rm -f "$ge"

@@ -31,7 +31,7 @@ The agent stops for your OK at fixed points. At each stop it lists the files you
 | Brief (gate 0) and design (gate 2) | `docs/design/<ISSUE>/brief.md`: your answers, what the agent assumed, the shape | you type `approve brief`, `approve design` |
 | Plan (gate 3) | `docs/design/<ISSUE>/plan.md`: the milestones, and each task's files at `path:line`, the change and its tests | you type `approve plan` |
 | Progress (every handoff) | the handoff file and the files changed since the last one | you pick what carries over, then `/clear` |
-| Code review (gate 5) | `.agents/work/scratch/<ISSUE>/code-review.md` (`/code-review` on the diff) and the changed files | you OK the findings or ask for fixes |
+| Review (gate 5) | the reports in `.agents/work/scratch/<ISSUE>/`, and for a high-risk change the files listed in the pull request | you OK the findings or ask for fixes |
 | Pull request | the PR on GitHub | you merge, or say yes when `git-task merge` asks |
 
 One-way doors (force push, push to main, deleting data, a release, writing to the board) ask every time, whatever stage you're at. The one exception: on an Obsidian board an agent sets `status` and `assigned` on its own task without asking. The fast lane skips the gates, but it still stops at the handoff and the PR.
@@ -55,6 +55,20 @@ approve fast lane      (let a small change grow, or skip the gates for this task
 An approval counts only when the file behind it is complete (`gate-check 0`, `2` and `3`), and only for what you saw: when the answers, the criteria, the design, or the scope and tasks of the plan change afterwards, code locks again until you approve the change. Ticks, links and task details may change freely. You can approve from the main checkout when one worktree is waiting; with several, say it in the right one. The agent cannot record one: the command is refused to it. You can also run `.agents/bin/lane ok brief` in a terminal. `git-task finish` clears the lane and its approvals. They are kept in the git folder of this computer, so type them again when you continue on another one.
 
 Notes, `docs/` and Markdown are never locked. A branch with code but no lane, for example from edits made with a script, is stopped at `git-task pr`. Limits and exceptions are in `lane` in `.agents/harness.json`; `"lock": "off"` turns it off. Like the rest of the harness this catches mistakes and shortcuts; it is not a security boundary.
+
+## Review follows the risk
+
+`.agents/bin/review` rates each branch, and `git-task pr` refuses to open the pull request without the review that takes.
+
+| Risk | When | Review |
+|---|---|---|
+| Low | small, nothing sensitive | the checks |
+| Normal | the full lane, a change past the fast lane's limits, or an edit to `AGENTS.md`, `REVIEW.md`, a skill or an agent | also the `grader` agent, in a context that has not seen the work |
+| High | login and permissions, stored data, payments, public interfaces, CI, the harness's own scripts and settings; also in the fast lane | also a full code review, and "Read these first" in the pull request: at most 10 files for you |
+
+A review covers the code it read. When the code changes afterwards the review is old and the pull request waits for a new one; a rebase that leaves the change alone, or a note, does not count. After two rounds, or when you have read it yourself, type `approve review`: it accepts this version only, and the agent cannot type it for you.
+
+The risk comes from words in file paths (`LoginScreen.kt`, `migrations/`), so a sensitive change in a plainly named file can be missed. Add paths to `review.high` in `.agents/harness.json`, and ones that are flagged for no reason to `review.low`. `"require": "off"` turns the check off. Like the lane, it stops mistakes and shortcuts; the reports are files an agent writes, so it is not a security boundary.
 
 The hooks run in Claude Code and Codex. Other agents, and cloud threads that do not load the repo's hooks, are only stopped at `git-task pr`.
 

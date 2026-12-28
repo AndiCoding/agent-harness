@@ -33,8 +33,9 @@ Commits, PRs and branches go through the `git` skill. Every stop uses `.agents/t
 1. `.agents/bin/session-check ${CLAUDE_SESSION_ID}`. `OK_FRESH`: go on. `RESTART`: give the user the reason and the path, and stop. In an agent other than Claude Code, ask the user whether this is a new session instead.
 2. Check that `.agents/VERSION` is the new version, no `.new` files are left, and `.agents/bin/repair --check` says `HEALTHY`.
 3. If anything had to be fixed, run `selftest` and `lint` again and commit. A change to hooks, settings or `harness.json` needs another restart: stop as in run 1, step 11.
-4. `.agents/bin/git-task pr "chore: upgrade agent-harness to X.Y.Z" <body-file>`. In the body: both versions, what may change how people work, each merge decision and the results.
-5. Set `next: finish` and stop. `NEEDS YOU:` review and merge the PR, then run `/harness-upgrade` here again. In mode `ignore`, delete the handoff instead: done.
+4. `.agents/bin/review`: files that are exactly as the release has them do not count. Hooks, scripts or settings you merged by hand do, and need the reviews it names (gate-review skill, "Review by risk").
+5. `.agents/bin/git-task pr "chore: upgrade agent-harness to X.Y.Z" <body-file>`. In the body: both versions, what may change how people work, each merge decision and the results.
+6. Set `next: finish` and stop. `NEEDS YOU:` review and merge the PR, then run `/harness-upgrade` here again. In mode `ignore`, delete the handoff instead: done.
 
 ## Run 3: after the merge
 1. `gh pr view <branch> --json state`. Not `MERGED`: say so and stop. Never merge it yourself.

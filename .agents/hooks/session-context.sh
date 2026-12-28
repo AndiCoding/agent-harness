@@ -49,6 +49,8 @@ fi
 if [ "$bp" = obsidian ]; then # read straight from the vault: no board skill, no cache
   [ "$(inp '.source // empty')" != compact ] && "$ROOT/.agents/bin/board" brief "$id" </dev/null 2>/dev/null | grep -v '^STATUS:'
 elif [ -n "$bp" ] && [ "$bp" != none ] && [ -n "$id" ] && [ "$(inp '.source // empty')" != compact ]; then echo "[harness] Before you start, get $id from the board (board skill) for status or comments newer than the handoff; the board wins."; fi
+# Linear was chosen at install, but only Claude is signed in there: the team and project are picked in the first session.
+[ "$bp" = linear ] && grep -q '^project:[[:space:]]*<' "$ROOT/.agents/board.md" 2>/dev/null && echo "[harness] Linear is this project's board, but no team or project is picked yet. Offer the user to do it now (board skill, \"Connect Linear\"); create nothing there without a yes."
 if [ "$bp" != obsidian ] && [ -f "$WORK/board.md" ]; then
   age=$(( $(date +%s) - $(stat -c %Y "$WORK/board.md" 2>/dev/null || stat -f %m "$WORK/board.md" 2>/dev/null || date +%s) ))
   [ "$age" -gt 86400 ] && echo "[harness] .agents/work/board.md is over 24 h old: refresh it via the board skill when you need status."
