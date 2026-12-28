@@ -22,7 +22,7 @@ So each repeated action is a script, verified once with a test and then reused. 
 
 ## Right model for the right job
 
-Every subagent in `.agents/agents/` names its model. `scout` and `board-scout` run on Haiku: they search, list and collate, and return file:line findings. `coder` runs on Sonnet and implements one planned task test-first. `architect`, `grader` and `ui-critic` run on Opus and only judge: options, findings, finished work. A general subagent without a model is refused by the agent guard, so nothing silently falls back to the most expensive model. Work that needs no judgment at all is a script, which costs no tokens.
+Every subagent in `.agents/agents/` names its model. `scout` and `board-scout` run on Haiku: they search, list and collate, and return file:line findings. `coder` runs on Sonnet and implements one planned task test-first; the lead can start it on Opus for a hard task. The `brief-agent` skill says when an agent is worth it, which model to pick and what the brief must hold. `architect`, `grader` and `ui-critic` run on Opus and only judge: options, findings, finished work. A general subagent without a model is refused by the agent guard, so nothing silently falls back to the most expensive model. Work that needs no judgment at all is a script, which costs no tokens.
 
 ## Agents
 
