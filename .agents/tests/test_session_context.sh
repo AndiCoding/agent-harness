@@ -27,6 +27,9 @@ printf 'x\n' > AGENTS.md.new; mkdir -p .claude; printf '{}' > .claude/settings.j
 out=$(hook session-context.sh '{"source":"startup","session_id":"s1"}')
 contains "names pending .new" "Upgrade not finished: merge each .new" "$out"
 contains "lists files" ".claude/settings.json.new AGENTS.md.new" "$(printf '%s' "$out" | jq -r .systemMessage)"
+if locale -a 2>/dev/null | grep -qix 'en_US.utf-\{0,1\}8'; then # a user's own locale must not change the order
+  contains "same order in en_US" ".claude/settings.json.new AGENTS.md.new" "$(LC_ALL=en_US.UTF-8 hook session-context.sh '{"source":"startup","session_id":"s1"}')"
+fi
 rm AGENTS.md.new .claude/settings.json.new
 out=$(hook session-context.sh '{"source":"startup","session_id":"s1"}')
 case "$out" in *"Upgrade not finished"*) echo "  reminder did not go away"; FAILS=$((FAILS + 1)) ;; esac

@@ -115,7 +115,7 @@ script_state() {
 
 # Upgrade leftovers: .new files written beside project-owned files, waiting for a manual merge.
 pending_new() {
-  (cd "$ROOT" 2>/dev/null && find . -maxdepth 4 -name '*.new' -type f ! -path './.git/*' ! -path './.agents/work/*' ! -path './.claude/worktrees/*' ! -path '*/node_modules/*' 2>/dev/null | sed 's#^\./##' | sort | tr '\n' ' ' | sed 's/ $//')
+  (cd "$ROOT" 2>/dev/null && find . -maxdepth 4 -name '*.new' -type f ! -path './.git/*' ! -path './.agents/work/*' ! -path './.claude/worktrees/*' ! -path '*/node_modules/*' 2>/dev/null | sed 's#^\./##' | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')
 }
 # Fingerprint of what Claude Code loads at session start (hooks, settings, harness config). Changes after an upgrade.
 harness_stamp() {
