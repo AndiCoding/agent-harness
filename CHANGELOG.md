@@ -12,6 +12,7 @@
 - **An optional design canvas.** With `.agents/bin/design on`, mockups open in [Easel](https://github.com/nemodleo/easel), where you and your agents edit the same HTML files instead of passing notes. Off by default, pinned to one version, with its own port for each design folder. See "A design canvas" in `docs/guide.md`.
 
 ### Fixed
+- The reminder about `.new` files lists them in the same order in every language setting, so `selftest` also passes under `en_US.UTF-8`.
 - `approve design` typed in the main checkout reaches a worktree whose design changed after you approved it.
 
 ## 0.9.2
