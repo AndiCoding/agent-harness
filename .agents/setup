@@ -245,6 +245,9 @@ fi
 offer_notes
 chmod +x .agents/bin/* .agents/hooks/*.sh .agents/githooks/* .agents/statusline.sh .agents/tests/*.sh .agents/setup 2>/dev/null
 echo "ok      scripts executable"
+# macOS inspects a new file the first time it runs, which can take most of the 5 seconds a hook has. So the command policy runs once
+# now, with no command to judge, in the background. Under /dev/null there is no folder, so it finds no project and logs nothing.
+(echo '{}' | CLAUDE_PROJECT_DIR=/dev/null .agents/hooks/command-policy.sh &) >/dev/null 2>&1
 for t in git jq; do command -v $t >/dev/null 2>&1 && echo "ok      $t" || echo "missing $t (required; macOS: brew install $t)"; done
 for t in gitleaks shellcheck; do command -v $t >/dev/null 2>&1 && echo "ok      $t" || echo "missing $t (optional; brew install $t)"; done
 if has --direnv; then

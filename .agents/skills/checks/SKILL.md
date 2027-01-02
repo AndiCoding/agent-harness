@@ -10,7 +10,7 @@ Every `.agents/bin` script ends with `STATUS: <CODE> [detail]`. Act on the code;
 |---|---|---|
 | `check <name>` / `--stage <s>` | OK | continue |
 | | FAILED `<names>` | `triage <name>` |
-| | LOG_FAILED `<log paths>` | the check did not run, so it neither passed nor failed: make the path writable (permissions, disk, something else in its place), then rerun |
+| | LOG_FAILED `<log paths>` | the check did not run, so it neither passed nor failed: make the path writable (permissions, disk, something else in its place), then rerun. In a sandbox the path may only be closed there: run the command outside it if the session-start line names it; else tell the user, who can add it to `outsideSandbox` in `.agents/harness.json` |
 | | NO_CHECKS | tell the user the stage has no checks in `.agents/harness.json` |
 | | UNKNOWN_CHECK | `check --list` |
 | `triage <name> [--rerun]` | BUILD | fix the compile error in the lines shown |

@@ -9,6 +9,25 @@ check "hooksPath" ".agents/githooks" "$(git config core.hooksPath)"
 check "skills link" "../.agents/skills" "$(readlink .claude/skills)"
 check "work dir" "yes" "$([ -d .agents/work/scratch ] && echo yes)"
 check "marker" "OK $(cat .agents/VERSION) committed" "$(cat .agents/work/.setup)"
+# The command policy runs once, so that its first real answer is quick on macOS: unseen, not waited for, and without an event.
+# This stand-in does all that must not show: it prints, tries to log an event, is slow and fails.
+cp .agents/hooks/command-policy.sh ../policy.ok
+cat > .agents/hooks/command-policy.sh <<STUB
+#!/usr/bin/env bash
+. "\$(dirname "\$0")/lib.sh"
+echo NOISE; echo NOISE >&2; harness_event warm-up test - - -
+i=0; while [ ! -e "$T/go" ] && [ \$i -lt 300 ]; do sleep 0.1; i=\$((i + 1)); done
+echo ran >> "$T/warm"; exit 1
+STUB
+chmod -x .agents/hooks/command-policy.sh # setup makes it executable first
+out=$(.agents/setup --quick 2>&1); warm=$([ -e "$T/warm" ] && echo waited || echo no)
+check "warm-up: setup does not wait for it" "no" "$warm"
+check "warm-up: setup is still OK" "STATUS: OK" "$(printf '%s\n' "$out" | tail -n1)"
+check "warm-up: nothing printed" "" "$(printf '%s\n' "$out" | grep NOISE)"
+touch "$T/go"; i=0; while [ ! -e "$T/warm" ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
+check "warm-up: ran once" "ran" "$(cat "$T/warm" 2>/dev/null)"
+check "warm-up: no event" "" "$(cat .agents/work/harness-events.log 2>/dev/null)"
+cp ../policy.ok .agents/hooks/command-policy.sh
 chmod -x .agents/bin/help .agents/hooks/format.sh; s >/dev/null
 check "scripts made executable" "yes yes" "$([ -x .agents/bin/help ] && echo yes) $([ -x .agents/hooks/format.sh ] && echo yes)"
 check "idempotent" "STATUS: OK" "$(s)"

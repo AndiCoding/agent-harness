@@ -57,6 +57,30 @@ contains "dangling handoffs said" "$T/gone, which is not there" "$out"
 case "$out" in *"line 30"*) echo "  dangling handoffs: work used in silence"; FAILS=$((FAILS + 1)) ;; esac
 check "dangling handoffs: nothing created" "no" "$([ -e "$T/gone" ] && echo yes || echo no)"
 rm .agents/handoffs
+# What must run outside Claude Code's Bash sandbox is named once, and only while the sandbox is on.
+export HOME="$T/home"; mkdir -p "$HOME/.claude"
+conf() { printf '%s' "$2" > "$1"; }
+out_line() { hook session-context.sh '{"source":"startup"}' | grep 'Bash sandbox'; }
+project() { jq "$1" .agents/harness.json > x && mv x .agents/harness.json; }
+check "no settings: nothing said" "" "$(out_line)"
+conf .claude/settings.json '{"sandbox":{"enabled":false}}'; check "sandbox off: nothing said" "" "$(out_line)"
+conf .claude/settings.json '{"sandbox":{"enabled":true}}'; line=$(out_line) # without auto-allow: it is the sandbox that counts
+for w in '`gh`' '`git fetch`' '`git pull`' '`git push`' '`git worktree`' '`.agents/bin/git-task`' "Only these"; do contains "sandbox on: $w" "$w" "$line"; done
+check "one line" 1 "$(printf '%s\n' "$line" | wc -l | tr -d ' ')"
+project 'del(.outsideSandbox)'; check "no key: only git and gh" "$line" "$(out_line)"
+for v in '"x"' '{"a":"check x"}' '[1,null,""," "]'; do project ".outsideSandbox = $v"; check "wrong value $v: only git and gh" "$line" "$(out_line)"; done
+project '.outsideSandbox = [".agents/bin/check ios", ".agents/bin/selftest", "a\nb"]'; line=$(out_line)
+contains "the project's check" '`.agents/bin/check ios`' "$line"; contains "the project's second command" '`.agents/bin/selftest`' "$line"; contains "stays one line" '`a b`' "$line"
+conf .claude/settings.local.json '{"sandbox":{"enabled":false}}'; check "the local file decides" "" "$(out_line)"
+# what already runs outside by itself is left out; the lists of all settings files count
+conf .claude/settings.local.json '{"sandbox":{"excludedCommands":["gh *","git push:*",".agents/bin/check *"]}}'
+conf "$HOME/.claude/settings.json" '{"sandbox":{"enabled":false,"excludedCommands":["git fetch *","git pull origin *"]}}'; line=$(out_line)
+for w in '`gh`' '`git push`' '`git fetch`' '`.agents/bin/check ios`'; do check "excluded: $w" "" "$(printf '%s' "$line" | grep -F "$w")"; done
+for w in '`git pull`' '`git worktree`' '`.agents/bin/git-task`' '`.agents/bin/selftest`'; do contains "not excluded: $w" "$w" "$line"; done
+conf .claude/settings.local.json '{"sandbox":{"excludedCommands":["*"]}}'; check "all excluded: nothing said" "" "$(out_line)"
+conf .claude/settings.local.json '{"sandbox":{"allowUnsandboxedCommands":false}}'; check "no way out: nothing said" "" "$(out_line)"
+conf .claude/settings.local.json 'not json'; contains "a broken file is passed over" "Bash sandbox" "$(out_line)"
+rm .claude/settings.json .claude/settings.local.json "$HOME/.claude/settings.json"
 # shared (linked) work folder: main's setup marker does not count for a new worktree
 export HARNESS_SETUP_NO_SELFTEST=1; mv .agents/work "$T/shared"; ln -s "$T/shared" .agents/work; cp .agents/gitignore .gitignore
 .agents/setup --quick >/dev/null 2>&1; git add -A >/dev/null 2>&1; git reset -q .agents/work; git commit -q --no-verify -m "chore: harness"

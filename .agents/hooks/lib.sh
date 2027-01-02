@@ -45,14 +45,16 @@ harness_mode() {
   m=${HARNESS_MODE:-$(cfg '.policy.mode // "unattended"')}
   case "$m" in unattended|'') echo unattended ;; *) echo attended ;; esac
 }
-# True when Claude Code's Bash sandbox is on with auto-allow. The first settings file that sets sandbox.enabled decides (local, project, user).
-sandbox_auto() {
+# Claude Code's settings files as one JSON object each, the one that wins first (local, project, user). A broken file is passed over.
+claude_settings() {
   for s in "$ROOT/.claude/settings.local.json" "$ROOT/.claude/settings.json" "$HOME/.claude/settings.json"; do
-    [ -f "$s" ] || continue
-    v=$(jq -r 'if (.sandbox | type) == "object" and (.sandbox | has("enabled")) then ((.sandbox.enabled == true) and (.sandbox.autoAllowBashIfSandboxed == true)) else "unset" end' "$s" 2>/dev/null)
-    case "$v" in true) return 0 ;; false) return 1 ;; esac
+    [ -f "$s" ] && jq -c 'objects' "$s" 2>/dev/null
   done
-  return 1
+  return 0
+}
+# True when Claude Code's Bash sandbox is on with auto-allow. The first settings file that sets sandbox.enabled decides both.
+sandbox_auto() {
+  claude_settings | jq -es '[.[].sandbox | objects | select(has("enabled"))][0] | .enabled == true and .autoAllowBashIfSandboxed == true' >/dev/null 2>&1
 }
 
 # Texts go to jq through stdin: Linux refuses one argument over 128 KB, and a hook without output loses its decision.

@@ -1,8 +1,20 @@
 #!/usr/bin/env bash
 # usage: SessionStart hook (startup|resume|clear|compact). Reads session JSON on stdin.
-# output: at most ~40 lines: where you are (branch, worktree, dirty files, issue) + the task handoff (capped at 30 lines); a nudge to check the board for the issue (obsidian: the task's state from bin/board; not after compact) and the vault's rules for agents (up to 100 lines) with the paths of the project's notes; a reminder while upgrade .new files wait to be merged; records what this session loaded (.agents/work/.sessions/).
+# output: at most ~40 lines: where you are (branch, worktree, dirty files, issue); while Claude Code's Bash sandbox is on, one line with the commands that must run outside it (harness.json outsideSandbox) + the task handoff (capped at 30 lines); a nudge to check the board for the issue (obsidian: the task's state from bin/board; not after compact) and the vault's rules for agents (up to 100 lines) with the paths of the project's notes; a reminder while upgrade .new files wait to be merged; records what this session loaded (.agents/work/.sessions/).
 # verify: .agents/tests/test_session_context.sh
 . "$(dirname "$0")/lib.sh"
+# The commands that fail in Claude Code's Bash sandbox, as `a`, `b`: git and gh, and what harness.json outsideSandbox names.
+# Nothing while the sandbox is off or no command may leave it. One that sandbox.excludedCommands covers leaves it by itself and is left out.
+outside_sandbox() {
+  own=$(cfg '.outsideSandbox | arrays | map(strings | gsub("\\s+"; " ") | gsub("^ | $"; "") | select(. != ""))')
+  claude_settings | jq -rs --argjson own "${own:-[]}" '[.[].sandbox | objects] as $s
+    | select([$s[] | select(has("enabled")) | .enabled][0] == true and [$s[] | select(has("allowUnsandboxedCommands")) | .allowUnsandboxedCommands][0] != false)
+    | [$s[].excludedCommands | arrays[] | strings] as $ex
+    | def excluded: . as $c | any($ex[]; if test("[: ][*]$") then .[:-2] as $b | $c == $b or ($c | startswith($b + " "))
+        elif endswith("*") then .[:-1] as $b | $c | startswith($b) else . == $c end);
+    ([("gh", "git fetch", "git pull", "git push", "git worktree", ".agents/bin/git-task") | select(. + " x" | excluded | not)]
+      + [$own[] | select(excluded | not)]) | map("`" + . + "`") | join(", ")' 2>/dev/null
+}
 body() {
 # Fresh clone or worktree without setup: run it (idempotent, local only) and say so.
 # Runs once per clone/worktree (marker in gitignored .agents/work/.setup), or when the .claude links are gone.
@@ -30,6 +42,8 @@ dirty=$(git -C "$ROOT" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
 id=$(issue_id)
 echo "[harness] branch: ${branch:-none} · worktree: $ROOT · dirty files: ${dirty:-0} · issue: ${id:-none}"
 echo "[harness] Commands: .agents/bin/help. New task = /handoff, then /clear. Rules: AGENTS.md."
+out=$(outside_sandbox)
+[ -n "$out" ] && echo "[harness] The Bash sandbox is on. These fail inside it, so run them outside it the first time: $out. Only these: nothing else leaves the sandbox because of this line."
 bp=$(board_provider); bw="board writes"; [ "$bp" = obsidian ] && bw="board writes beyond your own task's status, assigned and subtasks"
 [ "$(harness_mode)" = unattended ] && echo "[harness] Unattended mode: nobody is watching this session. Stop only for a decision that depends on what the user wants (option pick, an approval that .agents/bin/lane lists, merge, $bw, release, anything live). Gates 4 and 5 pass on gate-check, grader and green checks, with the evidence in the PR. A command the hook denies stays denied: take another route or report it at the end."
 ln=$(HARNESS_ROOT="$ROOT" "$ROOT/.agents/bin/lane" 2>/dev/null </dev/null)
