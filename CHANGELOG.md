@@ -6,6 +6,7 @@
 1. **Want the design canvas?** Merge `design.easel` and the two `design on` entries (`policy.askScripts`, `policy.unattendedAsk`) from `.agents/harness.json.new` first. Without those entries an agent can turn the canvas on without asking.
 
 ### May change how you work
+- **A long command warns instead of being refused.** A Bash command over 10 lines or 600 characters now runs by the same rules as any other, and you and the agent get one line on how to split it. To refuse them as before, set `"longCommands": "deny"` in `harness.json`.
 - **A mockup is part of `approve design`.** The approval ends when a file in the issue's mockup folder changes. Notes, backups, and a PNG beside the HTML file it shows do not count. A design with a mockup that you approved before the upgrade needs `approve design` once more.
 
 ### New

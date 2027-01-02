@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # usage: PreToolUse hook (Bash). Reads the tool call JSON on stdin.
-# output: permission JSON: allow (clean or confined to the work areas, see policy.autoAllow), deny (script exists), ask (ad hoc / destructive), warn (infra); or nothing.
+# output: permission JSON: allow (clean or confined to the work areas, see policy.autoAllow), deny (script exists), ask (ad hoc / destructive), warn (infra, and a long command: longCommands); or nothing.
 # verify: .agents/tests/test_command_policy.sh
 . "$(dirname "$0")/lib.sh"
 set -f   # no globbing when splitting words below
@@ -343,45 +343,58 @@ fi
 if [ -n "$deny" ]; then pre_decide deny "$deny" "$denyuser"; exit 0; fi
 # Readable approval prompts. Only presence and length can be checked here, not whether the description is good.
 lines=$(printf '%s\n' "$cmd" | wc -l | tr -d ' '); maxl=$(cfg_num .maxCommandLines 10); maxc=$(cfg_num .maxCommandChars 600)
+longmsg=""
 if { [ "$maxl" -gt 0 ] && [ "$lines" -gt "$maxl" ]; } || { [ "$maxc" -gt 0 ] && [ "${#cmd}" -gt "$maxc" ]; }; then
-  pre_decide deny "Command is too long to review at a glance (${lines} lines, ${#cmd} chars; limit ${maxl} lines / ${maxc} chars). Split it into steps that each do one thing, or write the script to a file with the Write tool and run that file with a short command. Commit messages and PR bodies go through a file too (git commit -F, gh pr create --body-file). Do not mix read-only steps with changing steps." "[harness] Blocked a Bash command that was too long to review."
-  exit 0
+  if [ "$(cfg '.longCommands // "warn"')" = deny ]; then
+    pre_decide deny "Command is too long to review at a glance (${lines} lines, ${#cmd} chars; limit ${maxl} lines / ${maxc} chars). Split it into steps that each do one thing, or write the script to a file with the Write tool and run that file with a short command. Commit messages and PR bodies go through a file too (git commit -F, gh pr create --body-file). Do not mix read-only steps with changing steps." "[harness] Blocked a Bash command that was too long to review."
+    exit 0
+  fi
+  longmsg="[harness] Long command (${lines} lines, ${#cmd} chars; limit ${maxl} lines / ${maxc} chars), hard to review at a glance. Next time split it into steps that each do one thing, or write it to a file with the Write tool and run that file. Commit messages and PR bodies go through a file too (git commit -F, gh pr create --body-file)."
 fi
-desc=$(inp '.tool_input.description // empty')
-if [ "$(printf '%s' "$desc" | wc -w | tr -d ' ')" -lt 4 ]; then
-  pre_decide deny "Add a description to this Bash call, format '<what> to <why>' plus the effect if any (changes files where, deletes, installs, sends data off this machine), in one plain sentence without flags or pipelines. When running a script file, name it. Example: 'Push the fix branch to GitHub so the pull request can be opened'." "[harness] Blocked a Bash command without a clear description."
-  exit 0
-fi
-if [ -n "$undo" ]; then
-  u=${undo# }; u=${u%;}
-  harness_event command-policy deny-unattended Bash - -
-  pre_decide deny "[harness] Unattended mode: blocked because $u. Nobody is here to approve it, so do not retry it or reach the same result another way. Take a route that keeps the work (commit first, a new branch, .agents/bin/git-task, files inside the repo), or finish and tell the user what you needed and why." "[harness] Blocked a command in unattended mode because $u."
-  exit 0
-fi
-if [ -n "$ask" ]; then a=${ask# }; a="${a%;}${adhoc_why:+;${adhoc_why%;}}"; pre_decide ask "Asks because $a."; exit 0; fi
-if [ -n "$adhoc" ] && [ "$mode" = unattended ]; then
-  # Remote writes stay the owner's call; everything else is for Claude Code's own check.
-  case ", $adhoc," in *"gh api write"*) msg="Asks because ${adhoc_why# }"; pre_decide ask "${msg%;}." ;; esac
-  exit 0
-fi
-[ -n "$defer" ] && exit 0
-if [ -n "$adhoc" ]; then
-  amode=$(cfg '.policy.adhoc // "ask"')
-  msg="Asks because ${adhoc_why# }"; msg="${msg%;}."
-  case "$amode" in
-    deny) pre_decide deny "Ad hoc command ($adhoc) with no .agents/bin script. Draft one in .agents/bin/playground/ if it is multi-step, verify it, promote it." "Blocked an ad hoc command because the policy is set to deny them; the agent will use a harness script." ;;
-    allow) : ;;
-    sandbox) # Stay silent so the sandbox's auto-allow decides; deleting and remote writes still ask, and so does everything while the sandbox is off.
-      case ", $adhoc," in *", rm,"*|*"gh api write"*|*"find that runs or deletes"*|*"script outside .agents/"*) pre_decide ask "$msg" ;;
-        *) sandbox_auto || pre_decide ask "$msg" ;; esac ;;
-    *) pre_decide ask "$msg" ;;
+decide() { # prints the decision, or nothing; runs in a subshell, so exit only ends the function
+  desc=$(inp '.tool_input.description // empty')
+  if [ "$(printf '%s' "$desc" | wc -w | tr -d ' ')" -lt 4 ]; then
+    pre_decide deny "Add a description to this Bash call, format '<what> to <why>' plus the effect if any (changes files where, deletes, installs, sends data off this machine), in one plain sentence without flags or pipelines. When running a script file, name it. Example: 'Push the fix branch to GitHub so the pull request can be opened'." "[harness] Blocked a Bash command without a clear description."
+    exit 0
+  fi
+  if [ -n "$undo" ]; then
+    u=${undo# }; u=${u%;}
+    harness_event command-policy deny-unattended Bash - -
+    pre_decide deny "[harness] Unattended mode: blocked because $u. Nobody is here to approve it, so do not retry it or reach the same result another way. Take a route that keeps the work (commit first, a new branch, .agents/bin/git-task, files inside the repo), or finish and tell the user what you needed and why." "[harness] Blocked a command in unattended mode because $u."
+    exit 0
+  fi
+  if [ -n "$ask" ]; then a=${ask# }; a="${a%;}${adhoc_why:+;${adhoc_why%;}}"; pre_decide ask "Asks because $a."; exit 0; fi
+  if [ -n "$adhoc" ] && [ "$mode" = unattended ]; then
+    # Remote writes stay the owner's call; everything else is for Claude Code's own check.
+    case ", $adhoc," in *"gh api write"*) msg="Asks because ${adhoc_why# }"; pre_decide ask "${msg%;}." ;; esac
+    exit 0
+  fi
+  [ -n "$defer" ] && exit 0
+  if [ -n "$adhoc" ]; then
+    amode=$(cfg '.policy.adhoc // "ask"')
+    msg="Asks because ${adhoc_why# }"; msg="${msg%;}."
+    case "$amode" in
+      deny) pre_decide deny "Ad hoc command ($adhoc) with no .agents/bin script. Draft one in .agents/bin/playground/ if it is multi-step, verify it, promote it." "Blocked an ad hoc command because the policy is set to deny them; the agent will use a harness script." ;;
+      allow) : ;;
+      sandbox) # Stay silent so the sandbox's auto-allow decides; deleting and remote writes still ask, and so does everything while the sandbox is off.
+        case ", $adhoc," in *", rm,"*|*"gh api write"*|*"find that runs or deletes"*|*"script outside .agents/"*) pre_decide ask "$msg" ;;
+          *) sandbox_auto || pre_decide ask "$msg" ;; esac ;;
+      *) pre_decide ask "$msg" ;;
+    esac
+    exit 0
+  fi
+  if [ -n "$warnmsg" ]; then warn PreToolUse "$warnmsg"; exit 0; fi
+  # Nothing to ask about: approve, so Claude Code does not prompt for allow-listed or work-area commands.
+  case "$(cfg '.policy.autoAllow // "clean"')" in
+    off) ;;
+    *) [ -z "$noauto" ] && pre_decide allow "Harness policy: allow-listed, a committed harness script, or confined to .agents/work/ or .agents/bin/playground/." ;;
   esac
-  exit 0
-fi
-if [ -n "$warnmsg" ]; then warn PreToolUse "$warnmsg"; exit 0; fi
-# Nothing to ask about: approve, so Claude Code does not prompt for allow-listed or work-area commands.
-case "$(cfg '.policy.autoAllow // "clean"')" in
-  off) ;;
-  *) [ -z "$noauto" ] && pre_decide allow "Harness policy: allow-listed, a committed harness script, or confined to .agents/work/ or .agents/bin/playground/." ;;
-esac
+}
+res=$(decide)
+# The long-command line joins whatever was decided: a hook prints one JSON object. The reason of an allow or ask does not
+# reach the agent, so the line is in additionalContext as well.
+if [ -z "$longmsg" ]; then [ -z "$res" ] || printf '%s\n' "$res"
+elif [ -z "$res" ]; then warn PreToolUse "$longmsg"
+else printf '%s' "$res" | jq --arg m "$longmsg" 'def add(x): if x then x + "\n" + $m else $m end;
+  .systemMessage = add(.systemMessage) | .hookSpecificOutput.additionalContext = add(.hookSpecificOutput.additionalContext)'; fi
 exit 0

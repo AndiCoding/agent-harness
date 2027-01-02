@@ -129,8 +129,37 @@ check "subagent no description" "deny" "$(w 'git status' - a1)"
 check "subagent good description" "allow" "$(w 'git status' "$G" a1)"
 check "lead good description" "allow" "$(w 'git status' "$G" '')"
 long=$(printf 'echo %s\n' 1 2 3 4 5 6 7 8 9 10 11)
-check "long command denied" "deny" "$(w "$long" "$G" '')"
-check "wide command denied" "deny" "$(w "git log $(head -c 700 /dev/zero | tr '\0' a)" "$G" a1)"
+wide="git log $(head -c 700 /dev/zero | tr '\0' a)"
+# A long command gets one line for the user and the agent, in the same JSON object as the decision that follows.
+o() { hook command-policy.sh "$(jq -nc --arg c "$1" --arg d "${2-$G}" '{tool_name:"Bash",tool_input:{command:$c,description:$d}}')"; }
+long_is() { # name decision output: one object, this decision, the line in both places
+  check "$1: one object" 1 "$(printf '%s' "$3" | jq -s length 2>&1)"
+  check "$1" "$2" "$(decision "$3")"
+  for k in .systemMessage .hookSpecificOutput.additionalContext; do contains "$1: $k" "[harness] Long command (" "$(printf '%s' "$3" | jq -r "$k")"; done
+}
+set_cfg() { jq "$1" .agents/harness.json > x && mv x .agents/harness.json; }
+cp .agents/harness.json "$T/cfg"; infra="terraform plan
+$long"
+for v in 'del(.longCommands)' '.longCommands = "warn"'; do set_cfg "$v"
+  long_is "long, $v" "allow" "$(o "$long")"
+done
+long_is "wide" "allow" "$(o "$wide")"
+long_is "long that asks" "ask" "$(o "git push origin main
+$long")"
+long_is "long and infra" "warn" "$(o "$infra")"
+contains "the infra line survives" "Infra/deploy command (terraform)" "$(o "$infra" | jq -r .systemMessage)"
+contains "for the agent too" "Infra/deploy command (terraform)" "$(o "$infra" | jq -r .hookSpecificOutput.additionalContext)"
+out=$(o "$long" "Show it"); check "long without description" "deny" "$(decision "$out")"; check "one object" 1 "$(printf '%s' "$out" | jq -s length)"
+contains "says what is missing" "Add a description" "$out"; contains "the user still sees why" "without a clear description" "$(printf '%s' "$out" | jq -r .systemMessage)"
+out=$(HARNESS_MODE=unattended o "git reset --hard
+$long"); check "long, unattended deny" "deny" "$(decision "$out")"; check "one object, unattended" 1 "$(printf '%s' "$out" | jq -s length)"
+long_is "long, left to Claude Code" "warn" "$(HARNESS_MODE=unattended o "zzztool
+$long")"
+set_cfg '.policy.autoAllow = "off"'; long_is "long, autoAllow off" "warn" "$(o "$long")"; cp "$T/cfg" .agents/harness.json
+check "a short command gets no line" "null" "$(o 'git status' | jq -r .systemMessage)"
+set_cfg '.longCommands = "deny"'
+check "long command denied" "deny" "$(w "$long" "$G" '')"; contains "says why" "Command is too long to review at a glance (11 lines" "$(o "$long")"
+check "wide command denied" "deny" "$(w "$wide" "$G" a1)"
 check "short command ok" "allow" "$(w 'git status' "$G" '')"
 jq '.maxCommandLines = 0 | .maxCommandChars = 0' .agents/harness.json > x && mv x .agents/harness.json
 check "limits off" "allow" "$(w "$long" "$G" '')"
@@ -179,7 +208,7 @@ done; settle
 for c in 'ls 2>&1' 'ls &>/dev/null' 'ls >&2' 'ls |& cat' 'LC_ALL=C LANG=C ls' 'NO_COLOR=1 ls' 'gh api repos/o/r' 'gh api -X GET repos/o/r' 'sort a' 'sort -r a' 'date +%s' 'git commit --amend -m x' 'git diff --stat' 'git fetch origin' 'git pull' 'uniq a' 'tree -L 2'; do
   bg "runs: $c" "allow" d "$c"
 done; settle
-# order: a long or undescribed command is denied before it can ask
+# order: a long (longCommands: deny) or undescribed command is denied before it can ask
 jq ".maxCommandLines = 10 | .maxCommandChars = 600" .agents/harness.json > x && mv x .agents/harness.json
 check "long with risky part denied" "deny" "$(w "rm a
 $(printf 'echo %s\n' $(seq 1 15))" "$G" '')"

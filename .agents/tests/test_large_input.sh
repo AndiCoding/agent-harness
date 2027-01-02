@@ -19,7 +19,8 @@ ok() { # name wanted output
 }
 ok "prompt"         "it names ABC-7"    "$(hook new-task-check.sh "$(json '{prompt:("<task-notification>" + . + "</task-notification> now do ABC-7")}')")"
 ok "tool result"    "KB of tool output" "$(hook delegation-nudge.sh "$(json '{session_id:"s",tool_name:"Bash",tool_response:.}')")"
-ok "denied command" '"deny"'            "$(hook command-policy.sh "$(json '{tool_name:"Bash",tool_input:{description:"Reset the working tree",command:("git reset --hard " + .)}}')")"
+ok "asking command" '"ask"'             "$(hook command-policy.sh "$(json '{tool_name:"Bash",tool_input:{description:"Reset the working tree",command:("git reset --hard " + .)}}')")"
+ok "denied command" '"deny"'            "$(HARNESS_MODE=unattended hook command-policy.sh "$(json '{tool_name:"Bash",tool_input:{description:"Reset the working tree",command:("git reset --hard " + .)}}')")"
 ok "secret in file" '"deny"'            "$(hook guard-write.sh "$(json '{tool_name:"Write",tool_input:{file_path:"a.txt",content:(. + "\n-----BEGIN " + "PRIVATE KEY-----")}}')")"
 ok "long reason"    '"deny"'            "$(. .agents/hooks/lib.sh </dev/null; pre_decide deny "$(cat "$T/big")" 2>&1)"
 ok "agent prompt"   "updatedInput"      "$(hook agent-guard.sh "$(json '{tool_name:"Agent",tool_input:{model:"haiku",subagent_type:"scout",description:"d",prompt:.}}')")"
