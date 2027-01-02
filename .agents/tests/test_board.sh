@@ -182,6 +182,20 @@ contains "show parent" "parent: AND-50 · AND-50 Parent task" "$(.agents/bin/boa
 contains "list parent" "fix-ase-s-flaky-test-then-maybe-more · backlog · sub of AND-50 · 1. First" "$(.agents/bin/board list)"
 case "$(.agents/bin/board show AND-50)" in *"parent:"*) echo "  parent line on a top-level task"; FAILS=$((FAILS + 1)) ;; esac
 check "sub: twice" "STATUS: EXISTS" "$(st sub "Fix Åse's flaky test, then (maybe) more" | cut -c1-14)"
+# the parent's milestone is copied only when it is a whole value on its own line, else the new note's YAML breaks
+ms() { # the parent's milestone line(s) as a printf format -> the milestone line of its new subtask
+  printf -- "---\nstatus: doing\nassigned: agent\n$1\n---\n" > "$D/AND-53 Ms.md"; echo AND-53 > .agents/work/current
+  rm -f "$D/Ms child.md"; .agents/bin/board sub 'Ms child' >/dev/null; grep '^milestone:' "$D/Ms child.md"
+}
+for v in '"1. First"' "'It''s done'" '"Say \\"x\\""' 'v1.2 beta'; do
+  check "sub: milestone copied [$v]" "$(printf 'milestone: %b' "$v")" "$(ms "milestone: $v")"
+done
+for v in 'milestone: "First\n  release"' 'milestone: [one,\n  two]' 'milestone: *m' 'milestone: &m one' 'milestone: First\n  release' \
+  'milestone: First\n\n  release' 'milestone: |\n  text' 'milestone:\n- one' 'milestone: a: b' 'milestone: "open' 'x: 1'; do
+  check "sub: milestone left empty [$v]" "milestone:" "$(ms "$v")"
+done
+rm "$D/AND-53 Ms.md" "$D/Ms child.md"; echo AND-50 > .agents/work/current
+
 # a parent whose name needs quoting and has no letters for a slug; .md in the title is not doubled
 note 'Say "hi"' doing agent; echo say-hi > .agents/work/current
 check "sub: quoted parent" "STATUS: OK" "$(st sub 'Under quotes.md')"

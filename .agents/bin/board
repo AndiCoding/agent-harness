@@ -346,7 +346,16 @@ EOF
     [ "$status" != 'done' ] || out CLOSED
     { [ "$valid" = 1 ] && [ "$dup" = 0 ]; } || { echo "board: $(plain "$note") needs frontmatter between --- lines."; out BAD_NOTE; }
     check_new "$new_title"
-    milestone=$(sed -n "2,$((close - 1))p" "$snap" | grep '^milestone:' | head -n 1 | tr -d '\r')
+    # Only a whole plain or quoted value on one line is copied: anything else (continued, list, alias) would break the YAML.
+    milestone=$(LC_ALL=C awk -v last="$close" '
+      { sub(/\r$/, "") }
+      FNR == 1 || FNR >= last || (got && /^[ \t]*$/) { next }
+      got { if ($0 ~ /^([ \t]|-([ \t]|$))/) line = ""; exit }
+      /^milestone:([ \t]|$)/ {
+        got = 1; v = $0; sub(/^milestone:[ \t]*/, "", v); sub(/[ \t]+$/, "", v)
+        if (v ~ /^"([^"\\]|\\.)*"$/ || v ~ /^\047([^\047]|\047\047)*\047$/ || (v ~ /^[^][{}&*!|>\047"%@`#,?: \t-]/ && v !~ /:([ \t]|$)/)) line = "milestone: " v
+      }
+      END { print line }' "$snap")
     parent=${note##*/}; parent=$(printf '%s' "${parent%.md}" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')
     new="$TASKS/$new_title.md"
     # noclobber: a note that appeared since the check is left as it is.
