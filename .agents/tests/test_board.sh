@@ -145,6 +145,57 @@ if [ "$(id -u)" != 0 ]; then
 fi
 check "no temp files left" "0" "$(find "$D" -name '.*' -type f | wc -l | tr -d ' ')"
 
+# sub: a subtask under the current task, and nothing else
+subn() { find "$D" -name '*.md' | wc -l | tr -d ' '; }
+note "AND-50 Parent task" doing agent
+rm -f .agents/work/current; n=$(subn)
+check "sub: no current task" "STATUS: NO_TASK" "$(st sub 'Fix it')"
+echo AND-99 > .agents/work/current; check "sub: current task has no note" "STATUS: NOT_FOUND" "$(st sub 'Fix it' | cut -c1-17)"
+echo AND-50 > .agents/work/current
+check "sub: not your task" "STATUS: NOT_YOURS agent" "$(st sub 'Fix it' --as bob)"
+note "AND-51 Nobody's" todo ""; echo AND-51 > .agents/work/current; n=$(subn)
+check "sub: nobody's task" "STATUS: NOT_YOURS nobody" "$(st sub 'Fix it')"
+note "AND-52 Closed one" done agent; echo AND-52 > .agents/work/current; n=$(subn)
+check "sub: closed parent" "STATUS: CLOSED" "$(st sub 'Fix it')"
+echo AND-50 > .agents/work/current
+for t in '' '   ' '../../evil' 'a/b' 'a\b' '.hidden' 'x [[y]]' 'a: b' 'AND-7 taken id' "$(printf 'two\nlines')" "$(printf '%0201d' 0)" '日本/'; do
+  check "sub: bad title [$t]" "STATUS: BAD_TITLE" "$(st sub "$t" | cut -c1-17)"
+done
+check "sub: usage" "STATUS: USAGE STATUS: USAGE" "$(st sub | cut -c1-13) $(st sub a b | cut -c1-13)"
+check "sub: nothing written" "$n $n no" "$n $(subn) $([ -e "$T/evil.md" ] || [ -e "$P/../evil.md" ] && echo yes || echo no)"
+note "Already here" todo ""; cp "$D/Already here.md" "$T/before"
+check "sub: note exists" "STATUS: EXISTS" "$(st sub 'Already here' | cut -c1-14)"
+check "sub: same id" "STATUS: EXISTS" "$(st sub 'already  HERE!' | cut -c1-14)"
+check "sub: existing untouched" "$(cksum < "$T/before")" "$(cksum < "$D/Already here.md")"
+ln -s "$T/dangling.md" "$D/Linked.md"; check "sub: symlink" "STATUS: EXISTS" "$(st sub Linked | cut -c1-14)"
+check "sub: nothing through the link" "no" "$([ -e "$T/dangling.md" ] && echo yes || echo no)"; rm "$D/Linked.md" "$D/Already here.md"
+cp "$D/AND-50 Parent task.md" "$T/parent"
+out=$(.agents/bin/board sub "Fix Åse's flaky test, then (maybe) more")
+check "sub" "STATUS: OK" "$(last "$out")"
+contains "sub: says the id" "fix-ase-s-flaky-test-then-maybe-more" "$out"
+contains "sub: says not to start it" "Do not start it" "$out"
+S="$D/Fix Åse's flaky test, then (maybe) more.md"
+check "sub: note" "$(printf -- '---\nstatus: backlog\nproject: demo\nmilestone: "1. First"\npriority: none\nassigned:\nlinear:\nparent: "[[AND-50 Parent task]]"\n---\n\n## Done when\n' | cksum)" "$(cksum < "$S")"
+check "sub: parent untouched" "$(cksum < "$T/parent")" "$(cksum < "$D/AND-50 Parent task.md")"
+check "sub: current kept" "AND-50" "$(cat .agents/work/current)"
+contains "show parent" "parent: AND-50 · AND-50 Parent task" "$(.agents/bin/board show fix-ase-s-flaky-test-then-maybe-more)"
+contains "list parent" "fix-ase-s-flaky-test-then-maybe-more · backlog · sub of AND-50 · 1. First" "$(.agents/bin/board list)"
+case "$(.agents/bin/board show AND-50)" in *"parent:"*) echo "  parent line on a top-level task"; FAILS=$((FAILS + 1)) ;; esac
+check "sub: twice" "STATUS: EXISTS" "$(st sub "Fix Åse's flaky test, then (maybe) more" | cut -c1-14)"
+# a parent whose name needs quoting and has no letters for a slug; .md in the title is not doubled
+note 'Say "hi"' doing agent; echo say-hi > .agents/work/current
+check "sub: quoted parent" "STATUS: OK" "$(st sub 'Under quotes.md')"
+contains "sub: quoted parent shown" 'parent: say-hi · Say "hi"' "$(.agents/bin/board show under-quotes)"
+printf -- '---\nstatus: doing\nassigned: Kari\n---\n' > "$D/日本.md"; .agents/bin/board list | grep -o '^task-[0-9]*' | head -n 1 >/dev/null
+jp="task-$(printf '%s' '日本' | cksum | cut -d' ' -f1)"; echo "$jp" > .agents/work/current
+check "sub: under a name without a slug" "STATUS: OK" "$(HARNESS_AGENT=Kari st sub 'Under kanji')"
+contains "fallback parent id" "sub of $jp" "$(.agents/bin/board list)"
+if [ "$(id -u)" != 0 ]; then
+  echo AND-50 > .agents/work/current; chmod 500 "$D"; out=$(.agents/bin/board sub 'No room'); chmod 700 "$D"
+  check "sub: read only" "STATUS: READ_ONLY" "$(last "$out")"
+fi
+rm -f "$D"/AND-5* "$D"/Fix\ Å* "$D"/Say* "$D"/Under* "$D/日本.md" .agents/work/current
+
 # session-context: the task's state, the old id without a note, no vault, other providers untouched
 git commit -q --allow-empty -m "chore: init"
 ctx() { hook session-context.sh "{\"source\":\"${1:-startup}\"}"; }
