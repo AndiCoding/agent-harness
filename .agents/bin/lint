@@ -36,6 +36,9 @@ fi
 for f in $(git ls-files '*.json' 2>/dev/null; ls .agents/harness.json .claude/settings.json .gemini/settings.json .codex/hooks.json 2>/dev/null); do
   [ -f "$f" ] && { jq -e . "$f" >/dev/null 2>&1 || p "invalid JSON: $f"; }
 done
+# The same rule as bin/lane, which asks for all three when the value is wrong.
+[ ! -f .agents/harness.json ] || jq -e '.lane.approvals | . == null or (type == "array" and length > 0 and (. - ["brief","design","plan"] | length) == 0)' .agents/harness.json >/dev/null 2>&1 ||
+  p 'lane.approvals in .agents/harness.json must be a list with one or more of "brief", "design" and "plan"'
 if [ -f package.json ] && [ "$(jq -r .name package.json 2>/dev/null)" = "agent-harness" ]; then
   [ "$(jq -r .version package.json)" = "$(cat .agents/VERSION)" ] || p "package.json version != .agents/VERSION"
 fi

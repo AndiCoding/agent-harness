@@ -57,7 +57,16 @@ approved() { # step: the user's OK is there and still covers the file
   was=$(cat "$S/task/$value/$1"); now=$(sum_of "$1")
   [ -z "$now" ] || [ "$was" = "$now" ]
 }
-missing() { local s m=""; for s in brief design plan; do approved $s || m="$m $s"; done; printf '%s' "${m# }"; }
+# The steps the user has to approve before code unlocks (lane.approvals), always in the order brief, design, plan. This is a
+# safety gate: a value that is not a list of these names means all three, and "remark" says so.
+need=$(cfg '["brief","design","plan"] as $all | .lane.approvals | if . == null then $all
+  elif type == "array" and length > 0 and (. - $all | length) == 0 then $all - ($all - .) else [] end | join(" ")')
+remark=""
+[ -n "$need" ] || { need="brief design plan"
+  [ ! -f "$CFG" ] || remark='lane.approvals in .agents/harness.json must be a list with one or more of "brief", "design" and "plan". Until that is fixed, all three are needed.'; }
+remark() { [ -z "$remark" ] || echo "$remark"; }
+needs() { case " $need " in *" $1 "*) return 0 ;; esac; return 1; }
+missing() { local s m=""; for s in $need; do approved "$s" || m="$m $s"; done; printf '%s' "${m# }"; }
 # Files that are never locked: notes, designs and plans have to be written before the code.
 free_path() { # path relative to the repository
   case "$1" in *.md|docs/*|.agents/work/*|.agents/handoffs/*|.agents/bin/playground/*) return 0 ;; esac
@@ -93,6 +102,7 @@ judge() {
         out NO_LANE "$branch" ;;
     full) m=$(missing)
         [ -z "$m" ] && return
+        remark
         echo "Full lane: not approved, or changed since the user approved it: $m. Skills: intake-qa (brief), design (design), gate-review (plan). Notes, docs/ and Markdown can be written now, code cannot."
         out NEEDS_OK "$m" ;;
     fast) [ -f "$S/branch/$(key "$branch").big" ] && return
@@ -117,19 +127,27 @@ elsewhere() { # fast | step: prints the folder of each worktree that waits for t
     esac
   done
 }
-approve() { # step
+complete() { # step: its gate-check passes, else the lines that fail
   local g o
   case "$1" in brief) g=0 ;; design) g=2 ;; plan) g=3 ;; esac
-  case "$1" in design) approved brief || { echo "The brief comes first."; out NOT_READY "$1"; } ;;
-    plan) approved design || { echo "The design comes first."; out NOT_READY "$1"; } ;; esac
   o=$(HARNESS_ROOT="$ROOT" "$HERE/gate-check" "$g" "$value" 2>&1)
-  case "$(printf '%s\n' "$o" | tail -n 1)" in "STATUS: OK"*) ;; *) printf '%s\n' "$o" | grep '^FAIL'; out NOT_READY "$1" ;; esac
+  case "$(printf '%s\n' "$o" | tail -n 1)" in "STATUS: OK"*) return 0 ;; esac
+  printf '%s\n' "$o" | grep '^FAIL'; return 1
+}
+approve() { # step
+  local s o before="" left=""
+  for s in brief design plan; do [ "$s" != "$1" ] || break; if needs "$s"; then before=$s; else left="$left $s"; fi; done
+  [ -z "$before" ] || approved "$before" || { echo "The $before comes first."; out NOT_READY "$1"; } # the nearest earlier step that is needed
+  # An earlier step the user does not approve still has to be there and complete at this moment. Nothing is recorded for it, so a
+  # later change to it does not lock the code.
+  for s in $left; do o=$(complete "$s") || { echo "The $s has to be complete first:"; printf '%s\n' "$o"; out NOT_READY "$1"; }; done
+  complete "$1" || out NOT_READY "$1"
   mkdir -p "$S/task/$value" && sum_of "$1" > "$S/task/$value/$1" || out NOT_READY "$1: cannot write $S"
 }
 
 case "${1:-}" in
   "")
-    read_lane
+    read_lane; remark
     case "$lane" in
       "") out NO_LANE "$branch" ;;
       fast) echo "fast lane: $value"; out OK fast ;;
@@ -154,7 +172,7 @@ case "${1:-}" in
   ok)
     # Hooks do not run everywhere (cloud sessions), so the script checks too: the prompt hook sets HARNESS_USER_SAID, and the
     # user's own terminal is a terminal. This stops a mistake, not a forgery.
-    [ "${HARNESS_USER_SAID:-}" = yes ] || [ -t 0 ] || { echo "Only the user approves, by typing: approve brief (or design, plan, all, fast lane). To see what is approved, run .agents/bin/lane."; out NOT_USER "nothing recorded"; }
+    [ "${HARNESS_USER_SAID:-}" = yes ] || [ -t 0 ] || { echo "Only the user approves, by typing: approve brief (or design, plan, all, fast lane). To see which steps this task still needs, run .agents/bin/lane."; out NOT_USER "nothing recorded"; }
     shift; [ $# -gt 0 ] || out USAGE "lane ok <brief|design|plan|all|fast>..."
     read_lane; done=""
     for s in "$@"; do case "$s" in brief|design|plan|all|fast) ;; *) out USAGE "lane ok <brief|design|plan|all|fast>..." ;; esac; done
@@ -166,6 +184,7 @@ case "${1:-}" in
         *) echo "Several worktrees wait for an approval. Say it in a session in the right one, or run .agents/bin/lane ok there:"; printf '%s\n' "$w"; out NO_LANE "$branch" ;;
       esac
     fi
+    [ "$lane" != full ] || remark
     for s in "$@"; do
       if [ "$s" = fast ]; then
         [ "$lane" = fast ] || write_lane fast "the user moved $value to the fast lane"
@@ -173,7 +192,7 @@ case "${1:-}" in
         out OK "fast lane approved for $branch"
       fi
       [ "$lane" = full ] || { echo "This task is in the fast lane, which has no brief, design or plan to approve."; out NOT_READY "$s"; }
-      if [ "$s" = all ]; then for a in brief design plan; do approve $a; done; else approve "$s"; fi
+      if [ "$s" = all ]; then for a in $need; do approve "$a"; done; else approve "$s"; fi
       done="$done $s"
     done
     out OK "approved for $value:$done" ;;
@@ -229,9 +248,16 @@ case "${1:-}" in
       [ "$n" = HEAD ] || git show-ref --verify --quiet "refs/heads/$n" || rm -f "$x"
     done
     # Another branch may still build the same task: its approvals stay until the last one is finished. They
-    # also stay until the plan is known to be finished, because the next milestone gets a branch of its own.
-    if [ "$l" = full ] && safe "$v" && ! cut -f 1,2 "$S"/branch/* 2>/dev/null | grep -Fxq "$(printf 'full\t%s' "$v")" &&
-      { [ ! -f "$S/task/$v/plan" ] || HARNESS_ROOT="$ROOT" "$HERE/plan" left "$v" 2>/dev/null | grep -q '^STATUS: ALL_DONE'; }; then
+    # also stay until the plan is known to be finished, because the next milestone gets a branch of its own. A plan that
+    # needs no approval has no record: then the plan file says whether there is work left.
+    if [ "$l" = full ] && safe "$v" && ! cut -f 1,2 "$S"/branch/* 2>/dev/null | grep -Fxq "$(printf 'full\t%s' "$v")"; then
+      if [ -f "$S/task/$v/plan" ] || ! needs plan; then
+        case "$(HARNESS_ROOT="$ROOT" "$HERE/plan" left "$v" 2>/dev/null | tail -n 1)" in
+          "STATUS: ALL_DONE"*) ;;
+          "STATUS: NO_PLAN"*) [ ! -f "$S/task/$v/plan" ] || out OK "cleared $2" ;;
+          *) out OK "cleared $2" ;;
+        esac
+      fi
       for s in brief design plan; do rm -f "$S/task/$v/$s"; done; rmdir "$S/task/$v" 2>/dev/null
     fi
     out OK "cleared $2" ;;

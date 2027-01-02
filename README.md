@@ -36,7 +36,7 @@ Your code, settings and edited skills stay as they are, but edits to the harness
 - **One rulebook.** Every agent reads the same `AGENTS.md`.
 - **Scripts instead of guesswork.** Tests, lint and git steps are scripts that end in a fixed `STATUS` code, so the agent knows what to do next.
 - **Small steps for big work.** Brief, options, mockup, plan, build: each step can prove you wrong cheaply. Small changes skip straight to build, checks and a PR. [Workflow](docs/workflow.md)
-- **You decide what matters.** By default the agent works on its own, but the brief, the choice of approach, the design and the merge wait for you. Risky commands ask or are refused. It is not a sandbox. [Unattended mode](docs/unattended.md)
+- **You decide what matters.** By default the agent works on its own, but the brief, the choice of approach, the design, the plan and the merge wait for you. One setting, `lane.approvals`, makes that fewer stops. Risky commands ask or are refused. It is not a sandbox. [Unattended mode](docs/unattended.md)
 - **Clear the chat, keep your place.** Say "I want to clear this chat and continue after", and the next chat picks up from a saved handoff.
 - **The right model for the job.** Haiku looks things up, Sonnet builds, Opus reviews. [Saving tokens](docs/tokens.md)
 
