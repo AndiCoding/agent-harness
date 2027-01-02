@@ -78,11 +78,16 @@ harness_event() { # hook event tool calls kb
     [ "$(wc -l < "$f")" -gt 200 ] && tail -n 200 "$f" > "$f.tmp" && mv "$f.tmp" "$f" ) 2>/dev/null
   return 0
 }
-# Per-session counter file "calls bytes warned"; prints its path, fails without a session id.
+# Per-session counter file "calls bytes warned" (warned: 1 = by delegation-nudge, 2 = at the limit too); prints its path, fails without a session id.
 counter_file() {
   sid=$(inp '.session_id // empty'); [ -n "$sid" ] || return 1
   d="${TMPDIR:-/tmp}/agent-harness-nudge"; mkdir -p "$d" 2>/dev/null || return 1
   printf '%s/%s' "$d" "$(printf '%s' "$sid" | tr -c 'A-Za-z0-9_-' '_')"
+}
+# Session, messaging and file-sending tools: what they return is not work output, so the delegation hooks leave them out.
+side_tool() {
+  case "$1" in AskUserQuestion|SendMessage|SendUserFile|PushNotification|Skill|TodoWrite|TaskCreate|TaskUpdate|TaskList|TaskGet|TaskStop|ToolSearch|ExitPlanMode|mcp__ccd_*) return 0 ;; esac
+  return 1
 }
 cfg_num() { # jq-path default -> non-negative integer (bad values count as 0 = off)
   v=$(cfg "$1 // $2"); case "$v" in ''|*[!0-9]*) v=0 ;; esac; printf '%s' "$v"
