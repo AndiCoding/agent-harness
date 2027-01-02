@@ -7,6 +7,7 @@ c() { hook delegation-nudge.sh "$(jq -nc --arg t "$1" --arg r "${2:-ok}" --arg s
 big() { head -c "$1" /dev/zero | tr '\0' x; }
 check    "call 1" "" "$(c Read)"; check "call 2" "" "$(c Read)"
 out=$(c Bash); contains "call 3" "3 direct tool calls" "$out"; contains "offers an agent" ".agents/agents/" "$out"
+contains "fits who was given the task" "you may finish it yourself" "$out"; contains "fits who hands out tasks" "If you hand out tasks" "$out"
 for w in alone "stop"; do case "$out" in *"$w"*) check "no command to stop" "no $w" "$out" ;; esac; done
 check "user line" "warn" "$(decision "$out")"
 check "not again" "" "$(c Read)"

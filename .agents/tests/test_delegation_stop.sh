@@ -12,6 +12,7 @@ for v in 'del(.delegationLimit)' '.delegationLimit = "warn"' '.delegationLimit =
   post Read "$(big 12000)" "$s" >/dev/null; out=$(pre Read "$s")
   check "warns, $v" "warn" "$(decision "$out")"; contains "says so to the agent" "The context is filling" "$(printf '%s' "$out" | jq -r .hookSpecificOutput.additionalContext)"
   contains "offers help" "report back to whoever gave you the task" "$out"
+  contains "fits who was given the task" "you may finish it yourself" "$out"; contains "fits who hands out tasks" "If you hand out tasks" "$out"
   for w in "Stopped" "alone" "must"; do case "$out" in *"$w"*) check "no command to stop, $v" "no $w" "$w" ;; esac; done
   check "not on the next call" "" "$(pre Bash "$s")"
   post Read "$(big 12000)" "$s" >/dev/null; check "nor after more output" "" "$(pre Read "$s")"

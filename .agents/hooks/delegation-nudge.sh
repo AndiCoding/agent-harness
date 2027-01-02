@@ -39,6 +39,6 @@ say=0; if [ "$big" -eq 1 ] || { [ "$over" -eq 1 ] && [ "$w" -eq 0 ]; }; then say
 echo "$n $b $w" > "$f"
 if [ "$say" -eq 1 ]; then
   harness_event delegation-nudge warn "$tool" "$n" "$kb"
-  warn PostToolUse "[harness] $n direct tool calls in a row, $kb KB of tool output so far (last result $((size / 1024)) KB). Carry on if the task is going well. Wide searches, logs and big files that are still to come can go to an agent from .agents/agents/ with a full brief (goal, files, verify command, report), which keeps them out of this context."
+  warn PostToolUse "[harness] $n direct tool calls in a row, $kb KB of tool output so far (last result $((size / 1024)) KB). $ROLE_TIP"
 fi
 exit 0

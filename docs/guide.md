@@ -24,7 +24,7 @@ So each repeated action is a script, verified once with a test and then reused. 
 
 Every subagent in `.agents/agents/` names its model. `scout` and `board-scout` run on Haiku: they search, list and collate, and return file:line findings. `coder` runs on Sonnet and implements one planned task test-first; the lead can start it on Opus for a hard task. The `brief-agent` skill says when an agent is worth it, which model to pick and what the brief must hold. `architect`, `grader` and `ui-critic` run on Opus and only judge: options, findings, finished work. A general subagent without a model is refused by the agent guard, so nothing silently falls back to the most expensive model. Work that needs no judgment at all is a script, which costs no tokens.
 
-An agent is a help, not a duty: a session can finish its own task, whatever the size. A hook says so in one line when the session has read 40 KB of tool output itself, and once more at 80 KB. To stop it there until it delegates or reports to you, set `delegationLimit` to `deny` in `.agents/harness.json`.
+A chat that hands out tasks to sessions or agents organises: it plans with you, writes the briefs, passes messages on and checks the results itself, so its context stays small. It keeps small lookups when those cost less than an agent. A session or agent that was given a task finishes it itself, whatever the size, and reports back when it runs into trouble. A hook reminds of both in one line when the session has read 40 KB of tool output itself, and once more at 80 KB. To stop it there until it delegates or reports to you, set `delegationLimit` to `deny` in `.agents/harness.json`.
 
 ## Agents
 

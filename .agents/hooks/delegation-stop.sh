@@ -28,7 +28,7 @@ if [ "$(cfg '.delegationLimit // "warn"')" != deny ]; then
   [ "${w:-0}" = 2 ] && exit 0
   echo "$n $b 2" > "$f"
   harness_event delegation-stop warn "$tool" "$n" "$kb"
-  warn PreToolUse "[harness] The context is filling: $why since the last agent or prompt. Carry on if the task is going well. If you run into trouble, hand part of the work to an agent from .agents/agents/ (Agent tool), or report back to whoever gave you the task."
+  warn PreToolUse "[harness] The context is filling: $why since the last agent or prompt. $ROLE_TIP"
   exit 0
 fi
 harness_event delegation-stop stop "$tool" "$n" "$kb"

@@ -86,6 +86,9 @@ counter_file() {
   d="${TMPDIR:-/tmp}/agent-harness-nudge"; mkdir -p "$d" 2>/dev/null || return 1
   printf '%s/%s' "$d" "$(printf '%s' "$sid" | tr -c 'A-Za-z0-9_-' '_')"
 }
+# The advice of both delegation hooks. It fits every role on purpose: a hook cannot tell who hands out tasks. A session that was given
+# a task starts agents too, for a look-up, and one started by another session looks like any other. A wrong role is worse than none.
+ROLE_TIP="If you were given this task, carry on: you may finish it yourself, and if you run into trouble you report back to whoever gave you the task. If you hand out tasks here, give the building and wide reading that is still to come to an agent from .agents/agents/ (with a full brief) or to a session, and keep small lookups."
 # Session, messaging and file-sending tools: what they return is not work output, so the delegation hooks leave them out.
 side_tool() {
   case "$1" in AskUserQuestion|SendMessage|SendUserFile|PushNotification|Skill|TodoWrite|TaskCreate|TaskUpdate|TaskList|TaskGet|TaskStop|ToolSearch|ExitPlanMode|mcp__ccd_*) return 0 ;; esac
