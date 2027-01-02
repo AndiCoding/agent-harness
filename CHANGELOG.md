@@ -7,11 +7,13 @@
 2. **Copy the subtask rule** from `AGENTS.md.new` ("Board and task state" and hard rule 5) and `.agents/board.md.new` into your own files.
 3. **Do you use Claude Code's Bash sandbox?** Add `outsideSandbox` from `.agents/harness.json.new` and name the checks that fail inside it, for example `[".agents/bin/check ios"]`.
 4. **Copy the role rule** from `AGENTS.md.new`: the first three lines under "Delegation" replace the line that starts with "Delegate what would flood this context".
+5. **Copy hard rule 8** from `AGENTS.md.new`. With the old text agents stop on a warning.
 
 ### May change how you work
 - **A long command warns instead of being refused.** A Bash command over 10 lines or 600 characters is now judged by the same rules as any other, and you and the agent get one line on how to split it. One that cannot be checked in 3 seconds is refused. To refuse them as before, set `"longCommands": "deny"` in `harness.json`.
 - **A session is no longer stopped at 80 KB of tool output.** It gets one line that the context is filling, and may finish its task itself. To get the stop back, set `"delegationLimit": "deny"` in `harness.json`.
 - **A chat that hands out tasks organises, and whoever gets a task finishes it.** The first plans, briefs, passes messages on and checks the diff and the pull request itself; it keeps small lookups. The second reports back early only when in trouble. The two warnings about tool output now say what to do in either role, because a hook cannot tell which one it is talking to.
+- **A hook's warning no longer makes an agent stop.** Hard rule 8 in `AGENTS.md` says that a warning is advice to weigh and only a deny is binding. Agents never work around a deny; they report a wrong one with its text.
 - **A mockup is part of `approve design`.** The approval ends when a file in the issue's mockup folder changes. Notes, backups, and a PNG beside the HTML file it shows do not count. A design with a mockup that you approved before the upgrade needs `approve design` once more.
 - **Session start loads at most 4000 bytes of the handoff.** It was the first 30 lines, and one line can be very long. When the handoff does not fit, its title, status and plan come first, and one line says what is missing and where to read it. One that fits is shown whole.
 

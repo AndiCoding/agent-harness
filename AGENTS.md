@@ -19,7 +19,7 @@ Fresh clone or worktree: if `git config core.hooksPath` is not `.agents/githooks
 5. **Ask before one-way doors:** force push, push to main, deleting data, publishing a release, writing to the board, anything that leaves the repo. Branches, PRs and local edits just go. One exception: on an obsidian board, `status` and `assigned` of your own task, and new subtasks under it.
 6. **No secrets in files.** Reference env vars or the secret manager by name.
 7. **Scripts end with `STATUS: <CODE>`.** The `git` and `checks` skills map each code to the next step: act on it, do not re-reason it.
-8. **Never skip a hook or skill.** If one cannot be followed, stop, say what blocked it and suggest 2-3 fixes. When a hook fired (`.agents/work/harness-events.log`), say so in your reply.
+8. **Never skip a skill, never get around a hook.** A hook's warning is advice: weigh it and go on. Only a deny is binding: take a route the rules allow, and report a wrong deny with its text. If a skill cannot be followed, stop, say what blocked it and suggest 2-3 fixes. When a hook fired (`.agents/work/harness-events.log`), say so in your reply.
 
 ## Working rules
 - For real choices give 2–3 options with trade-offs and one recommendation. Ask one question at a time.
