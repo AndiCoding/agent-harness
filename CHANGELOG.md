@@ -6,13 +6,14 @@
 1. **Want the design canvas?** Merge `design.easel` and the two `design on` entries (`policy.askScripts`, `policy.unattendedAsk`) from `.agents/harness.json.new` first. Without those entries an agent can turn the canvas on without asking.
 
 ### May change how you work
-- **A long command warns instead of being refused.** A Bash command over 10 lines or 600 characters now runs by the same rules as any other, and you and the agent get one line on how to split it. To refuse them as before, set `"longCommands": "deny"` in `harness.json`.
+- **A long command warns instead of being refused.** A Bash command over 10 lines or 600 characters is now judged by the same rules as any other, and you and the agent get one line on how to split it. One that cannot be checked in 3 seconds is refused. To refuse them as before, set `"longCommands": "deny"` in `harness.json`.
 - **A mockup is part of `approve design`.** The approval ends when a file in the issue's mockup folder changes. Notes, backups, and a PNG beside the HTML file it shows do not count. A design with a mockup that you approved before the upgrade needs `approve design` once more.
 
 ### New
 - **An optional design canvas.** With `.agents/bin/design on`, mockups open in [Easel](https://github.com/nemodleo/easel), where you and your agents edit the same HTML files instead of passing notes. Off by default, pinned to one version, with its own port for each design folder. See "A design canvas" in `docs/guide.md`.
 
 ### Fixed
+- **A long command could run without any check.** The policy hook needed about 0.1 second per line, and Claude Code drops a hook after 5 seconds, so a push to main behind 60 other lines did not ask. Hundreds of lines now take under a second, and a check that is not done in 3 seconds refuses the command and says how to split it.
 - The reminder about `.new` files lists them in the same order in every language setting, so `selftest` also passes under `en_US.UTF-8`.
 - `approve design` typed in the main checkout reaches a worktree whose design changed after you approved it.
 
