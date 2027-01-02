@@ -32,16 +32,15 @@ for t in jq awk sed grep tr cut head tail git wc; do
   printf '#!/bin/sh\necho %s >> "$STARTED"\nexec "%s" "$@"\n' "$t" "$(command -v $t)" > "$T/count/$t"; chmod +x "$T/count/$t"
   STARTED=/dev/null "$T/count/$t" </dev/null >/dev/null 2>&1 # macOS looks at a new program the first time it runs, which is slow
 done
-started() { # command; tried again, with a list of its own, when a busy computer cut the check off
-  local in i; in=$(bashcall "$1")
-  for i in 1 2 3 4 5; do
-    STARTED="$T/started.$i"; export STARTED; : > "$STARTED"
-    case "$(PATH="$T/count:$PATH" hook command-policy.sh "$in")" in (*"too long to check"*) sleep "$i" ;; (*) break ;; esac
-  done
+started() { # command -> how many programs its check starts
+  local in; in=$(bashcall "$1"); STARTED="$T/started"; export STARTED; : > "$STARTED"
+  PATH="$T/count:$PATH" hook command-policy.sh "$in" >/dev/null
   grep -c . "$STARTED"
 }
+no_clock
 check "60 lines start no more programs than 12" "$(started "$(lines 12)")" "$(started "$(lines 60)")"
 check "nor does a text with quotes" "$(started "$(prose 12)")" "$(started "$(prose 60)")"
+git checkout -q .agents/hooks/command-policy.sh # the rest is about the clock again
 
 # A check that is not done in time is a refusal, whatever longCommands says. awk here never answers in time.
 mkdir "$T/slow"; printf '#!/bin/sh\nexec sleep 20\n' > "$T/slow/awk"; chmod +x "$T/slow/awk"

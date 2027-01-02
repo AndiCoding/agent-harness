@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Hooks on very large input: text goes to other programs through stdin, never as an argument (Linux caps one
 # argument at 128 KB). A hook that hits the cap prints no JSON, so its decision is lost.
-. "$(dirname "$0")/lib.sh"; mkrepo; copy_clients
+. "$(dirname "$0")/lib.sh"; mkrepo; copy_clients; no_clock
 head -c 140000 /dev/zero | tr '\0' x > "$T/big"
 json() { jq -Rsc "$1" < "$T/big"; } # jq filter; "." is the large text
 # The same cap on every system, so macOS finds what Linux would refuse.
@@ -11,8 +11,6 @@ for t in jq awk sed grep tr cut head tail git; do
     "$(command -v bash)" "$t" "$(command -v $t)" > "$T/cap/$t"
 done
 chmod +x "$T"/cap/*; PATH="$T/cap:$PATH"
-# macOS looks at a new program the first time it runs: too slow for the time limit of command-policy.sh.
-for t in "$T"/cap/*; do "$t" </dev/null >/dev/null 2>&1; done
 check "the cap works" 126 "$(jq -n --arg a "$(cat "$T/big")" 1 >/dev/null 2>&1; echo $?)"
 ok() { # name wanted output
   short=${3:0:300}

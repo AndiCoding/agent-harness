@@ -6,6 +6,11 @@ unset HARNESS_MODE # the caller's own mode must not change the results
 T=$(mktemp -d "${TMPDIR:-/tmp}/harness-test.XXXXXX"); T=${T//\/\//\/} # macOS TMPDIR ends in "/": a "//" in the path would not match the hook's pwd
 trap 'rm -rf "$T"' EXIT
 export HARNESS_VAULT="$T/no-vault" # never the user's vault: a test that needs one builds it under $T
+# no_clock: for a test that is not about the time limit of command-policy.sh, which a slow computer can hit. Changes the test's own copy.
+no_clock() {
+  sed 's/read -r -t 3 -d/read -r -t 60 -d/' .agents/hooks/command-policy.sh > x.t && cat x.t > .agents/hooks/command-policy.sh; rm -f x.t
+  check "the clock is off" 1 "$(grep -c 'read -r -t 60 -d' .agents/hooks/command-policy.sh)"
+}
 mkrepo() {
   mkdir -p "$T/repo" && cd "$T/repo" || exit 1
   cp -R "$SRC/.agents" "$SRC/AGENTS.md" . 2>/dev/null
