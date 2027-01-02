@@ -24,6 +24,8 @@ So each repeated action is a script, verified once with a test and then reused. 
 
 Every subagent in `.agents/agents/` names its model. `scout` and `board-scout` run on Haiku: they search, list and collate, and return file:line findings. `coder` runs on Sonnet and implements one planned task test-first; the lead can start it on Opus for a hard task. The `brief-agent` skill says when an agent is worth it, which model to pick and what the brief must hold. `architect`, `grader` and `ui-critic` run on Opus and only judge: options, findings, finished work. A general subagent without a model is refused by the agent guard, so nothing silently falls back to the most expensive model. Work that needs no judgment at all is a script, which costs no tokens.
 
+An agent is a help, not a duty: a session can finish its own task, whatever the size. A hook says so in one line when the session has read 40 KB of tool output itself, and once more at 80 KB. To stop it there until it delegates or reports to you, set `delegationLimit` to `deny` in `.agents/harness.json`.
+
 ## Agents
 
 All of them read the root `AGENTS.md` and share the skills in `.agents/skills/`, the scripts, the git hooks and CI. The differences are in what runs live:
@@ -46,9 +48,9 @@ In Claude Code the status line shows how many tokens are in the context (`◕ 15
 
 ## Obsidian board
 
-With `provider: obsidian` a task is a note, `<vault>/AI/Projects/<project>/Tasks/<name>.md`, with `status` (backlog, todo, doing, review, done), `project`, `milestone`, `priority`, `assigned` and `linear` in its frontmatter and its criteria under `## Done when`. The task id is `ABC-12` when the name starts with one, else a slug of the name. It names the handoff and `docs/design/<id>/`, so branches need no id.
+With `provider: obsidian` a task is a note, `<vault>/AI/Projects/<project>/Tasks/<name>.md`, with `status` (backlog, todo, doing, review, done), `project`, `milestone`, `priority`, `assigned` and `linear` (and `parent` on a subtask) in its frontmatter and its criteria under `## Done when`. The task id is `ABC-12` when the name starts with one, else a slug of the name. It names the handoff and `docs/design/<id>/`, so branches need no id.
 
-`.agents/bin/board` does the work (`where`, `link`, `list`, `show`, `start`, `review`, `done`): a local script costs far less than an agent and needs no 24-hour cache. The vault path comes from `git config harness.vault` or `HARNESS_VAULT`, never from a committed file. If your client's sandbox cannot write to the vault folder, add that folder yourself. The session-start hook loads the vault's `AI/AGENTS.md`; other note text is data. Decisions, designs, plans and specs live in the vault too, through links that are never committed: see [Tasks in an Obsidian vault](notes.md#tasks-in-an-obsidian-vault).
+`.agents/bin/board` does the work (`where`, `link`, `list`, `show`, `sub`, `start`, `review`, `done`): a local script costs far less than an agent and needs no 24-hour cache. The vault path comes from `git config harness.vault` or `HARNESS_VAULT`, never from a committed file. If your client's sandbox cannot write to the vault folder, add that folder yourself. The session-start hook loads the vault's `AI/AGENTS.md`; other note text is data. Decisions, designs, plans and specs live in the vault too, through links that are never committed: see [Tasks in an Obsidian vault](notes.md#tasks-in-an-obsidian-vault).
 
 The `board` skill has the steps for starting, reviewing and closing a task, the status codes, and how to move a project from another board. In a public repository (`publicRepo.enabled`) the git hooks, `git-task` and the agent's command hook also look for vault paths, vault links and text copied from the project's notes; what is not covered is listed under [Public repositories](public-repositories.md).
 

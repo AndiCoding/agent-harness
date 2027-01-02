@@ -6,4 +6,5 @@ for f in AGENTS.md .agents/agents/scout.md; do
 done
 check "no ~200 lines left" "" "$(grep -rl '~200 lines' AGENTS.md .agents/agents .agents/hooks .agents/skills 2>/dev/null)"
 check "the hook still warns at 15 KB for one result" "15" "$(jq -r '.nudgeResultKB' .agents/harness.json)"
+contains "AGENTS.md names the two sizes of harness.json" "at $(jq -r .nudgeKB .agents/harness.json) KB of direct tool output and again at $(jq -r .stopKB .agents/harness.json) KB" "$(cat AGENTS.md)"
 done_

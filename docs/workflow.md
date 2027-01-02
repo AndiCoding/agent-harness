@@ -34,7 +34,7 @@ The agent stops for your OK at fixed points. At each stop it lists the files you
 | Review (gate 5) | the reports in `.agents/work/scratch/<ISSUE>/`, and for a high-risk change the files listed in the pull request | you OK the findings or ask for fixes |
 | Pull request | the PR on GitHub | you merge, or say yes when `git-task merge` asks |
 
-One-way doors (force push, push to main, deleting data, a release, writing to the board) ask every time, whatever stage you're at. The one exception: on an Obsidian board an agent sets `status` and `assigned` on its own task without asking. The fast lane skips the gates, but it still stops at the handoff and the PR.
+One-way doors (force push, push to main, deleting data, a release, writing to the board) ask every time, whatever stage you're at. The one exception: on an Obsidian board an agent sets `status` and `assigned` on its own task, and adds new subtasks under it, without asking. The fast lane skips the gates, but it still stops at the handoff and the PR.
 
 ## Design comes before code
 
