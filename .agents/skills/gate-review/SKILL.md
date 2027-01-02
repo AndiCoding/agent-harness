@@ -6,7 +6,7 @@ description: Close a workflow gate. Checks the gate's output file and exit crite
 
 The full gates are for a new screen or flow, a new interface, or work that spans sessions. Everything else takes the fast lane in AGENTS.md (`.agents/bin/lane fast "<why>"`, build, `check` and `lint`, PR, one handoff) and does not come here.
 
-The lock: in the full lane a hook refuses code edits until the user has approved each step in `lane.approvals` (`.agents/harness.json`; by default the brief, the design and the plan), in that order, by typing `approve brief`, `approve design` or `approve plan` on a line of its own at the end of their message (`approve brief and design` and `approve all` work too). Each is recorded only when its `gate-check` passes, and ends when what was approved changes (ticks, links and task details may). `.agents/bin/lane` lists what is missing: ask only for those. A step that is not in the setting is still done and passes on its `gate-check`, without a stop; list its file under `REVIEW:` at the next approval.
+The lock: in the full lane a hook refuses code edits until the user has approved each step in `lane.approvals` (`.agents/harness.json`; by default the brief, the design and the plan), in that order, by typing `approve brief`, `approve design` or `approve plan` on a line of its own at the end of their message (`approve brief and design` and `approve all` work too). Each is recorded only when its `gate-check` passes, and ends when what was approved changes (ticks, links and task details may). `.agents/bin/lane` lists what is missing: ask only for those. A step that is not in the setting is still done and passes on its `gate-check`, without a stop; the next approval is refused while that check fails. List its file under `REVIEW:` at the next approval.
 
 | Gate | Output | Exit criterion (an approval only when `lane` lists it) |
 |---|---|---|
@@ -35,7 +35,7 @@ The lock: in the full lane a hook refuses code edits until the user has approved
    - `WAIT <tasks>`: those are still being built.
 3. When a coder reports DONE: `.agents/bin/git-task join <task>`. It merges the branch, marks the task done, saves the coder's reports to `.agents/work/scratch/t<task>/` and removes the worktree. A split that turns out not to be needed: `git-task unsplit <task>`. Then `plan next` again.
 4. After the last join run the full checks once in the milestone's worktree: tasks that pass alone can still clash. Then gate 5, and the pull request for this milestone.
-5. The next milestone starts from main after the merge. What this one taught you goes into the plan first. Changed scope, milestones or tasks lock the code until the user approves the plan again.
+5. The next milestone starts from main after the merge. What this one taught you goes into the plan first. When `lane.approvals` has `plan`, changed scope, milestones or tasks lock the code until the user approves the plan again; without it nothing locks, so run `gate-check 3` and tell the user what changed.
 
 Parallel agents cost more tokens and only save waiting, so `plan next` keeps a milestone with fewer than 3 tasks with one agent (`plan.parallelFrom` and `plan.maxParallel` in `.agents/harness.json`).
 
