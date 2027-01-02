@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# usage: board where | link [--create] | list [--all] | show <task> | sub <title> [--as <name>] | start <task> [--as <name>] | review <task> [--as <name>] | done <task> [--as <name>]
+# usage: board where | link [--create] | list [--all] | show <task> | sub <title> [--under <task>] [--as <name>] | start <task> [--as <name>] | review <task> [--as <name>] | done <task> [--as <name>]
 # what: read and update task notes in the Obsidian vault (board.md provider obsidian); instead of the board-scout agent
 # output: the answer, then STATUS: OK [n] | NO_VAULT | NO_PROJECT | WRONG_PROVIDER <p> | NOT_FOUND | AMBIGUOUS | TAKEN <who> | CLOSED | NOT_YOURS <who> | NO_TASK | EXISTS | BAD_TITLE | KEPT <n> | BAD_NOTE | REFUSED | CHANGED | READ_ONLY | USAGE; exit 0 = OK, 1 = needs action, 2 = usage.
 # verify: .agents/tests/test_board.sh
@@ -10,7 +10,7 @@ ROOT="${HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
 US=$(printf '\037'); CR=$(printf '\r')
 snap=""; tmp=""; trap 'rm -f "$snap" "$tmp"' EXIT
 out() { echo "STATUS: $*"; case "$1" in OK) exit 0 ;; USAGE) exit 2 ;; *) exit 1 ;; esac; }
-usage() { out USAGE "board where | link [--create] | list [--all] | show <task> | sub <title> [--as <name>] | start|review|done <task> [--as <name>]"; }
+usage() { out USAGE "board where | link [--create] | list [--all] | show <task> | sub <title> [--under <task>] [--as <name>] | start|review|done <task> [--as <name>]"; }
 
 # One parser for every note (bytes, so LC_ALL=C): a \037-separated record per file, plus the id and fold rules.
 AWK='
@@ -184,6 +184,16 @@ EOF
   echo "board: there is a note with that name or id already: $(plain "${taken:-$TASKS/$1.md}"). Nothing written."; out EXISTS
 }
 
+# current_task: the parent sub uses without --under, by hooks/lib.sh's rules. With one work folder for several checkouts
+# `current` may be another session's task, so only this branch's id counts; without one this says nothing and fails.
+current_task() {
+  rule=issue_id
+  [ ! -L "$ROOT/.agents/work" ] || [ "$(git -C "$ROOT" worktree list --porcelain 2>/dev/null | grep -c '^worktree ')" -le 1 ] ||
+    rule='branch_id "$(git -C "$ROOT" branch --show-current)"'
+  c=$(CLAUDE_PROJECT_DIR="$ROOT" bash -c ". \"\$0\"; $rule" "$ROOT/.agents/hooks/lib.sh" </dev/null 2>/dev/null | tr -d '\r')
+  [ -n "$c" ] && printf '%s' "$c"
+}
+
 read_only() { echo "board: cannot write in $TASKS. The vault folder must be writable in this client's sandbox settings (Claude Code: /sandbox)."; out READ_ONLY; }
 # take_snapshot: copy the note, then read every field from the copy, so a change after this is noticed.
 take_snapshot() {
@@ -329,9 +339,9 @@ EOF
     tail -n +$from "$note" | LC_ALL=C tr -d '\000-\010\013-\037\177' | LC_ALL=C awk 'NR <= 150 { gsub(/\302[\200-\237]/, ""); print } END { if (NR > 150) print "(truncated: " NR - 150 " more lines, read the file)" }'
     out OK ;;
   sub)
-    new_title=""; n=0; who=${HARNESS_AGENT:-agent}
+    new_title=""; n=0; under=""; who=${HARNESS_AGENT:-agent}
     while [ $# -gt 0 ]; do
-      case "$1" in --as) [ $# -ge 2 ] || usage; who=$2; shift ;; -*) usage ;; *) new_title=$1; n=$((n + 1)) ;; esac
+      case "$1" in --as) [ $# -ge 2 ] || usage; who=$2; shift ;; --under) { [ $# -ge 2 ] && [ -n "$2" ]; } || usage; under=$2; shift ;; -*) usage ;; *) new_title=$1; n=$((n + 1)) ;; esac
       shift
     done
     [ $n -eq 1 ] || usage
@@ -339,9 +349,8 @@ EOF
     new_title=${new_title%.md}; new_title=${new_title%"${new_title##*[! ]}"}
     check_title "$new_title"
     setup; scan
-    cur=$(head -n 1 "$ROOT/.agents/work/current" 2>/dev/null | tr -d '\r')
-    [ -n "$cur" ] || { echo "board: no current task. A subtask goes under the task you are working on (board start <task>); a new task of its own needs the user's yes."; out NO_TASK; }
-    resolve "$cur"; take_snapshot
+    [ -n "$under" ] || under=$(current_task) || { echo "board: no current task that is surely this session's. Name your own: sub <title> --under <task> (or board start <task> first). A new task of its own needs the user's yes."; out NO_TASK; }
+    resolve "$under"; take_snapshot
     [ "$assigned" = "$who" ] || out NOT_YOURS "${assigned:-nobody}"
     [ "$status" != 'done' ] || out CLOSED
     { [ "$valid" = 1 ] && [ "$dup" = 0 ]; } || { echo "board: $(plain "$note") needs frontmatter between --- lines."; out BAD_NOTE; }
@@ -358,12 +367,14 @@ EOF
       END { print line }' "$snap")
     parent=${note##*/}; parent=$(printf '%s' "${parent%.md}" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')
     new="$TASKS/$new_title.md"
-    # noclobber: a note that appeared since the check is left as it is.
-    (set -C; printf -- '---\nstatus: backlog\nproject: %s\n%s\npriority: none\nassigned:\nlinear:\nparent: "[[%s]]"\n---\n\n## Done when\n' "$PROJECT" "${milestone:-milestone:}" "$parent" > "$new") 2>/dev/null || read_only
+    # Claim the name first (noclobber): a note that appeared since the check is left as it is.
+    (set -C; : > "$new") 2>/dev/null || { [ ! -e "$new" ] && [ ! -L "$new" ] || { echo "board: a note appeared with that name: $(plain "$new"). Nothing written."; out EXISTS; }; read_only; }
+    printf -- '---\nstatus: backlog\nproject: %s\n%s\npriority: none\nassigned:\nlinear:\nparent: "[[%s]]"\n---\n\n## Done when\n' "$PROJECT" "${milestone:-milestone:}" "$parent" > "$new" || { rm -f "$new"; read_only; }
     IFS=$US read -r nid _ <<EOF
 $(Q="$new_title" LC_ALL=C awk -v query=1 "$AWK" </dev/null)
 EOF
-    echo "Added ${nid:-$(fallback_id "$new_title")} under $id: $(plain "$new")"
+    b=${note##*/}
+    echo "Added ${nid:-$(fallback_id "$new_title")} under $id ($(plain "${b%.md}")): $(plain "$new")"
     echo "Name it in your report. Do not start it: whoever gave you the task decides, unless it blocks the task."
     out OK ;;
   start|review|done)

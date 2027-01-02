@@ -48,7 +48,7 @@ A task is `<vault>/AI/Projects/<project>/Tasks/<name>.md`: frontmatter `status` 
 | `board link [--create]` | links the project's notes folders into the vault; never overwrites |
 | `board list [--all]` | lists the tasks |
 | `board show <task>` | one task with its criteria (long notes are cut: read the file for the rest) |
-| `board sub <title> [--as <name>]` | adds a `backlog` subtask under your current task; `show` and `list` name the parent |
+| `board sub <title> [--under <task>] [--as <name>]` | adds a `backlog` subtask under your current task, or under `--under` (also your own); the answer, `show` and `list` name the parent |
 | `board start <task> [--as <name>]` | sets `assigned` and `doing`, writes `.agents/work/current` |
 | `board review <task> [--as <name>]` | sets `review` |
 | `board done <task> [--as <name>]` | sets `done` and prints the closing steps |
@@ -67,7 +67,7 @@ A task is `<vault>/AI/Projects/<project>/Tasks/<name>.md`: frontmatter `status` 
 | CLOSED | the task is done: ask before any more work on it |
 | NOT_YOURS `<who>` | assigned to someone else: change nothing; tell the user |
 | KEPT `<n>` | that many folders were left as they are: show the user the lines; moving files or removing them from git needs a yes, and never move one over a file that is already in the vault |
-| NO_TASK | `sub` without a current task: `board start` yours first; a task of its own needs the user's yes |
+| NO_TASK | `sub` cannot tell which task is yours (none is current, or worktrees share the work folder and the branch has no id): add `--under <your task>`; a task of its own needs the user's yes |
 | EXISTS | a note has that name or id: see `board show`; if it is the same problem, name that one, else pick another title |
 | BAD_TITLE | the title cannot be a file name: shorten or reword it |
 | BAD_NOTE | the frontmatter cannot be read: show the user the file and what is wrong |

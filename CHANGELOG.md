@@ -10,7 +10,7 @@
 - **A mockup is part of `approve design`.** The approval ends when a file in the issue's mockup folder changes. Notes, backups, and a PNG beside the HTML file it shows do not count. A design with a mockup that you approved before the upgrade needs `approve design` once more.
 
 ### New
-- **Agents record what they find as subtasks.** With an Obsidian board, `.agents/bin/board sub "<title>"` adds a `backlog` note under the current task, without asking; `show` and `list` name the parent. A new top-level task, and changing or deleting anyone else's task, still needs your yes, and other boards work as before. Agents are told to stay inside their task and leave it to the orchestrator whether a subtask is worked on.
+- **Agents record what they find as subtasks.** With an Obsidian board, `.agents/bin/board sub "<title>"` adds a `backlog` note under the current task, without asking; `show` and `list` name the parent. Where worktrees share one work folder, the branch's id picks the parent; without an id, name your task with `--under <task>`. A new top-level task, and changing or deleting anyone else's task, still needs your yes, and other boards work as before. Agents are told to stay inside their task and leave it to the orchestrator whether a subtask is worked on.
 - **An optional design canvas.** With `.agents/bin/design on`, mockups open in [Easel](https://github.com/nemodleo/easel), where you and your agents edit the same HTML files instead of passing notes. Off by default, pinned to one version, with its own port for each design folder. See "A design canvas" in `docs/guide.md`.
 
 ### Fixed

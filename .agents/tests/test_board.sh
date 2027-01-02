@@ -153,9 +153,9 @@ check "sub: no current task" "STATUS: NO_TASK" "$(st sub 'Fix it')"
 echo AND-99 > .agents/work/current; check "sub: current task has no note" "STATUS: NOT_FOUND" "$(st sub 'Fix it' | cut -c1-17)"
 echo AND-50 > .agents/work/current
 check "sub: not your task" "STATUS: NOT_YOURS agent" "$(st sub 'Fix it' --as bob)"
-note "AND-51 Nobody's" todo ""; echo AND-51 > .agents/work/current; n=$(subn)
+note "AND-51 Nobody's" todo ""; echo AND-51 > .agents/work/current; n=$((n + 1))
 check "sub: nobody's task" "STATUS: NOT_YOURS nobody" "$(st sub 'Fix it')"
-note "AND-52 Closed one" done agent; echo AND-52 > .agents/work/current; n=$(subn)
+note "AND-52 Closed one" done agent; echo AND-52 > .agents/work/current; n=$((n + 1))
 check "sub: closed parent" "STATUS: CLOSED" "$(st sub 'Fix it')"
 echo AND-50 > .agents/work/current
 for t in '' '   ' '../../evil' 'a/b' 'a\b' '.hidden' 'x [[y]]' 'a: b' 'AND-7 taken id' "$(printf 'two\nlines')" "$(printf '%0201d' 0)" '日本/'; do
@@ -208,7 +208,42 @@ if [ "$(id -u)" != 0 ]; then
   echo AND-50 > .agents/work/current; chmod 500 "$D"; out=$(.agents/bin/board sub 'No room'); chmod 700 "$D"
   check "sub: read only" "STATUS: READ_ONLY" "$(last "$out")"
 fi
+# a note that appears during the run is EXISTS, and a write that fails leaves no part of a note
+echo AND-50 > .agents/work/current; mkdir -p "$T/race"
+printf '#!/bin/sh\ncase "$*" in *\047s/"/\047*) echo theirs > "$RACE" ;; esac\nexec %s "$@"\n' "$(command -v sed)" > "$T/race/sed"; chmod +x "$T/race/sed"
+check "sub: appeared meanwhile" "STATUS: EXISTS" "$(RACE="$D/Raced.md" PATH="$T/race:$PATH" st sub Raced | cut -c1-14)"
+check "sub: theirs kept" "theirs" "$(cat "$D/Raced.md")"
+out=$( printf() { case "${2:-}" in (---*) builtin printf part; return 1 ;; esac; builtin printf "$@"; }; export -f printf; .agents/bin/board sub 'Half written' 2>&1 )
+check "sub: failed write" "STATUS: READ_ONLY" "$(last "$out")"
+check "sub: no part of a note" "no" "$([ -e "$D/Half written.md" ] && echo yes || echo no)"
+rm -f "$D/Raced.md" "$D/Half written.md"
 rm -f "$D"/AND-5* "$D"/Fix\ Å* "$D"/Say* "$D"/Under* "$D/日本.md" .agents/work/current
+
+# sub with one work folder shared by several checkouts: `current` may name another session's task
+git commit -q --allow-empty -m "chore: worktree base"
+W="$T/wt"; git worktree add -q -b feat/AND-60-mine "$W"; cp -R .agents "$W/"
+rm -rf "$W/.agents/work"; mv .agents/work "$T/shared"; ln -s "$T/shared" .agents/work; ln -s "$T/shared" "$W/.agents/work"
+note "AND-60 Mine" doing agent; note "AND-61 Theirs" doing agent; echo AND-61 > .agents/work/current
+wsub() { HARNESS_ROOT="$W" "$W/.agents/bin/board" sub "$@" 2>&1; }
+parent_of() { sed -n 's/^parent: //p' "$D/$1.md" 2>/dev/null; }
+out=$(wsub 'From the worktree')
+check "shared: the branch names the parent" '"[[AND-60 Mine]]"' "$(parent_of 'From the worktree')"
+contains "shared: answer names the parent" "under AND-60 (AND-60 Mine)" "$out"
+git -C "$W" switch -q -c feat/no-id; n=$(subn)
+out=$(wsub 'No branch id'); check "shared, no branch id" "STATUS: NO_TASK" "$(last "$out")"
+contains "says to use --under" "--under" "$out"
+check "main checkout of a shared folder too" "STATUS: NO_TASK" "$(st sub 'From main')"
+check "under: not yours" "STATUS: NOT_YOURS agent" "$(last "$(wsub 'Under theirs' --under AND-60 --as bob)")"
+check "under: unknown" "STATUS: NOT_FOUND" "$(last "$(wsub 'Under none' --under AND-99)" | cut -c1-17)"
+check "under: usage" "STATUS: USAGE" "$(last "$(wsub 'x' --under)" | cut -c1-13)"
+check "under: nothing written so far" "$n" "$(subn)"
+check "under: named" "STATUS: OK" "$(last "$(wsub 'Named parent' --under AND-60)")"
+check "under: parent" '"[[AND-60 Mine]]"' "$(parent_of 'Named parent')"
+git worktree remove --force "$W"
+check "a linked folder with one checkout: current is its own" "STATUS: OK" "$(st sub 'Only checkout')"
+check "its parent" '"[[AND-61 Theirs]]"' "$(parent_of 'Only checkout')"
+rm .agents/work; mv "$T/shared" .agents/work; rm -f .agents/work/current
+rm -f "$D"/AND-6* "$D/From the worktree.md" "$D/Named parent.md" "$D/Only checkout.md" "$D/No branch id.md" "$D/From main.md" "$D/Under theirs.md"
 
 # session-context: the task's state, the old id without a note, no vault, other providers untouched
 git commit -q --allow-empty -m "chore: init"
