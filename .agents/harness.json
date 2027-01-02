@@ -194,7 +194,7 @@
   "maxCommandLines": 10,
   "maxCommandChars": 600,
   "longCommands": "warn",
-  "_comment_longCommands": "A Bash command over maxCommandLines or maxCommandChars (0 = no limit): warn (the default, also when this key is missing) = you and the agent get one line on how to split it, and the other rules decide as usual; deny = it is refused.",
+  "_comment_longCommands": "A Bash command over maxCommandLines or maxCommandChars (0 = no limit): warn (the default, also when this key is missing) = you and the agent get one line on how to split it, and the other rules decide as usual; deny = it is refused. With either, a command that takes over 3 seconds to check is refused.",
   "design": {
     "_comment": "Design work lives in docs/design/ (mockups, briefs, decisions.md); diagrams beside the architecture docs. artifactHosts: links to these hosts are copies for viewing and need an exported copy in docs/design/ (gate-check artifacts). ui: auto | true | false decides whether setup adds docs/design/. easel: the optional design canvas (.agents/bin/design). on: mockups go in docs/design/screens/<ISSUE>/, where you and agents edit the same HTML. version: the exact easel-canvas version that runs. port: 0 = one per design folder.",
     "artifactHosts": [
