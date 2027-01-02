@@ -16,7 +16,7 @@ Fresh clone or worktree: if `git config core.hooksPath` is not `.agents/githooks
 2. **Broken script or hook = fix the script**, re-verify with `.agents/bin/selftest`, commit as `fix(bin): …`. Selftest is only for changes in `.agents/`; project work uses `check` and `lint`.
 3. **New task = hand off, then clear.** When a prompt starts a new task or the user wants a new chat, run the `handoff` skill, then suggest `/clear`.
 4. **Done means proven.** Show command output, screenshots or test results. No "should work".
-5. **Ask before one-way doors:** force push, push to main, deleting data, publishing a release, writing to the board, anything that leaves the repo. Branches, PRs and local edits just go. One exception: on an obsidian board, `status` and `assigned` of your own task.
+5. **Ask before one-way doors:** force push, push to main, deleting data, publishing a release, writing to the board, anything that leaves the repo. Branches, PRs and local edits just go. One exception: on an obsidian board, `status` and `assigned` of your own task, and new subtasks under it.
 6. **No secrets in files.** Reference env vars or the secret manager by name.
 7. **Scripts end with `STATUS: <CODE>`.** The `git` and `checks` skills map each code to the next step: act on it, do not re-reason it.
 8. **Never skip a hook or skill.** If one cannot be followed, stop, say what blocked it and suggest 2-3 fixes. When a hook fired (`.agents/work/harness-events.log`), say so in your reply.
@@ -49,7 +49,8 @@ Pick the lane by size, record it with `.agents/bin/lane` and say which one you t
 
 ## Board and task state
 - The board (issue tracker) is the long-term record. Only the `board-scout` agent talks to it (skill `board`); nothing is written without the user's yes.
-- Provider `obsidian` (task notes in a local vault): use `.agents/bin/board`, not board-scout. `status` and `assigned` on your own task need no yes; creating, deleting or changing other tasks does.
+- Provider `obsidian` (task notes in a local vault): use `.agents/bin/board`, not board-scout. `status` and `assigned` on your own task, and a subtask under it (`board sub`), need no yes; a new top-level task, and changing or deleting anyone else's task, do.
+- Stay inside the task you were given: do not widen it or start other work on your own. A problem or extra work you find becomes a subtask under your task (other boards: a proposal), named in your report to whoever gave you the task. The orchestrator decides if it is worked on, unless it blocks your task.
 - `.agents/work/` is gitignored and short-lived: one handoff file per task, loaded at session start (skill `handoff`). Where `.agents/handoffs` exists (optional, often a link to synced notes), handoffs are there instead.
 
 ## Harness map
