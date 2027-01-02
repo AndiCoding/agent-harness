@@ -42,6 +42,7 @@ no_clock
 check "60 lines start no more programs than 12" "$(started "$(lines 12)")" "$(started "$(lines 60)")"
 check "nor does a text with quotes" "$(started "$(prose 12)")" "$(started "$(prose 60)")"
 git checkout -q .agents/hooks/command-policy.sh # the rest is about the clock again
+hook command-policy.sh "$(bashcall "git status")" >/dev/null # a new file: macOS looks at it first, up to seconds on a busy computer
 
 # A check that is not done in time is a refusal, whatever longCommands says. awk here never answers in time.
 mkdir "$T/slow"; printf '#!/bin/sh\nexec sleep 20\n' > "$T/slow/awk"; chmod +x "$T/slow/awk"
