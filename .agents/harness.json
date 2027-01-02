@@ -156,8 +156,9 @@
     "maxUsdPerCase": 0.5
   },
   "lane": {
-    "_comment": "bin/lane. lock: on = code edits are refused until the task has a lane (fast with a reason, or full with the user's OK on brief, design and plan); off = no lock. fastMaxFiles and fastMaxLines: a fast-lane branch that grows past either is stopped (added lines; Markdown, docs/ and lock files do not count). free: extra path patterns that are never locked, such as \"config/*\".",
+    "_comment": "bin/lane. lock: on = code edits are refused until the task has a lane (fast with a reason, or full with the user's OK on the steps in approvals); off = no lock. approvals: the steps the user types an approval for before code unlocks in the full lane, one or more of brief, design and plan (all three when this key is missing or wrong); [\"plan\"] = one approval. fastMaxFiles and fastMaxLines: a fast-lane branch that grows past either is stopped (added lines; Markdown, docs/ and lock files do not count). free: extra path patterns that are never locked, such as \"config/*\".",
     "lock": "on",
+    "approvals": ["brief", "design", "plan"],
     "fastMaxFiles": 10,
     "fastMaxLines": 400,
     "free": []

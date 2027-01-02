@@ -19,7 +19,7 @@ Run Claude Code in auto mode with it, so its classifier judges the commands the 
 | Gates 4 and 5 (build, verify) | wait for your OK | pass on `gate-check`, the reviews the risk takes and green checks; evidence goes in the PR |
 | Stop hook | `stopCheck` as set | commit-stage checks too |
 
-Brief, option pick, design shape, plan and the merge still wait for you in both modes. `policy.unattendedAsk` lists the scripts that keep asking. Hooks only run where the repo's `.claude/settings.json` is loaded; a cloud thread that does not load it is held by CI and branch rules alone, so protect `main` and require the `commit` job before you leave projects alone. `.agents/bin/repair --remote --dry-run` asks GitHub and lists what is missing.
+The option pick, the approvals in `lane.approvals` (brief, design and plan by default) and the merge still wait for you in both modes. `policy.unattendedAsk` lists the scripts that keep asking. Hooks only run where the repo's `.claude/settings.json` is loaded; a cloud thread that does not load it is held by CI and branch rules alone, so protect `main` and require the `commit` job before you leave projects alone. `.agents/bin/repair --remote --dry-run` asks GitHub and lists what is missing.
 
 ### Once per machine: tell auto mode what you trust
 

@@ -87,7 +87,7 @@ forged=$(printf '%s\n' "$segments" | awk '
     if (t ~ /harness-lane/ && (!reads || t ~ />/)) print "y" }' | head -n 1)
 if [ -n "$forged" ]; then
   harness_event command-policy deny-approval Bash - -
-  pre_decide deny "[harness] Only the user approves a brief, design, plan or review. Show it, and ask them to type: approve brief (or design, plan, all, fast lane, review)." "[harness] Blocked the agent from recording your approval."
+  pre_decide deny "[harness] Only the user approves a brief, design, plan or review. Show it, and ask them to type: approve brief (or design, plan, all, fast lane, review). .agents/bin/lane lists the steps this task needs." "[harness] Blocked the agent from recording your approval."
   exit 0
 fi
 

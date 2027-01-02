@@ -31,8 +31,10 @@ id=$(issue_id)
 echo "[harness] branch: ${branch:-none} · worktree: $ROOT · dirty files: ${dirty:-0} · issue: ${id:-none}"
 echo "[harness] Commands: .agents/bin/help. New task = /handoff, then /clear. Rules: AGENTS.md."
 bp=$(board_provider); bw="board writes"; [ "$bp" = obsidian ] && bw="board writes beyond your own task's status, assigned and subtasks"
-[ "$(harness_mode)" = unattended ] && echo "[harness] Unattended mode: nobody is watching this session. Stop only for a decision that depends on what the user wants (brief, option pick, design shape, plan, merge, $bw, release, anything live). Gates 4 and 5 pass on gate-check, grader and green checks, with the evidence in the PR. A command the hook denies stays denied: take another route or report it at the end."
-ln=$(HARNESS_ROOT="$ROOT" "$ROOT/.agents/bin/lane" 2>/dev/null </dev/null | tail -n 1); ln=${ln#STATUS: }
+[ "$(harness_mode)" = unattended ] && echo "[harness] Unattended mode: nobody is watching this session. Stop only for a decision that depends on what the user wants (option pick, an approval that .agents/bin/lane lists, merge, $bw, release, anything live). Gates 4 and 5 pass on gate-check, grader and green checks, with the evidence in the PR. A command the hook denies stays denied: take another route or report it at the end."
+ln=$(HARNESS_ROOT="$ROOT" "$ROOT/.agents/bin/lane" 2>/dev/null </dev/null)
+bad=$(printf '%s\n' "$ln" | grep '^lane\.approvals ') && echo "[harness] $bad Tell the user in one line."
+ln=$(printf '%s\n' "$ln" | tail -n 1); ln=${ln#STATUS: }
 case "$ln" in OK*) echo "[harness] Lane: ${ln#OK }." ;; NEEDS_OK*) echo "[harness] Lane: full; code is locked until the user approves: ${ln#NEEDS_OK }." ;; NO_LANE*) echo "[harness] Lane: none yet; code is locked until .agents/bin/lane fast \"<why>\" or .agents/bin/lane full <task>." ;; esac
 broken=$(handoffs_broken) && echo "[harness] $broken Tell the user in one line."
 if [ -n "$id" ] && [ -f "$HANDOFFS/$id.md" ]; then

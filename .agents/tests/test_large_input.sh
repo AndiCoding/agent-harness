@@ -17,7 +17,7 @@ ok() { # name wanted output
   case "$3" in *"Argument list too long"*) contains "$1: an argument over the cap" "no such error" "$short" ;; esac
   case "$3" in *"$2"*) ;; *) contains "$1" "$2" "$short" ;; esac
 }
-ok "prompt"         "it names ABC-7"    "$(hook new-task-check.sh "$(json '{prompt:("<task-notification>" + . + "</task-notification> now do ABC-7")}')")"
+ok "prompt"         "starts new work"   "$(hook new-task-check.sh "$(json '{prompt:("<task-notification>" + . + "</task-notification> now do ABC-7")}')")"
 ok "tool result"    "KB of tool output" "$(hook delegation-nudge.sh "$(json '{session_id:"s",tool_name:"Bash",tool_response:.}')")"
 ok "asking command" '"ask"'             "$(hook command-policy.sh "$(json '{tool_name:"Bash",tool_input:{description:"Reset the working tree",command:("git reset --hard " + .)}}')")"
 ok "denied command" '"deny"'            "$(HARNESS_MODE=unattended hook command-policy.sh "$(json '{tool_name:"Bash",tool_input:{description:"Reset the working tree",command:("git reset --hard " + .)}}')")"
