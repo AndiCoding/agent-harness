@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# session-context.sh: prints location + handoff (capped at 30 lines).
+# session-context.sh: prints location + handoff (at most 4000 bytes, status and plan first).
 . "$(dirname "$0")/lib.sh"; mkrepo
 sed 's/^provider: *[a-z]*/provider: none/' .agents/board.md > x && mv x .agents/board.md # the project may have a board; start without one
 git commit -q --allow-empty -m "chore: init"
@@ -11,14 +11,44 @@ check "hooksPath healed" ".agents/githooks" "$(git config core.hooksPath)"
 out=$(hook session-context.sh '{"source":"startup"}')
 contains "branch"  "branch: feat/ABC-12-thing" "$out"
 contains "issue"   "issue: ABC-12" "$out"
-contains "handoff" "line 30" "$out"
-case "$out" in *"line 31"*) echo "  handoff not capped"; FAILS=$((FAILS + 1)) ;; esac
-check "line count" "33" "$(printf '%s\n' "$out" | wc -l | tr -d ' ')"
+contains "a small handoff is whole, whatever its lines" "line 50" "$out"
+case "$out" in *"not all of it"*) echo "  a whole handoff called cut"; FAILS=$((FAILS + 1)) ;; esac
+check "line count" "53" "$(printf '%s\n' "$out" | wc -l | tr -d ' ')"
+# A handoff over 4000 bytes: title, status and plan first, cut at a line or word end, and where the rest is.
+H=.agents/work/ABC-12.md; cp $H ../h.ok
+words() { awk -v n="$1" -v w="$2" 'BEGIN { for (i = 1; i <= n; i++) printf "%s%d ", w, i; print "" }'; }
+shown() { hook session-context.sh '{"source":"startup"}' | sed -n '/^\[harness\] Handoff (/,$p' | sed 1d; } # the handoff and the line on what is missing
+part() { printf '%s\n' "$1" | grep -v '^\[harness\]'; }
+bytes() { printf '%s' "$1" | wc -c | tr -d ' '; }
+utf8() { printf '%s' "$1" | iconv -f UTF-8 -t UTF-8 >/dev/null 2>&1 && echo valid || echo broken; }
+{ echo "# ABC-12 title"; echo "branch: feat/ABC-12-thing"; echo "## Memories"; words 700 memory; echo "## Status"; echo "done: the STATUS"; echo "## Plan"; echo "1. the PLAN"; } > $H
+out=$(shown); p=$(part "$out")
+check "title, status, plan, then the rest" "# ABC-12 title|branch: feat/ABC-12-thing|## Status|done: the STATUS|## Plan|1. the PLAN|## Memories" "$(printf '%s\n' "$p" | sed -n 1,7p | tr '\n' '|' | sed 's/|$//')"
+check "within the cap" "yes" "$([ "$(bytes "$p")" -le 4000 ] && [ "$(bytes "$p")" -gt 3500 ] && echo yes || bytes "$p")"
+check "cut at a word end" "yes" "$(printf '%s\n' "$p" | tail -n 1 | grep -Eq ' memory[0-9]+ \[cut\]$' && grep -q "$(printf '%s\n' "$p" | tail -n 1 | sed 's/ \[cut\]$//; s/.* //') " $H && echo yes)"
+contains "where the rest is" "$T/repo/$H" "$(printf '%s\n' "$out" | tail -n 1)"
+contains "what is missing" "cut or left out: Memories)" "$(printf '%s\n' "$out" | tail -n 1)"
+# one line of 5 KB in the status does not push out the plan
+{ echo "# ABC-12 title"; echo "## Status"; words 600 status; echo "## Plan"; echo "1. the PLAN"; echo "## Memories"; echo "- a memory"; } > $H
+out=$(shown); p=$(part "$out"); contains "one 5 KB line: the plan is there" "1. the PLAN" "$p"; contains "and the title" "# ABC-12 title" "$p"
+check "one 5 KB line: within the cap" "yes" "$([ "$(bytes "$p")" -le 4000 ] && [ "$(bytes "$p")" -gt 3500 ] && echo yes || bytes "$p")"
+{ echo "## Status"; words 600 status; echo "## Plan"; words 600 plan; echo "## Memories"; echo "- a memory"; } > $H
+out=$(shown); p=$(part "$out"); contains "both long: status" "status100 " "$p"; contains "both long: plan" "plan100 " "$p"; contains "both long: what is missing" "left out: Status, Plan, Memories)" "$out"
+# no character is cut in half, with and without spaces, in the C locale too; free text without headings is cut as well
+for loc in C en_US.UTF-8; do for pad in "" a aa aaa; do
+  { printf '## Status\n%s' "$pad"; awk 'BEGIN { for (i = 0; i < 1700; i++) printf "\346\227\245"; print "" }'; } > $H
+  p=$(part "$(LC_ALL=$loc shown 2>/dev/null)"); check "3-byte characters, $loc, $pad" "valid yes" "$(utf8 "$p") $([ "$(bytes "$p")" -le 4000 ] && [ "$(bytes "$p")" -gt 3900 ] && echo yes || bytes "$p")"
+  { printf '%s' "$pad"; awk 'BEGIN { for (i = 0; i < 900; i++) printf "\360\237\230\200\303\251 "; print "" }'; } > $H
+  p=$(part "$(LC_ALL=$loc shown 2>/dev/null)"); check "emoji, $loc, $pad" "valid yes" "$(utf8 "$p") $([ "$(bytes "$p")" -le 4000 ] && [ "$(bytes "$p")" -gt 3900 ] && echo yes || bytes "$p")"
+done; done
+head -c 3999 /dev/zero | tr '\0' x > $H; echo >> $H; case "$(shown)" in *"not all of it"*) echo "  4000 bytes called cut"; FAILS=$((FAILS + 1)) ;; esac
+head -c 4001 /dev/zero | tr '\0' x > $H; contains "4001 bytes are cut" "not all of it" "$(shown)"
+mv ../h.ok $H
 # The board line shows only when .agents/board.md names a board.
 case "$out" in *"from the board"*) echo "  board check without a board"; FAILS=$((FAILS + 1)) ;; esac
 sed -e 's/^provider: none/provider: linear/' -e 's/^project:.*/project: Demo/' .agents/board.md > x && mv x .agents/board.md
 out=$(hook session-context.sh '{"source":"startup"}')
-check "line count with a board" "34" "$(printf '%s\n' "$out" | wc -l | tr -d ' ')"
+check "line count with a board" "54" "$(printf '%s\n' "$out" | wc -l | tr -d ' ')"
 contains "board check on start" "get ABC-12 from the board" "$out"
 contains "board check on clear" "get ABC-12 from the board" "$(hook session-context.sh '{"source":"clear"}')"
 case "$(hook session-context.sh '{"source":"compact"}')" in *"from the board"*) echo "  board check after compact"; FAILS=$((FAILS + 1)) ;; esac
@@ -49,7 +79,7 @@ check "session stamp saved" "yes" "$([ -s .agents/work/.sessions/s1 ] && echo ye
 mkdir "$T/vault"; echo "from the vault" > "$T/vault/ABC-12.md"; ln -s "$T/vault" .agents/handoffs
 out=$(hook session-context.sh '{"source":"startup"}')
 contains "handoff from the handoffs folder" "from the vault" "$out"
-contains "nothing left behind: no note" "ok" "$(case "$out" in *"still in .agents/work"*) echo note ;; *) echo ok ;; esac)"
+contains "nothing left behind: no note" "ok" "$(case "$out" in (*"still in .agents/work"*) echo note ;; (*) echo ok ;; esac)"
 rm "$T/vault/ABC-12.md"; contains "handoff left in work is said" "still in .agents/work/ABC-12.md" "$(hook session-context.sh '{"source":"startup"}')"
 case "$out" in *"line 30"*) echo "  handoff also read from work"; FAILS=$((FAILS + 1)) ;; esac
 rm .agents/handoffs; ln -s "$T/gone" .agents/handoffs; out=$(hook session-context.sh '{"source":"startup"}')

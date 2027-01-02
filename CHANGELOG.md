@@ -11,6 +11,7 @@
 - **A long command warns instead of being refused.** A Bash command over 10 lines or 600 characters is now judged by the same rules as any other, and you and the agent get one line on how to split it. One that cannot be checked in 3 seconds is refused. To refuse them as before, set `"longCommands": "deny"` in `harness.json`.
 - **A session is no longer stopped at 80 KB of tool output.** It gets one line that the context is filling, and may finish its task itself. To get the stop back, set `"delegationLimit": "deny"` in `harness.json`. `AGENTS.md` is yours, so copy the line under "Delegation" from `AGENTS.md.new`.
 - **A mockup is part of `approve design`.** The approval ends when a file in the issue's mockup folder changes. Notes, backups, and a PNG beside the HTML file it shows do not count. A design with a mockup that you approved before the upgrade needs `approve design` once more.
+- **Session start loads at most 4000 bytes of the handoff.** It was the first 30 lines, and one line can be very long. When the handoff does not fit, its title, status and plan come first, and one line says what is missing and where to read it. One that fits is shown whole.
 
 ### New
 - **Session start says what must run outside the sandbox.** While Claude Code's Bash sandbox is on, one line names `gh`, `git fetch`, `pull`, `push` and `worktree`, `git-task`, and the commands you list in `outsideSandbox`, so they no longer fail once first. Nothing else may leave the sandbox because of it.

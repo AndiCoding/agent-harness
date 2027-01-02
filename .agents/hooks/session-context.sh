@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # usage: SessionStart hook (startup|resume|clear|compact). Reads session JSON on stdin.
-# output: at most ~40 lines: where you are (branch, worktree, dirty files, issue); while Claude Code's Bash sandbox is on, one line with the commands that must run outside it (harness.json outsideSandbox) + the task handoff (capped at 30 lines); a nudge to check the board for the issue (obsidian: the task's state from bin/board; not after compact) and the vault's rules for agents (up to 100 lines) with the paths of the project's notes; a reminder while upgrade .new files wait to be merged; records what this session loaded (.agents/work/.sessions/).
+# output: where you are (branch, worktree, dirty files, issue); while Claude Code's Bash sandbox is on, one line with the commands that must run outside it (harness.json outsideSandbox) + the task handoff (at most 4000 bytes, title, status and plan first when it is longer); a nudge to check the board for the issue (obsidian: the task's state from bin/board; not after compact) and the vault's rules for agents (up to 100 lines) with the paths of the project's notes; a reminder while upgrade .new files wait to be merged; records what this session loaded (.agents/work/.sessions/).
 # verify: .agents/tests/test_session_context.sh
 . "$(dirname "$0")/lib.sh"
 # The commands that fail in Claude Code's Bash sandbox, as `a`, `b`: git and gh, and what harness.json outsideSandbox names.
@@ -14,6 +14,27 @@ outside_sandbox() {
         elif endswith("*") then .[:-1] as $b | $c | startswith($b) else . == $c end);
     ([("gh", "git fetch", "git pull", "git push", "git worktree", ".agents/bin/git-task") | select(. + " x" | excluded | not)]
       + [$own[] | select(excluded | not)]) | map("`" + . + "`") | join(", ")' 2>/dev/null
+}
+# Prints a handoff of at most 4000 bytes (about 1,000 tokens) whole. That holds the 30 lines the handoff skill asks for, at a good line
+# length, and every session pays for it. A longer one starts with its title, status and plan, and a last line says where the rest is.
+# jq does it all: it counts bytes and cuts between characters in every locale, which awk, cut and head do not do on every system.
+handoff_text() { # file
+  jq -Rrs --argjson cap 4000 --arg file "$1" '
+    def fit($n): # at most $n bytes, cut at a line or word end; inside a word only when it fills half of the room
+      if utf8bytelength <= $n then . elif $n < 40 then "" else . as $all
+        | (.[0:$n] | until(utf8bytelength <= $n - 6; .[0:length - ((utf8bytelength - $n + 6) / 4 | floor) - 1])) as $p | ($p | length) as $l
+        | ($p + ($all[$l:$l + 1]) | explode) as $c | ([range($c | length) | select($c[.] == 32 or $c[.] == 10 or $c[.] == 9)] | last // 0) as $w
+        | $p[0:(if $w > $l / 2 then $w else $l end)] + " [cut]" end;
+    sub("\n+$"; "") | if utf8bytelength < $cap then . else utf8bytelength as $size
+      | reduce split("\n")[] as $line ([{name: "the top", text: []}]; if $line | startswith("## ") then . + [{name: $line[3:43], text: [$line]}] else .[-1].text += [$line] end)
+      | map({name, text: (.text | join("\n")), kind: (if .name == "the top" then "top" else .name | ascii_downcase | if test("^ *status\\b") then "status" elif test("^ *plan\\b") then "plan" else "rest" end end)} | select(.text != ""))
+      | (map(select(.kind == "plan") | .text | utf8bytelength + 1) | add // 0) as $plan | any(.[]; .kind == "status" or .kind == "plan") as $known
+      | reduce (map(select(.kind == "top")) + map(select(.kind == "status")) + map(select(.kind == "plan")) + map(select(.kind == "rest")))[] as $s ({room: $cap, out: [], cut: []};
+          .room as $r | ($s.text | fit((if $known and $s.kind == "top" then 500 elif $s.kind == "status" then ([$r / 2, $r - $plan] | max | floor) else $r end) - 1)) as $t
+          | if $t != "" then .out += [$t] | .room -= ($t | utf8bytelength) + 1 else . end
+          | if $t != $s.text then .cut += [$s.name] | if $s.kind == "plan" or $s.kind == "rest" then .room = 0 else . end else . end)
+      | .out + ["[harness] The handoff is \($size) bytes, so this is not all of it (cut or left out: \(.cut[0:10] | join(", "))). Read \($file) for the rest."] | .[] end' "$1" 2>/dev/null ||
+    echo "[harness] The handoff could not be shown. Read $1."
 }
 body() {
 # Fresh clone or worktree without setup: run it (idempotent, local only) and say so.
@@ -52,8 +73,8 @@ ln=$(printf '%s\n' "$ln" | tail -n 1); ln=${ln#STATUS: }
 case "$ln" in OK*) echo "[harness] Lane: ${ln#OK }." ;; NEEDS_OK*) echo "[harness] Lane: full; code is locked until the user approves: ${ln#NEEDS_OK }." ;; NO_LANE*) echo "[harness] Lane: none yet; code is locked until .agents/bin/lane fast \"<why>\" or .agents/bin/lane full <task>." ;; esac
 broken=$(handoffs_broken) && echo "[harness] $broken Tell the user in one line."
 if [ -n "$id" ] && [ -f "$HANDOFFS/$id.md" ]; then
-  echo "[harness] Handoff ($HANDOFFS/$id.md, first 30 lines):"
-  head -n 30 "$HANDOFFS/$id.md"
+  echo "[harness] Handoff ($HANDOFFS/$id.md):"
+  handoff_text "$HANDOFFS/$id.md"
 elif [ -n "$id" ] && [ -z "$broken" ] && [ -f "$WORK/$id.md" ]; then # .agents/handoffs came later
   echo "[harness] The handoff for this task is still in .agents/work/$id.md, but this project keeps handoffs in .agents/handoffs. Read it there, tell the user, and offer to move it."
 fi
