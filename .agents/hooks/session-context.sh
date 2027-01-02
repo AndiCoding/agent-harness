@@ -30,7 +30,7 @@ dirty=$(git -C "$ROOT" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
 id=$(issue_id)
 echo "[harness] branch: ${branch:-none} · worktree: $ROOT · dirty files: ${dirty:-0} · issue: ${id:-none}"
 echo "[harness] Commands: .agents/bin/help. New task = /handoff, then /clear. Rules: AGENTS.md."
-bp=$(board_provider); bw="board writes"; [ "$bp" = obsidian ] && bw="board writes beyond your own task's status and assigned"
+bp=$(board_provider); bw="board writes"; [ "$bp" = obsidian ] && bw="board writes beyond your own task's status, assigned and subtasks"
 [ "$(harness_mode)" = unattended ] && echo "[harness] Unattended mode: nobody is watching this session. Stop only for a decision that depends on what the user wants (option pick, an approval that .agents/bin/lane lists, merge, $bw, release, anything live). Gates 4 and 5 pass on gate-check, grader and green checks, with the evidence in the PR. A command the hook denies stays denied: take another route or report it at the end."
 ln=$(HARNESS_ROOT="$ROOT" "$ROOT/.agents/bin/lane" 2>/dev/null </dev/null)
 bad=$(printf '%s\n' "$ln" | grep '^lane\.approvals ') && echo "[harness] $bad Tell the user in one line."

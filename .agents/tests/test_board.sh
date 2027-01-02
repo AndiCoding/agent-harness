@@ -145,6 +145,106 @@ if [ "$(id -u)" != 0 ]; then
 fi
 check "no temp files left" "0" "$(find "$D" -name '.*' -type f | wc -l | tr -d ' ')"
 
+# sub: a subtask under the current task, and nothing else
+subn() { find "$D" -name '*.md' | wc -l | tr -d ' '; }
+note "AND-50 Parent task" doing agent
+rm -f .agents/work/current; n=$(subn)
+check "sub: no current task" "STATUS: NO_TASK" "$(st sub 'Fix it')"
+echo AND-99 > .agents/work/current; check "sub: current task has no note" "STATUS: NOT_FOUND" "$(st sub 'Fix it' | cut -c1-17)"
+echo AND-50 > .agents/work/current
+check "sub: not your task" "STATUS: NOT_YOURS agent" "$(st sub 'Fix it' --as bob)"
+note "AND-51 Nobody's" todo ""; echo AND-51 > .agents/work/current; n=$((n + 1))
+check "sub: nobody's task" "STATUS: NOT_YOURS nobody" "$(st sub 'Fix it')"
+note "AND-52 Closed one" done agent; echo AND-52 > .agents/work/current; n=$((n + 1))
+check "sub: closed parent" "STATUS: CLOSED" "$(st sub 'Fix it')"
+echo AND-50 > .agents/work/current
+for t in '' '   ' '../../evil' 'a/b' 'a\b' '.hidden' 'x [[y]]' 'a: b' 'AND-7 taken id' "$(printf 'two\nlines')" "$(printf '%0201d' 0)" '日本/'; do
+  check "sub: bad title [$t]" "STATUS: BAD_TITLE" "$(st sub "$t" | cut -c1-17)"
+done
+check "sub: usage" "STATUS: USAGE STATUS: USAGE" "$(st sub | cut -c1-13) $(st sub a b | cut -c1-13)"
+check "sub: nothing written" "$n $n no" "$n $(subn) $([ -e "$T/evil.md" ] || [ -e "$P/../evil.md" ] && echo yes || echo no)"
+note "Already here" todo ""; cp "$D/Already here.md" "$T/before"
+check "sub: note exists" "STATUS: EXISTS" "$(st sub 'Already here' | cut -c1-14)"
+check "sub: same id" "STATUS: EXISTS" "$(st sub 'already  HERE!' | cut -c1-14)"
+check "sub: existing untouched" "$(cksum < "$T/before")" "$(cksum < "$D/Already here.md")"
+ln -s "$T/dangling.md" "$D/Linked.md"; check "sub: symlink" "STATUS: EXISTS" "$(st sub Linked | cut -c1-14)"
+check "sub: nothing through the link" "no" "$([ -e "$T/dangling.md" ] && echo yes || echo no)"; rm "$D/Linked.md" "$D/Already here.md"
+cp "$D/AND-50 Parent task.md" "$T/parent"
+out=$(.agents/bin/board sub "Fix Åse's flaky test, then (maybe) more")
+check "sub" "STATUS: OK" "$(last "$out")"
+contains "sub: says the id" "fix-ase-s-flaky-test-then-maybe-more" "$out"
+contains "sub: says not to start it" "Do not start it" "$out"
+S="$D/Fix Åse's flaky test, then (maybe) more.md"
+check "sub: note" "$(printf -- '---\nstatus: backlog\nproject: demo\nmilestone: "1. First"\npriority: none\nassigned:\nlinear:\nparent: "[[AND-50 Parent task]]"\n---\n\n## Done when\n' | cksum)" "$(cksum < "$S")"
+check "sub: parent untouched" "$(cksum < "$T/parent")" "$(cksum < "$D/AND-50 Parent task.md")"
+check "sub: current kept" "AND-50" "$(cat .agents/work/current)"
+contains "show parent" "parent: AND-50 · AND-50 Parent task" "$(.agents/bin/board show fix-ase-s-flaky-test-then-maybe-more)"
+contains "list parent" "fix-ase-s-flaky-test-then-maybe-more · backlog · sub of AND-50 · 1. First" "$(.agents/bin/board list)"
+case "$(.agents/bin/board show AND-50)" in *"parent:"*) echo "  parent line on a top-level task"; FAILS=$((FAILS + 1)) ;; esac
+check "sub: twice" "STATUS: EXISTS" "$(st sub "Fix Åse's flaky test, then (maybe) more" | cut -c1-14)"
+# the parent's milestone is copied only when it is a whole value on its own line, else the new note's YAML breaks
+ms() { # the parent's milestone line(s) as a printf format -> the milestone line of its new subtask
+  printf -- "---\nstatus: doing\nassigned: agent\n$1\n---\n" > "$D/AND-53 Ms.md"; echo AND-53 > .agents/work/current
+  rm -f "$D/Ms child.md"; .agents/bin/board sub 'Ms child' >/dev/null; grep '^milestone:' "$D/Ms child.md"
+}
+for v in '"1. First"' "'It''s done'" '"Say \\"x\\""' 'v1.2 beta'; do
+  check "sub: milestone copied [$v]" "$(printf 'milestone: %b' "$v")" "$(ms "milestone: $v")"
+done
+for v in 'milestone: "First\n  release"' 'milestone: [one,\n  two]' 'milestone: *m' 'milestone: &m one' 'milestone: First\n  release' \
+  'milestone: First\n\n  release' 'milestone: |\n  text' 'milestone:\n- one' 'milestone: a: b' 'milestone: "open' 'x: 1'; do
+  check "sub: milestone left empty [$v]" "milestone:" "$(ms "$v")"
+done
+rm "$D/AND-53 Ms.md" "$D/Ms child.md"; echo AND-50 > .agents/work/current
+
+# a parent whose name needs quoting and has no letters for a slug; .md in the title is not doubled
+note 'Say "hi"' doing agent; echo say-hi > .agents/work/current
+check "sub: quoted parent" "STATUS: OK" "$(st sub 'Under quotes.md')"
+contains "sub: quoted parent shown" 'parent: say-hi · Say "hi"' "$(.agents/bin/board show under-quotes)"
+printf -- '---\nstatus: doing\nassigned: Kari\n---\n' > "$D/日本.md"; .agents/bin/board list | grep -o '^task-[0-9]*' | head -n 1 >/dev/null
+jp="task-$(printf '%s' '日本' | cksum | cut -d' ' -f1)"; echo "$jp" > .agents/work/current
+check "sub: under a name without a slug" "STATUS: OK" "$(HARNESS_AGENT=Kari st sub 'Under kanji')"
+contains "fallback parent id" "sub of $jp" "$(.agents/bin/board list)"
+if [ "$(id -u)" != 0 ]; then
+  echo AND-50 > .agents/work/current; chmod 500 "$D"; out=$(.agents/bin/board sub 'No room'); chmod 700 "$D"
+  check "sub: read only" "STATUS: READ_ONLY" "$(last "$out")"
+fi
+# a note that appears during the run is EXISTS, and a write that fails leaves no part of a note
+echo AND-50 > .agents/work/current; mkdir -p "$T/race"
+printf '#!/bin/sh\ncase "$*" in *\047s/"/\047*) echo theirs > "$RACE" ;; esac\nexec %s "$@"\n' "$(command -v sed)" > "$T/race/sed"; chmod +x "$T/race/sed"
+check "sub: appeared meanwhile" "STATUS: EXISTS" "$(RACE="$D/Raced.md" PATH="$T/race:$PATH" st sub Raced | cut -c1-14)"
+check "sub: theirs kept" "theirs" "$(cat "$D/Raced.md")"
+out=$( printf() { case "${2:-}" in (---*) builtin printf part; return 1 ;; esac; builtin printf "$@"; }; export -f printf; .agents/bin/board sub 'Half written' 2>&1 )
+check "sub: failed write" "STATUS: READ_ONLY" "$(last "$out")"
+check "sub: no part of a note" "no" "$([ -e "$D/Half written.md" ] && echo yes || echo no)"
+rm -f "$D/Raced.md" "$D/Half written.md"
+rm -f "$D"/AND-5* "$D"/Fix\ Å* "$D"/Say* "$D"/Under* "$D/日本.md" .agents/work/current
+
+# sub with one work folder shared by several checkouts: `current` may name another session's task
+git commit -q --allow-empty -m "chore: worktree base"
+W="$T/wt"; git worktree add -q -b feat/AND-60-mine "$W"; cp -R .agents "$W/"
+rm -rf "$W/.agents/work"; mv .agents/work "$T/shared"; ln -s "$T/shared" .agents/work; ln -s "$T/shared" "$W/.agents/work"
+note "AND-60 Mine" doing agent; note "AND-61 Theirs" doing agent; echo AND-61 > .agents/work/current
+wsub() { HARNESS_ROOT="$W" "$W/.agents/bin/board" sub "$@" 2>&1; }
+parent_of() { sed -n 's/^parent: //p' "$D/$1.md" 2>/dev/null; }
+out=$(wsub 'From the worktree')
+check "shared: the branch names the parent" '"[[AND-60 Mine]]"' "$(parent_of 'From the worktree')"
+contains "shared: answer names the parent" "under AND-60 (AND-60 Mine)" "$out"
+git -C "$W" switch -q -c feat/no-id; n=$(subn)
+out=$(wsub 'No branch id'); check "shared, no branch id" "STATUS: NO_TASK" "$(last "$out")"
+contains "says to use --under" "--under" "$out"
+check "main checkout of a shared folder too" "STATUS: NO_TASK" "$(st sub 'From main')"
+check "under: not yours" "STATUS: NOT_YOURS agent" "$(last "$(wsub 'Under theirs' --under AND-60 --as bob)")"
+check "under: unknown" "STATUS: NOT_FOUND" "$(last "$(wsub 'Under none' --under AND-99)" | cut -c1-17)"
+check "under: usage" "STATUS: USAGE" "$(last "$(wsub 'x' --under)" | cut -c1-13)"
+check "under: nothing written so far" "$n" "$(subn)"
+check "under: named" "STATUS: OK" "$(last "$(wsub 'Named parent' --under AND-60)")"
+check "under: parent" '"[[AND-60 Mine]]"' "$(parent_of 'Named parent')"
+git worktree remove --force "$W"
+check "a linked folder with one checkout: current is its own" "STATUS: OK" "$(st sub 'Only checkout')"
+check "its parent" '"[[AND-61 Theirs]]"' "$(parent_of 'Only checkout')"
+rm .agents/work; mv "$T/shared" .agents/work; rm -f .agents/work/current
+rm -f "$D"/AND-6* "$D/From the worktree.md" "$D/Named parent.md" "$D/Only checkout.md" "$D/No branch id.md" "$D/From main.md" "$D/Under theirs.md"
+
 # session-context: the task's state, the old id without a note, no vault, other providers untouched
 git commit -q --allow-empty -m "chore: init"
 ctx() { hook session-context.sh "{\"source\":\"${1:-startup}\"}"; }

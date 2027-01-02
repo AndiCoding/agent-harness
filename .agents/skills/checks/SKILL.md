@@ -16,7 +16,7 @@ Every `.agents/bin` script ends with `STATUS: <CODE> [detail]`. Act on the code;
 | `triage <name> [--rerun]` | BUILD | fix the compile error in the lines shown |
 | | REAL_FAIL | a test caught a bug: fix the code, not the test (unless the test is wrong: say why) |
 | | ENV | missing tool/SDK/network: tell the user what is missing; do not work around |
-| | FLAKY | passed on rerun: propose a board issue (after a yes); never count it as green |
+| | FLAKY | passed on rerun: record a subtask (`board sub`, obsidian), else propose a board issue (after a yes); never count it as green |
 | | UNKNOWN | read the last 40 lines of the log, then decide |
 | | OK_PASSING | the log shows no error: nothing to fix, rerun `check <name>` |
 | `lint` | OK / PROBLEMS `<n>` | fix each listed line |
