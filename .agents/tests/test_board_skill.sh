@@ -18,4 +18,9 @@ contains "cancel waits" "Only then mark the old issue as cancelled" "$step"
 check "cancel is said once" "1" "$(printf '%s\n' "$move" | grep -c 'mark the old issue')"
 
 contains "board-scout sends obsidian to the script" "NO_BOARD" "$(grep 'obsidian' "$SRC/.agents/agents/board-scout.md")"
+# The subtask rule: said in AGENTS.md and the skill; the footer and report template say where extra work goes.
+contains "skill: a subtask needs no yes" "a subtask of it" "$(printf '%s\n' "$table" | grep '^\*\*Writes')"
+contains "AGENTS.md: stay inside the task" "Stay inside the task you were given" "$(cat "$SRC/AGENTS.md")"
+contains "footer: extra work is a subtask" "board sub" "$(grep '^footer=' "$SRC/.agents/hooks/agent-guard.sh")"
+contains "report template" "subtask" "$(grep '^OPEN:' "$SRC/.agents/templates/report.md")"
 done_

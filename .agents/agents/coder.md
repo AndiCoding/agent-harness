@@ -21,6 +21,7 @@ Never cut validation, error handling, security or accessibility to save lines. A
 Interfaces only at real boundaries (vendor, platform, I/O) or when a second implementation exists.
 
 - Write the failing test first, then the code, then run the task's verify command via `.agents/bin/check`.
+- A problem or extra work outside your task: do not do it. On an obsidian board record it with `.agents/bin/board sub "<title>"`; name it in your report either way.
 - Bug fix: run the new test before you change the code and keep its failing line; a test that already passes does not show the bug.
 - The same failure twice: try a different approach, not the same fix again. If that fails too, stop and report BLOCKED with the DEAD ENDS.
 - Use `.agents/bin/*` scripts; no ad hoc commands. A broken script is fixed in the script, then `.agents/bin/selftest`.

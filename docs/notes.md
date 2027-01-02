@@ -13,7 +13,7 @@ provider: obsidian
 project: <folder name in AI/Projects>
 ```
 
-Each computer sets its own vault path, which is never committed: `git config --global harness.vault ~/path/to/vault` (or `HARNESS_VAULT`). Agents then use `.agents/bin/board` instead of the board-scout. They may change `status` and `assigned` on the task they work on without asking; creating, deleting or changing other tasks needs your yes. Moving over from Linear? Ask the agent to move the board: only issues in progress or in review are migrated, after one yes. See the [guide](guide.md#obsidian-board).
+Each computer sets its own vault path, which is never committed: `git config --global harness.vault ~/path/to/vault` (or `HARNESS_VAULT`). Agents then use `.agents/bin/board` instead of the board-scout. They may change `status` and `assigned` on the task they work on, and add a subtask under it (`board sub`), without asking; a new top-level task, and changing or deleting anyone else's task, needs your yes. Moving over from Linear? Ask the agent to move the board: only issues in progress or in review are migrated, after one yes. See the [guide](guide.md#obsidian-board).
 
 Decisions, designs, plans, specs and handoffs live in the same project folder, not in git. `.agents/bin/board link` links the usual paths to it:
 
