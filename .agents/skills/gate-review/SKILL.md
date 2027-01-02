@@ -6,9 +6,9 @@ description: Close a workflow gate. Checks the gate's output file and exit crite
 
 The full gates are for a new screen or flow, a new interface, or work that spans sessions. Everything else takes the fast lane in AGENTS.md (`.agents/bin/lane fast "<why>"`, build, `check` and `lint`, PR, one handoff) and does not come here.
 
-The lock: in the full lane a hook refuses code edits until the user has approved the brief, the design and the plan, in that order, by typing `approve brief`, `approve design` or `approve plan` on a line of its own at the end of their message (`approve brief and design` and `approve all` work too). Each is recorded only when its `gate-check` passes, and ends when what was approved changes (ticks, links and task details may). `.agents/bin/lane` shows what is missing.
+The lock: in the full lane a hook refuses code edits until the user has approved each step in `lane.approvals` (`.agents/harness.json`; by default the brief, the design and the plan), in that order, by typing `approve brief`, `approve design` or `approve plan` on a line of its own at the end of their message (`approve brief and design` and `approve all` work too). Each is recorded only when its `gate-check` passes, and ends when what was approved changes (ticks, links and task details may). `.agents/bin/lane` lists what is missing: ask only for those. A step that is not in the setting is still done and passes on its `gate-check`, without a stop; list its file under `REVIEW:` at the next approval.
 
-| Gate | Output | Exit criterion |
+| Gate | Output | Exit criterion (an approval only when `lane` lists it) |
 |---|---|---|
 | 0 Intake | `docs/design/<ISSUE>/brief.md` (`intake-qa` skill) | `gate-check 0` OK + user types `approve brief` |
 | 1 Options | 2–3 options, trade-offs, pick | user picks or marks "open, explore visually" |
@@ -53,7 +53,7 @@ The names of files decide the risk, so a sensitive change in a plainly named fil
 3. List the files the user should review before the OK, as paths: the gate's output file (brief, plan, handoff, review) and, from gate 4 on, the changed files (`git diff --stat main...`), most important first. Start the message with the layout in `.agents/templates/stop.md` (`NEEDS YOU:` the OK for this gate, `REVIEW:` those paths, `RESULT:` one line), then ask for the OK. Do not start the next gate's expensive work before it.
 4. On OK: /handoff, then suggest /clear. The next gate starts from the file, not the chat. A workstream lead restarts fresh at each gate from its plan file; workers have no Agent tool.
 
-Unattended (the default; `policy.mode` in `.agents/harness.json` or `HARNESS_MODE`; the session start says so when it applies): nobody is there to give the OK, and waiting stalls the work. Gates 0–3 and the merge still wait for the user, because they depend on what the user wants. Gates 4 and 5 pass without asking when `gate-check <gate>` is OK and, at gate 5, the reviews find nothing blocking. Put the evidence and the files to review in the PR body instead of the chat, and carry on. Anything blocking, or a choice that changes scope, stops and asks as usual.
+Unattended (the default; `policy.mode` in `.agents/harness.json` or `HARNESS_MODE`; the session start says so when it applies): nobody is there to give the OK, and waiting stalls the work. The approvals that `lane` lists, the option pick and the merge still wait for the user, because they depend on what the user wants. Gates 4 and 5 pass without asking when `gate-check <gate>` is OK and, at gate 5, the reviews find nothing blocking. Put the evidence and the files to review in the PR body instead of the chat, and carry on. Anything blocking, or a choice that changes scope, stops and asks as usual.
 
 Scan cheap, reason expensive: `scout` (haiku) collects findings with file:line into `.agents/work/scratch/<issue>/`; `architect` or `grader` (opus) judges; the lead gets a summary.
 Superpowers skills fit the gates: brainstorming (0–1), writing-plans (3), subagent-driven-development and TDD (4), verification-before-completion (5), systematic-debugging for bugs.

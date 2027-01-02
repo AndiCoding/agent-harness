@@ -30,7 +30,8 @@ if [ -n "$oks" ] && [ -x "$ROOT/.agents/bin/lane" ]; then
   st=$(printf '%s\n' "$res" | sed -n 's/^STATUS: //p' | tail -n 1)
   case "$st" in
     "OK nothing"*) warn UserPromptSubmit "[harness] Nothing here waits for a review, so there was nothing to approve." ;;
-    OK*) warn UserPromptSubmit "[harness] Recorded: ${st#OK }." ;;
+    OK*) bad=$(printf '%s\n' "$res" | grep '^lane\.approvals ') # a wrong setting: the user should know why more is asked
+      warn UserPromptSubmit "[harness] Recorded: ${st#OK }.${bad:+ $bad}" ;;
     OFF*) ;;
     *) warn UserPromptSubmit "[harness] The approval was not recorded (${st:-lane did not run}). $(printf '%s\n' "$res" | grep -v '^STATUS:') Fix this, tell the user, and ask for the approval again." ;;
   esac

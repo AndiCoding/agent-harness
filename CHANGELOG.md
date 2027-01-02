@@ -9,6 +9,7 @@
 - **A mockup is part of `approve design`.** The approval ends when a file in the issue's mockup folder changes. Notes, backups, and a PNG beside the HTML file it shows do not count. A design with a mockup that you approved before the upgrade needs `approve design` once more.
 
 ### New
+- **Choose which approvals the full lane needs.** `lane.approvals` in `harness.json` lists the steps you approve before code unlocks: `["brief", "design", "plan"]` by default, as before. With `["plan"]` you approve once. That approval is refused while the brief or the design is missing or incomplete; a later change to them no longer locks the code. A wrong value counts as all three, and `lint` reports it. See "Design comes before code" in `docs/workflow.md`.
 - **An optional design canvas.** With `.agents/bin/design on`, mockups open in [Easel](https://github.com/nemodleo/easel), where you and your agents edit the same HTML files instead of passing notes. Off by default, pinned to one version, with its own port for each design folder. See "A design canvas" in `docs/guide.md`.
 
 ### Fixed

@@ -151,6 +151,47 @@ git switch -q -c feat/other; echo c > src/a.kt; git commit -qam "feat: other"
 check "PR without a lane" "STATUS: LANE NO_LANE feat/other" "$(.agents/bin/git-task pr 'feat: other' | tail -n 1)"
 git reset -q --hard HEAD~1; echo n > NOTES.md; git add NOTES.md; git commit -qm "docs: note"
 check "notes need no lane" "STATUS: OK nothing locked changed" "$(lane pr)"
+
+# lane.approvals: the project chooses which steps need the user; the order in the setting does not matter
+git switch -q main; git switch -q -c feat/ABC-9-x; d=docs/design/ABC-9; mkdir -p $d; cp "$T/b" $d/brief.md; cp "$T/pl" $d/plan.md
+printf '# t\n## Plan\n1. list (verify: .agents/bin/check x)\n' > .agents/work/ABC-9.md; rec=.git/harness-lane/task/ABC-9
+need() { jq --argjson a "$1" '.lane.approvals = $a' .agents/harness.json > x && mv x .agents/harness.json; }
+need '["plan"]'
+check "only the plan" "STATUS: OK full ABC-9, needs the user's OK on: plan" "$(lane full)"
+check "locked before it" "deny" "$(edit src/a.kt)"
+contains "one approval" "approved for ABC-9: plan" "$(say 'approve plan')"
+check "opens the code" "" "$(edit src/a.kt)"; check "only that one is recorded" "plan" "$(ls $rec)"
+sed -i.bak -e 's/| search | user/| nothing | user/' -e 's/\[ list \]/[ grid ]/' $d/brief.md; echo '<p>' > $d/mockup.html
+check "the brief and the design may change" "STATUS: OK full ABC-9" "$(lane)"
+contains "approve brief still works" "approved for ABC-9: brief" "$(say 'approve brief')"
+contains "approve design too" "approved for ABC-9: design" "$(say 'approve design')"
+echo '<p>b' > $d/mockup.html; check "and does not lock later" "STATUS: OK full ABC-9" "$(lane)"
+printf '\n## 2. More\n' >> $d/plan.md; check "a changed plan locks" "STATUS: NEEDS_OK plan" "$(lane)"; check "code is locked again" "deny" "$(edit src/a.kt)"
+cp "$T/pl" $d/plan.md; rm -r $rec
+contains "approve all takes the steps in the list" "approved for ABC-9: all" "$(say 'approve all')"; check "all is the plan here" "plan" "$(ls $rec)"
+rm -r $rec; rm $d/mockup.html; need '["plan","brief"]'
+check "two, in the usual order" "STATUS: NEEDS_OK brief plan" "$(lane)"
+contains "the nearest earlier step in the list comes first" "The brief comes first." "$(say 'approve plan')"
+mv $d/plan.md "$T/p9"; check "all stops at the first that is not ready" "STATUS: NOT_READY plan" "$(lane ok all)"; check "and keeps the one before" "brief" "$(ls $rec)"
+mv "$T/p9" $d/plan.md; check "then all" "STATUS: OK approved for ABC-9: all" "$(lane ok all)"; check "two are enough" "STATUS: OK full ABC-9" "$(lane)"
+# a value that is not a list of these names never unlocks more, and says so
+bad="lane.approvals in .agents/harness.json must be"
+for v in '[]' '["plna"]' '["plan","plna"]' '"plan"' '["plan",3]' '{"plan":true}' false; do need "$v"
+  check "not valid: $v" "STATUS: NEEDS_OK design" "$(lane)"; contains "says so: $v" "$bad" "$(.agents/bin/lane)"
+done
+contains "the agent hears it" "$bad" "$(hook guard-write.sh "$(write src/a.kt)")"
+contains "the user sees it" "$bad" "$(say 'approve design' | jq -r .systemMessage)"
+contains "at the session start" "$bad" "$(hook session-context.sh '{"source":"startup"}')"
+contains "lint finds it" "$bad" "$(.agents/bin/lint)"
+for v in null '["brief","design","plan"]'; do rm -rf $rec; need "$v"
+  check "default: $v" "STATUS: NEEDS_OK brief design plan" "$(lane)"
+  case "$(.agents/bin/lane; .agents/bin/lint)" in *lane.approvals*) check "no remark: $v" none one ;; esac
+done
+# without the plan in the list, the brief's OK still lasts as long as the plan has tasks left
+need '["brief"]'; lane ok brief >/dev/null; lane clear feat/ABC-9-x >/dev/null; check "kept for the next milestone" "brief" "$(ls $rec)"
+lane full >/dev/null; lane ok design plan >/dev/null; echo '- status: done' >> $d/plan.md; lane clear feat/ABC-9-x >/dev/null
+check "all three records go when the plan is done" "no" "$([ -e $rec ] && echo yes || echo no)"
+
 jq '.lane.lock = "off"' .agents/harness.json > x && mv x .agents/harness.json
 check "lock off" "" "$(edit src/a.kt)"
 check "lane says off" "STATUS: OFF" "$(lane)"

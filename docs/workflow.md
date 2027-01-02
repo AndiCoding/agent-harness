@@ -24,7 +24,7 @@ Each stage ends with a file and your OK, then a handoff, so the next session sta
 
 ## Where the agent stops for you
 
-The agent stops for your OK at fixed points. At each stop it lists the files you should review, as paths, before it asks to continue.
+The agent stops for your OK at fixed points. At each stop it lists the files you should review, as paths, before it asks to continue. The first two rows are the default; [`lane.approvals`](#design-comes-before-code) decides which of them you get.
 
 | Stop | You review | Then |
 |---|---|---|
@@ -41,7 +41,7 @@ One-way doors (force push, push to main, deleting data, a release, writing to th
 A hook refuses code edits until the task has a lane, so an agent cannot start building on a guess.
 
 - **Fast lane**, for a small change: the agent records one line on why it is small (`.agents/bin/lane fast "<why>"`) and builds. You are not asked anything. When the branch grows past 10 files or 400 added lines it is stopped, and the agent moves it to the full lane or asks you.
-- **Full lane**, for a new screen, flow or interface, or work that spans sessions: the agent questions you first (users, main flow, edge cases, failure, data, scope, risk), writes the brief, then the design, then the plan. Code opens when you have approved all three.
+- **Full lane**, for a new screen, flow or interface, or work that spans sessions: the agent questions you first (users, main flow, edge cases, failure, data, scope, risk), writes the brief, then the design, then the plan. Code opens when you have approved all three, or the ones you chose in `lane.approvals`.
 
 You approve by typing it on a line of its own, at the end of your message:
 
@@ -53,6 +53,8 @@ approve fast lane      (let a small change grow, or skip the gates for this task
 ```
 
 An approval counts only when the file behind it is complete (`gate-check 0`, `2` and `3`), and only for what you saw: when the answers, the criteria, the design or its mockups, or the scope and tasks of the plan change afterwards, code locks again until you approve the change. Ticks, links and task details may change freely. You can approve from the main checkout when one worktree is waiting; with several, say it in the right one. The agent cannot record one: the command is refused to it. You can also run `.agents/bin/lane ok brief` in a terminal. `git-task finish` clears the lane and its approvals. They are kept in the git folder of this computer, so type them again when you continue on another one.
+
+**Fewer approvals.** `lane.approvals` in `.agents/harness.json` lists the steps that wait for you: `["brief", "design", "plan"]` by default. With `["plan"]` the agent still writes the brief and the design, but you approve once, and only a change to the plan's scope or tasks locks the code again. `approve all` covers the steps in the list. A value that is empty or has another word in it counts as all three, and you are told.
 
 Notes, `docs/` and Markdown are never locked. A branch with code but no lane, for example from edits made with a script, is stopped at `git-task pr`. Limits and exceptions are in `lane` in `.agents/harness.json`; `"lock": "off"` turns it off. Like the rest of the harness this catches mistakes and shortcuts; it is not a security boundary.
 
