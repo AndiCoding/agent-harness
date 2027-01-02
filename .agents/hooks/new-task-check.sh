@@ -53,12 +53,19 @@ if [ -n "$sid" ] && [ -f "$WORK/.sessions/$sid" ]; then
 fi
 [ $first = no ] || exit 0
 # A new task: a clause that opens with "new task" or "next task", or tells the agent to start (do, pick up, switch to, ...) one or
-# another issue. An issue id on its own is no reason: a prompt about this task names others too.
+# another issue and then ends or goes on with more to do ("fix ABC-2 and open a PR"), or a prompt that opens with
+# "ABC-2: add ...". Anything less clear stays silent: a prompt about this task names other issues too.
 cur=$(issue_id); new=""
 ids=$(printf '%s' "$prompt" | grep -Eo '[A-Z][A-Z0-9]{1,9}-[0-9]+' | grep -Ev '^(UTF|SHA|ISO|RFC|AES)-' | grep -Fxv -- "${cur:--}" | sort -u | tr '\n' '|' | sed 's/|$//')
 open='(^|[.!?;:,>][[:space:]]*|(^|[^a-z])(ok|okay|now|and|please|let.?s|can you|could you|i want to|i want you to)[[:space:]]+)'
-verb='(start|begin|do|take|tackle|build|implement|work|continue|pick up|switch|move on|go on|go)([[:space:]]+(on|with|to))?[[:space:]]+'
-printf '%s' "$prompt" | grep -Eiq "$open((new|next) task|($verb){1,2}((the|a|an|issue|task|ticket)[[:space:]]+)*((new|next|another|different) task${ids:+|$ids}))([^a-z0-9]|\$)" && new=yes
+verb='(start|begin|do|take|tackle|fix|finish|build|implement|work(ing)?|continue|pick up|switch|move on|go on|go ahead|go)([[:space:]]+(on|with|to))?[[:space:]]+'
+start="($verb){1,2}((the|a|an|issue|task|ticket)[[:space:]]+)*"
+ids="(${ids:-no issue})" # without another issue: words that nobody writes there
+act='(add|build|change|commit|create|fix|implement|make|merge|move|open|push|remove|rename|replace|run|show|test|update|write)'
+after='([[:space:]]*([].!?,;:<(]|$)|[[:space:]]+(-|(now|next|first|please|then|too|and then|and '"$act"')([^a-z]|$)))'
+printf '%s' "$prompt" | grep -Eiq -e "$open((new|next) task|$start(new|next|another|different) task)([^a-z0-9]|\$)" \
+  -e "$open(($start|next( up)?:[[:space:]]+)$ids((,|[[:space:]]+and)[[:space:]]+$ids)*|(start|begin)( on| with)? the next one)$after" && new=yes
+printf '%s\n' "$prompt" | grep -m 1 . | grep -Eiq "^$ids:[[:space:]]+$act " && new=yes
 if printf '%s' "$prompt" | grep -Eiq '(clear|reset|restart|wrap up|start fresh|start over).{0,12}(chat|conversation|session|context)|(new|fresh) (chat|session|conversation)|(clear|reset|wrap up) (this|the|my|our) ?(chat|conversation|session)?$|^(i want to |let.s |please )(clear|reset|wrap up)'; then
   context UserPromptSubmit "[harness] The user wants to clear or continue elsewhere: invoke the handoff skill now (save first, then ask what to carry over). You cannot run /clear yourself."; exit 0
 fi

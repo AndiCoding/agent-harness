@@ -7,9 +7,13 @@ check    "same task"    ""                 "$(p 'fix the failing test in ABC-1')
 contains "new task"     "starts new work"  "$(p "ok, next task please")"
 # another issue's id is no reason on its own; starting it is
 for s in 'this is like ABC-2, same fix' 'ABC-2 is merged, so you can go on' 'use the helper from ABC-2 here' 'does ABC-2 touch this file?' 'the button from ABC-2 should switch to blue' "don't do ABC-2 yet" \
-  'start working on the tests' 'switch to dark mode in the mockup' 'pick up where you left off' 'start on the header, then the list' 'start ABC-1' 'switch to SHA-256' 'what is the next task in the plan?' 'add a new task to the plan'; do
+  'start working on the tests' 'switch to dark mode in the mockup' 'pick up where you left off' 'start on the header, then the list' 'start ABC-1' 'switch to SHA-256' 'what is the next task in the plan?' 'add a new task to the plan' \
+  'take ABC-2 as the example for the layout' "go with ABC-2's colours" 'do ABC-2 and ABC-3 overlap?' 'do ABC-2 and ABC-1 overlap?' 'do ABC-2 and the header clash?' 'fix ABC-1' 'ABC-1: add a footer' "don't fix ABC-2" 'and fix ABC-2 links in the docs' 'how do I finish ABC-2?' \
+  'ABC-2: is that the one with the footer?' 'ABC-2: merged yesterday' 'next: ABC-2 blocks this, so wait' 'fix the next one' 'start the next one of the two tests' 'The plan has two more:
+ABC-2: add a footer'; do
   check "goes on: $s" "" "$(p "$s")"; done
-for s in 'now do ABC-2' 'start ABC-2' 'Start work on ABC-2.' 'Good. Pick up ABC-2' 'ok, switch to ABC-2' "let's move on to ABC-2" 'please work on issue ABC-2' 'can you take ABC-2?' 'continue with ABC-2' 'start a new task' 'move on to the next task' 'switch to a different task' 'Next task: the footer' 'ABC-1 is done, thanks.
+for s in 'now do ABC-2' 'start ABC-2' 'Start work on ABC-2.' 'Good. Pick up ABC-2' 'ok, switch to ABC-2' "let's move on to ABC-2" 'please work on issue ABC-2' 'can you take ABC-2?' 'continue with ABC-2' 'start a new task' 'move on to the next task' 'switch to a different task' 'Next task: the footer' \
+  'fix ABC-2' 'now fix ABC-2' 'finish ABC-2' 'ABC-2: add a footer' 'next: ABC-2' 'go ahead with ABC-2' 'start the next one' 'fix ABC-2 and ABC-3' 'fix ABC-2 and open a PR' 'start working on ABC-2 now' 'fix ABC-2 (the footer)' 'ABC-1 is done, thanks.
 Start ABC-2'; do
   contains "starts another: $s" "starts new work" "$(p "$s")"; done
 check    "handoff cmd"  ""                 "$(p '/handoff')"
@@ -80,7 +84,7 @@ rm -f .agents/work/.context-k
 # a session's first prompt: nothing to hand off yet, but what the user types as an approval is recorded
 f() { hook new-task-check.sh "$(printf '%s' "$2" | jq -Rsc --arg s "$1" '{prompt:.,session_id:$s}')"; }
 echo 300 > .agents/work/.context-k; echo 0 > .agents/work/.context-nudged
-check "first prompt" "" "$(f f1 'New task: start ABC-2')"; check "the same words later" "yes" "$(case "$(f f1 'New task: start ABC-2')" in *"starts new work"*) echo yes ;; esac)"
+check "first prompt" "" "$(f f1 'New task: start ABC-2')"; contains "the same words later" "starts new work" "$(f f1 'New task: start ABC-2')"
 check "first prompt that speaks of a new chat" "" "$(f f2 'the new chat button is too small')"
 f f3 '/handoff' >/dev/null; contains "a command was a first prompt too" "starts new work" "$(f f3 'next task please')"
 rm -f .agents/work/.context-k .agents/work/.context-nudged
