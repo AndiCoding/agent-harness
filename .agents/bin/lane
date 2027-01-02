@@ -127,13 +127,21 @@ elsewhere() { # fast | step: prints the folder of each worktree that waits for t
     esac
   done
 }
-approve() { # step
-  local g o s before=""
+complete() { # step: its gate-check passes, else the lines that fail
+  local g o
   case "$1" in brief) g=0 ;; design) g=2 ;; plan) g=3 ;; esac
-  for s in brief design plan; do [ "$s" != "$1" ] || break; needs "$s" && before=$s; done # the nearest earlier step that is needed
-  [ -z "$before" ] || approved "$before" || { echo "The $before comes first."; out NOT_READY "$1"; }
   o=$(HARNESS_ROOT="$ROOT" "$HERE/gate-check" "$g" "$value" 2>&1)
-  case "$(printf '%s\n' "$o" | tail -n 1)" in "STATUS: OK"*) ;; *) printf '%s\n' "$o" | grep '^FAIL'; out NOT_READY "$1" ;; esac
+  case "$(printf '%s\n' "$o" | tail -n 1)" in "STATUS: OK"*) return 0 ;; esac
+  printf '%s\n' "$o" | grep '^FAIL'; return 1
+}
+approve() { # step
+  local s o before="" left=""
+  for s in brief design plan; do [ "$s" != "$1" ] || break; if needs "$s"; then before=$s; else left="$left $s"; fi; done
+  [ -z "$before" ] || approved "$before" || { echo "The $before comes first."; out NOT_READY "$1"; } # the nearest earlier step that is needed
+  # An earlier step the user does not approve still has to be there and complete at this moment. Nothing is recorded for it, so a
+  # later change to it does not lock the code.
+  for s in $left; do o=$(complete "$s") || { echo "The $s has to be complete first:"; printf '%s\n' "$o"; out NOT_READY "$1"; }; done
+  complete "$1" || out NOT_READY "$1"
   mkdir -p "$S/task/$value" && sum_of "$1" > "$S/task/$value/$1" || out NOT_READY "$1: cannot write $S"
 }
 

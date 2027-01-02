@@ -159,6 +159,12 @@ need() { jq --argjson a "$1" '.lane.approvals = $a' .agents/harness.json > x && 
 need '["plan"]'
 check "only the plan" "STATUS: OK full ABC-9, needs the user's OK on: plan" "$(lane full)"
 check "locked before it" "deny" "$(edit src/a.kt)"
+# the steps left out have to be there and complete when the plan is approved, without an approval of their own
+mv $d/brief.md "$T/b9"; out=$(say 'approve plan'); contains "no brief" "The brief has to be complete first" "$out"; contains "names the file" "FAIL brief $d/brief.md exists" "$out"
+sed 's/| search | user/| search | assumed/' "$T/b9" > $d/brief.md; contains "a brief with too few answers" "only 2 answers are from the user" "$(say 'approve plan')"
+sed 's/\[ list \]/<ASCII wireframe>/' "$T/b9" > $d/brief.md; out=$(say 'approve plan'); contains "no design" "The design has to be complete first" "$out"; contains "names what is missing" "FAIL brief shows the shape" "$out"
+check "status" "STATUS: NOT_READY plan" "$(lane ok plan)"; check "all asks the same" "STATUS: NOT_READY plan" "$(lane ok all)"; check "nothing is recorded" "" "$(ls $rec 2>/dev/null)"; check "still locked" "deny" "$(edit src/a.kt)"
+cp "$T/b9" $d/brief.md
 contains "one approval" "approved for ABC-9: plan" "$(say 'approve plan')"
 check "opens the code" "" "$(edit src/a.kt)"; check "only that one is recorded" "plan" "$(ls $rec)"
 sed -i.bak -e 's/| search | user/| nothing | user/' -e 's/\[ list \]/[ grid ]/' $d/brief.md; echo '<p>' > $d/mockup.html
@@ -172,6 +178,8 @@ contains "approve all takes the steps in the list" "approved for ABC-9: all" "$(
 rm -r $rec; rm $d/mockup.html; need '["plan","brief"]'
 check "two, in the usual order" "STATUS: NEEDS_OK brief plan" "$(lane)"
 contains "the nearest earlier step in the list comes first" "The brief comes first." "$(say 'approve plan')"
+lane ok brief >/dev/null; mv $d/brief.md "$T/b9"; sed 's/\[ grid \]/<ASCII wireframe>/' "$T/b9" > $d/brief.md
+contains "the design in between is left out, but checked" "The design has to be complete first" "$(say 'approve plan')"; mv "$T/b9" $d/brief.md; rm -r $rec
 mv $d/plan.md "$T/p9"; check "all stops at the first that is not ready" "STATUS: NOT_READY plan" "$(lane ok all)"; check "and keeps the one before" "brief" "$(ls $rec)"
 mv "$T/p9" $d/plan.md; check "then all" "STATUS: OK approved for ABC-9: all" "$(lane ok all)"; check "two are enough" "STATUS: OK full ABC-9" "$(lane)"
 # a value that is not a list of these names never unlocks more, and says so
