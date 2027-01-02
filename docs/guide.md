@@ -24,6 +24,8 @@ So each repeated action is a script, verified once with a test and then reused. 
 
 Every subagent in `.agents/agents/` names its model. `scout` and `board-scout` run on Haiku: they search, list and collate, and return file:line findings. `coder` runs on Sonnet and implements one planned task test-first; the lead can start it on Opus for a hard task. The `brief-agent` skill says when an agent is worth it, which model to pick and what the brief must hold. `architect`, `grader` and `ui-critic` run on Opus and only judge: options, findings, finished work. A general subagent without a model is refused by the agent guard, so nothing silently falls back to the most expensive model. Work that needs no judgment at all is a script, which costs no tokens.
 
+An agent is a help, not a duty: a session can finish its own task, whatever the size. A hook says so in one line when the session has read 40 KB of tool output itself, and once more at 80 KB. To stop it there until it delegates or reports to you, set `delegationLimit` to `deny` in `.agents/harness.json`.
+
 ## Agents
 
 All of them read the root `AGENTS.md` and share the skills in `.agents/skills/`, the scripts, the git hooks and CI. The differences are in what runs live:

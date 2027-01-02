@@ -37,7 +37,7 @@ Pick the lane by size, record it with `.agents/bin/lane` and say which one you t
 - Designs live in `docs/design/`, never only as an artifact. With an Obsidian board all of `docs/design`, `docs/decisions`, `docs/spec` and plans are links into the vault and are never committed. Read `docs/design/README.md` before UI work (skill `design`).
 
 ## Delegation
-- Delegate what would flood this context: wide searches, logs, big MCP lookups, files over ~400 lines, and review by a context that has not seen your reasoning. Handing the same task to an agent does not improve it; it only costs more. Hooks warn at 40 KB of direct tool output and stop at 80 KB.
+- Delegate what would flood this context: wide searches, logs, big MCP lookups, files over ~400 lines, and review by a context that has not seen your reasoning. Handing the same task to an agent does not improve it; it only costs more. Whoever has a task may finish it, whatever its size: hooks only warn, at 40 KB of direct tool output and again at 80 KB. In trouble, hand over a part or report back to whoever gave you the task.
 - Use the agents in `.agents/agents/` (each sets its model: haiku to look up, sonnet to code, opus to judge and for hard coding tasks); a general subagent must name a model. This is standing permission to start them.
 - One task per agent, with a full brief (skill `brief-agent`): goal, files it owns, files it may only read, verify command, what to report (`.agents/templates/report.md`).
 

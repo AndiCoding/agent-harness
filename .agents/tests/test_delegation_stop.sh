@@ -1,17 +1,36 @@
 #!/usr/bin/env bash
-# delegation-stop.sh: denies after stopAfter calls or stopKB; allow list; handoff writes; resets; subagents exempt; 0 = off.
+# delegation-stop.sh: after stopAfter calls or stopKB one warning, or a deny with delegationLimit: deny; allow list; handoff writes; resets; subagents exempt; 0 = off.
 . "$(dirname "$0")/lib.sh"; mkrepo
 export TMPDIR="$T"
 jq '.nudgeAfter = 0 | .nudgeKB = 0 | .stopAfter = 3 | .stopKB = 10' .agents/harness.json > x && mv x .agents/harness.json
 post() { hook delegation-nudge.sh "$(jq -nc --arg t "${1:-Read}" --arg r "${2:-ok}" --arg s "${3:-s1}" '{session_id:$s,tool_name:$t,tool_response:$r}')"; }
 pre() { hook delegation-stop.sh "$(jq -nc --arg t "$1" --arg s "${2:-s1}" --arg p "${3:-}" '{session_id:$s,hook_event_name:"PreToolUse",tool_name:$t,tool_input:{file_path:$p}}')"; }
 big() { head -c "$1" /dev/zero | tr '\0' x; }
+limit() { jq "$1" .agents/harness.json > x && mv x .agents/harness.json; }
+# by default nothing is stopped: one warning when the limit is reached, then silence until an agent or a prompt resets it
+for v in 'del(.delegationLimit)' '.delegationLimit = "warn"' '.delegationLimit = "dney"'; do limit "$v"; s="w$v"
+  post Read "$(big 12000)" "$s" >/dev/null; out=$(pre Read "$s")
+  check "warns, $v" "warn" "$(decision "$out")"; contains "says so to the agent" "The context is filling" "$(printf '%s' "$out" | jq -r .hookSpecificOutput.additionalContext)"
+  contains "offers help" "report back to whoever gave you the task" "$out"
+  for w in "Stopped" "alone" "must"; do case "$out" in *"$w"*) check "no command to stop, $v" "no $w" "$w" ;; esac; done
+  check "not on the next call" "" "$(pre Bash "$s")"
+  post Read "$(big 12000)" "$s" >/dev/null; check "nor after more output" "" "$(pre Read "$s")"
+  post Read "$(big 20000)" "$s" >/dev/null; check "nor after one big result" "" "$(pre Read "$s")"
+  pre Agent "$s" >/dev/null; post Read "$(big 12000)" "$s" >/dev/null; check "again after a reset" "warn" "$(decision "$(pre Read "$s")")"
+done
+contains "the warning is logged" "delegation-stop	warn	Read" "$(cat .agents/work/harness-events.log)"
+# the nudge first, then the limit: each once
+limit '.nudgeKB = 5'; contains "nudge" "KB of tool output" "$(post Read "$(big 6000)" n)"; check "not at the limit yet" "" "$(pre Read n)"
+check "nudge once" "" "$(post Read "$(big 6000)" n)"; check "then the limit" "warn" "$(decision "$(pre Read n)")"; check "once" "" "$(pre Read n)"; check "no nudge after it" "" "$(post Read ok n)"
+# the hard stop, when the project asks for it
+limit '.nudgeKB = 0 | .delegationLimit = "deny"'
 post >/dev/null; post >/dev/null
 check "under limit" "" "$(pre Read)"
 post >/dev/null
 out=$(pre Read); check "calls deny" "deny" "$(decision "$out")"
-contains "reason" "2-3 solutions" "$out"; contains "user line" "systemMessage" "$out"
-for t in Agent Task AskUserQuestion SendMessage Skill TodoWrite TaskCreate ToolSearch ExitPlanMode mcp__ccd_session__x; do
+contains "reason" "2-3 solutions" "$out"; contains "user line" "systemMessage" "$out"; check "every call" "deny" "$(decision "$(pre Read)")"
+case "$out" in *alone*) check "the stop's text" "without alone" "$out" ;; esac
+for t in Agent Task AskUserQuestion SendMessage SendUserFile TaskOutput Skill TodoWrite TaskCreate ToolSearch ExitPlanMode mcp__ccd_session__x; do
   case "$t" in Agent|Task) continue ;; esac; check "allow $t" "" "$(pre $t)"
 done
 check "write handoff" "" "$(pre Write s1 "$T/repo/.agents/work/X-1.md")"

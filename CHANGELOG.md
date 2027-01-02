@@ -6,12 +6,14 @@
 1. **Want the design canvas?** Merge `design.easel` and the two `design on` entries (`policy.askScripts`, `policy.unattendedAsk`) from `.agents/harness.json.new` first. Without those entries an agent can turn the canvas on without asking.
 
 ### May change how you work
+- **A session is no longer stopped at 80 KB of tool output.** It gets one line that the context is filling, and may finish its task itself. To get the stop back, set `"delegationLimit": "deny"` in `harness.json`. `AGENTS.md` is yours, so copy the line under "Delegation" from `AGENTS.md.new`.
 - **A mockup is part of `approve design`.** The approval ends when a file in the issue's mockup folder changes. Notes, backups, and a PNG beside the HTML file it shows do not count. A design with a mockup that you approved before the upgrade needs `approve design` once more.
 
 ### New
 - **An optional design canvas.** With `.agents/bin/design on`, mockups open in [Easel](https://github.com/nemodleo/easel), where you and your agents edit the same HTML files instead of passing notes. Off by default, pinned to one version, with its own port for each design folder. See "A design canvas" in `docs/guide.md`.
 
 ### Fixed
+- The count of tool output holds only what the agent got back. It also counted the diff Claude Code keeps of files a command changed, the whole file behind an edit, and output that was saved to a file. Edits of notes and session, messaging and file-sending tools are left out.
 - The reminder about `.new` files lists them in the same order in every language setting, so `selftest` also passes under `en_US.UTF-8`.
 - `approve design` typed in the main checkout reaches a worktree whose design changed after you approved it.
 
