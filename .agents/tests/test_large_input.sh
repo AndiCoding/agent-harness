@@ -11,6 +11,8 @@ for t in jq awk sed grep tr cut head tail git; do
     "$(command -v bash)" "$t" "$(command -v $t)" > "$T/cap/$t"
 done
 chmod +x "$T"/cap/*; PATH="$T/cap:$PATH"
+# macOS looks at a new program the first time it runs: too slow for the time limit of command-policy.sh.
+for t in "$T"/cap/*; do "$t" </dev/null >/dev/null 2>&1; done
 check "the cap works" 126 "$(jq -n --arg a "$(cat "$T/big")" 1 >/dev/null 2>&1; echo $?)"
 ok() { # name wanted output
   short=${3:0:300}

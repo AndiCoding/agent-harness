@@ -29,14 +29,16 @@ done
 # What keeps it fast, without a clock: more lines do not start more programs.
 mkdir "$T/count"
 for t in jq awk sed grep tr cut head tail git wc; do
-  printf '#!/bin/sh\necho %s >> "%s"\nexec "%s" "$@"\n' "$t" "$T/started" "$(command -v $t)" > "$T/count/$t"
-done; chmod +x "$T"/count/*
-started() { # command; once more when the check was cut off: macOS looks at a new program for a moment the first time it runs
+  printf '#!/bin/sh\necho %s >> "$STARTED"\nexec "%s" "$@"\n' "$t" "$(command -v $t)" > "$T/count/$t"; chmod +x "$T/count/$t"
+  STARTED=/dev/null "$T/count/$t" </dev/null >/dev/null 2>&1 # macOS looks at a new program the first time it runs, which is slow
+done
+started() { # command; tried again, with a list of its own, when a busy computer cut the check off
   local in i; in=$(bashcall "$1")
   for i in 1 2 3 4 5; do
-    : > "$T/started"; case "$(PATH="$T/count:$PATH" hook command-policy.sh "$in")" in (*"too long to check"*) sleep "$i" ;; (*) break ;; esac
+    STARTED="$T/started.$i"; export STARTED; : > "$STARTED"
+    case "$(PATH="$T/count:$PATH" hook command-policy.sh "$in")" in (*"too long to check"*) sleep "$i" ;; (*) break ;; esac
   done
-  grep -c . "$T/started"
+  grep -c . "$STARTED"
 }
 check "60 lines start no more programs than 12" "$(started "$(lines 12)")" "$(started "$(lines 60)")"
 check "nor does a text with quotes" "$(started "$(prose 12)")" "$(started "$(prose 60)")"
