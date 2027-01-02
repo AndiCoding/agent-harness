@@ -40,7 +40,7 @@ Setup: the user runs `.agents/bin/connect` in a terminal; it finds the vault, su
 
 **Project notes.** `board link` points `docs/design`, `docs/decisions`, `docs/spec`, `docs/superpowers/plans`, `docs/superpowers/specs` and `.agents/handoffs` at `Design`, `Decisions`, `Spec`, `Plans`, `Spec` and `Handoffs` in the vault project, so the usual paths work and nothing is committed (pre-commit refuses it). Several repositories in one vault project: give each an `area:` in `.agents/board.md`, used as a subfolder. A project folder that exists is always reused: installing the harness again, or coming back from another board, changes no note. Ask before `board link --create`, which makes a new project folder.
 
-A task is `<vault>/AI/Projects/<project>/Tasks/<name>.md`: frontmatter `status` (backlog, todo, doing, review, done; `doing` shows as in_progress), `project`, `milestone`, `priority`, `assigned`, `linear`; criteria under `## Done when`. Its id is `ABC-12` when the name starts with one, else a slug of the name (lowercase, at most 40 characters). The id names the handoff, `docs/design/<id>/` and `.agents/work/current`. In a public repo it never goes in a branch name, commit or PR.
+A task is `<vault>/AI/Projects/<project>/Tasks/<name>.md`: frontmatter `status` (backlog, todo, doing, review, done; `doing` shows as in_progress), `project`, `milestone`, `priority`, `assigned`, `linear`, and on a subtask `parent` (a link to the task's note); criteria under `## Done when`. Its id is `ABC-12` when the name starts with one, else a slug of the name (lowercase, at most 40 characters). The id names the handoff, `docs/design/<id>/` and `.agents/work/current`. In a public repo it never goes in a branch name, commit or PR.
 
 | Command | Does |
 |---|---|
@@ -48,11 +48,12 @@ A task is `<vault>/AI/Projects/<project>/Tasks/<name>.md`: frontmatter `status` 
 | `board link [--create]` | links the project's notes folders into the vault; never overwrites |
 | `board list [--all]` | lists the tasks |
 | `board show <task>` | one task with its criteria (long notes are cut: read the file for the rest) |
+| `board sub <title> [--under <task>] [--as <name>]` | adds a `backlog` subtask under your current task, or under `--under` (also your own); the answer, `show` and `list` name the parent |
 | `board start <task> [--as <name>]` | sets `assigned` and `doing`, writes `.agents/work/current` |
 | `board review <task> [--as <name>]` | sets `review` |
 | `board done <task> [--as <name>]` | sets `done` and prints the closing steps |
 
-`<name>` is `HARNESS_AGENT`, else `agent`. Use the same one from `start` to `done`, or `review` and `done` answer NOT_YOURS.
+`<name>` is `HARNESS_AGENT`, else `agent`. Use the same one from `start` to `done`, or `sub`, `review` and `done` answer NOT_YOURS.
 
 | CODE | Next step |
 |---|---|
@@ -66,13 +67,18 @@ A task is `<vault>/AI/Projects/<project>/Tasks/<name>.md`: frontmatter `status` 
 | CLOSED | the task is done: ask before any more work on it |
 | NOT_YOURS `<who>` | assigned to someone else: change nothing; tell the user |
 | KEPT `<n>` | that many folders were left as they are: show the user the lines; moving files or removing them from git needs a yes, and never move one over a file that is already in the vault |
+| NO_TASK | `sub` cannot tell which task is yours (none is current, or worktrees share the work folder and the branch has no id): add `--under <your task>`; a task of its own needs the user's yes |
+| EXISTS | a note has that name or id: see `board show`; if it is the same problem, name that one, else pick another title |
+| BAD_TITLE | the title cannot be a file name: shorten or reword it |
 | BAD_NOTE | the frontmatter cannot be read: show the user the file and what is wrong |
 | REFUSED | the note is a symlink: not read or changed; tell the user |
 | CHANGED | the note changed while writing, nothing written: run it again |
 | READ_ONLY | the client's sandbox cannot write to the vault: ask the user to add the folder |
 | USAGE | wrong call: `.agents/bin/help` |
 
-**Writes.** Without asking: `status` and `assigned` on the task you are working on, and the steps below. Creating or deleting a task, or changing any other task, needs a yes.
+**Writes.** Without asking: `status` and `assigned` on the task you are working on, a subtask of it, and the steps below. A new top-level task, and changing or deleting anyone else's task, needs a yes.
+
+**Extra work.** Do not widen your task. Record a problem or extra work with `board sub "<title>"`, write what you found in the new note, and name it in your report. Do not start it: the orchestrator decides, unless it blocks your task.
 
 - **Start:** `board start <task>`.
 - **PR open:** `board review <task>`, then link the PR in the project's STATUS note.

@@ -191,6 +191,8 @@
   "stopAfter": 0,
   "stopKB": 80,
   "nudgeResultKB": 15,
+  "delegationLimit": "warn",
+  "_comment_delegationLimit": "Tool output the main session reads itself since its last agent or your last message. One line at nudgeKB (or nudgeAfter calls), and for one result over nudgeResultKB. At stopKB (or stopAfter calls): warn (the default, also when this key is missing) = one more line, and the work goes on; deny = every call is refused until the agent delegates or reports to you. 0 turns a number off.",
   "maxCommandLines": 10,
   "maxCommandChars": 600,
   "design": {

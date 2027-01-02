@@ -15,7 +15,7 @@ mkrepo() {
   # The project's own choices (hidden install, board, public repository) must not change the results either.
   rm -f .agents/MODE
   sed -e 's/^provider:[[:space:]]*[a-z]*/provider: none/' -e '/^area:/d' .agents/board.md > .agents/board.md.t && mv .agents/board.md.t .agents/board.md
-  jq '.policy.mode = "attended" | .lane.lock = "off" | .review.require = "off" | .publicRepo.enabled = false | .publicRepo.issuePattern = ""' .agents/harness.json > .agents/harness.json.t && mv .agents/harness.json.t .agents/harness.json
+  jq '.policy.mode = "attended" | .lane.lock = "off" | .review.require = "off" | .publicRepo.enabled = false | .publicRepo.issuePattern = "" | del(.longCommands, .delegationLimit, .lane.approvals)' .agents/harness.json > .agents/harness.json.t && mv .agents/harness.json.t .agents/harness.json
   git init -q -b main . && git config user.email t@example.com && git config user.name test
   git config commit.gpgsign false
   export CLAUDE_PROJECT_DIR="$T/repo" HARNESS_ROOT="$T/repo"
