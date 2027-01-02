@@ -4,10 +4,11 @@
 git add -A >/dev/null; git commit -q -m "chore: init"
 limit=$(jq '[.hooks.PreToolUse[].hooks[] | select(.command | contains("command-policy.sh")) | .timeout] | min' "$SRC/.claude/settings.json" 2>/dev/null)
 limit=${limit:-5} # a hidden install has no settings.json here
+ms() { jq -n 'now * 1000 | floor'; } # whole seconds would call 4.1 s five
 in_time() { # name wanted-decision-pattern command: one object, this decision, within the limit (also until the output is closed)
-  local at=$SECONDS took
-  out=$(hook command-policy.sh "$(bashcall "$3")"); took=$((SECONDS - at))
-  check "$1: in time" yes "$([ "$took" -lt "$limit" ] && echo yes || echo "no, $took seconds")"
+  local in at took
+  in=$(bashcall "$3"); at=$(ms); out=$(hook command-policy.sh "$in"); took=$(($(ms) - at))
+  check "$1: in time" yes "$([ "$took" -lt $((limit * 1000)) ] && echo yes || echo "no, $took ms")"
   check "$1: one object" 1 "$(printf '%s' "$out" | jq -s length 2>&1)"
   check "$1" yes "$(decision "$out" | grep -Eqx "$2" && echo yes || decision "$out")"
 }
@@ -47,7 +48,8 @@ mkdir "$T/slow"; printf '#!/bin/sh\nexec sleep 20\n' > "$T/slow/awk"; chmod +x "
 for v in warn deny; do
   jq --arg v "$v" '.longCommands = $v' .agents/harness.json > x && mv x .agents/harness.json
   for b in /bin/bash "$(command -v bash)"; do [ -x "$b" ] || continue
-    mkdir -p "$T/bash"; ln -sf "$b" "$T/bash/bash"; old=$PATH; PATH="$T/slow:$T/bash:$PATH"
+    mkdir -p "$T/bash"; ln -sf "$b" "$T/bash/bash"; "$T/bash/bash" -c : # macOS looks at a new program first: not the hook's time
+    old=$PATH; PATH="$T/slow:$T/bash:$PATH"
     in_time "too slow, longCommands $v, $b" "deny" "$(lines 60)
 git push origin main"
     PATH=$old
